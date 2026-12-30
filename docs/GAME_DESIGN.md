@@ -17,6 +17,15 @@ Impostos, comércio, retorno de investimentos e tributos pagam administração, 
 ## Militar
 Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. Conquistar gera ameaça; ameaça alta forma coalizões.
 
+## Recursos naturais
+Dez jazidas: petróleo, gás, carvão, ferro, cobre, lítio, terras raras, ouro, terras férteis e madeira. Riqueza de 1 a 3 por território (`src/core/deposits.ts`), valor de jogo inspirado em quem são os grandes produtores.
+- **Exploração:** nível 0 a 3. Cada nível custa, demora e rende por mês. O país tem de 1 a 3 equipes, conforme a economia.
+- **Abastecimento:** cada 2 níveis abertos de energia, alimentos ou minerais somam +1 ao índice correspondente.
+- **Poluição:** petróleo, carvão, terras raras e madeira no nível máximo aberto pelo jogador tiram 2 de estabilidade cada, até 6.
+- **Prospecção:** 6 meses, chance pelo tamanho do território, até 3 descobertas. Territórios abaixo de 2.000 km² não prospectam.
+- **Preço mundial:** oscila de 0,5 a 2,2 e sobe quando grandes produtores entram em guerra.
+- A jazida pertence ao território: quem conquista leva, e só pode abrir obras com 50% de integração.
+
 ## Freios contra acúmulo
 Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por isso:
 - **Reservas:** caixa acima de 12 meses de receita perde 4% do excedente por mês.

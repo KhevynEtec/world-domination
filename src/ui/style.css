@@ -106,3 +106,5 @@ small { color:var(--t2); font-size:.875rem } p { max-width:62ch } .good { color:
 @media (max-width:374px) { .me b { display:none } .me small { font-size:.95rem; color:var(--tx) } .top .kpi { padding:0 .28rem } .kpi small { font-size:.72rem } .kpi em { display:none } .deps,.shop,.market { gap:6px } }
 @media (max-width:480px) { .sheet:not(.tall):not(.peek) { height:min(52dvh,450px) } }
 .crash { height:100%; display:grid; place-content:center; justify-items:center; gap:1rem; padding:2rem; text-align:center }
+@media (max-height:700px) { .dock p:not(.why) { display:none } .dock { padding-block:.5rem .6rem } }
+@media (orientation:landscape) and (max-height:520px) { .dock { position:static } }

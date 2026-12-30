@@ -15,7 +15,7 @@ public/data   topologia mundial e detalhada, relevo, bandeiras
 `Game = { s, d }`. `s` (`GameState`) é tudo o que se salva; `d` (`Derived`) é calculado de `s` por `derive` e nunca é salvo. Ações alteram `s`; a store recalcula `d` e avisa React e mapa.
 
 ## Ciclo do mês (`core/turn.ts`)
-Economia, relações, influência, guerras, estabilidade, política interna, IA, vitória. As decisões da IA valem no mês seguinte. O estado do sorteio fica no salvamento: mesma semente e mesmas ordens dão o mesmo mundo.
+Recursos, economia, relações, influência, guerras, estabilidade, política interna, IA, vitória. As decisões da IA valem no mês seguinte. O estado do sorteio fica no salvamento: mesma semente e mesmas ordens dão o mesmo mundo. O salvamento guarda 9 algarismos: carregar pode divergir de continuar direto depois de muitas dezenas de meses.
 
 ## Mapa
 Phaser compõe três camadas: relevo (imagem), política (Canvas 2D em textura) e efeitos (rotas, aviões, fumaça). A camada política cobre 1,3 vez a tela e só é redesenhada quando a câmera para ou o estado muda; durante o gesto, a textura é apenas movida e escalada. Acima de 1,6x usa a topologia detalhada, carregada depois da mundial. Câmera e gestos são próprios; a entrada do Phaser fica desligada.
@@ -24,6 +24,15 @@ As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente op
 
 ## Regiões internas (preparado, não feito)
 `TerritoryId` já é separado de `CountryId` e um país pode ter vários territórios. Para usar estados e províncias: gerar territórios menores em `tools/build-geo.mjs`, repartir PIB e população e trocar o avanço único da guerra por avanço por território.
+
+## Salvamento
+Duas posições automáticas alternam na mesma partida. Começar outra guarda a antiga em `anterior`. Fechar a aba regrava a mais recente, sem gastar a cópia de segurança.
+
+## Interface
+Painel em três alturas (`ui.size`: espiada, média, cheia). `next()` só abre o relatório quando há guerra, paz, dilema ou chamado; o resto fica no resumo (`ui.recap`).
+
+## Verificação
+`npx vite-node tools/invariants.ts 0 2 p` joga ao acaso por 200 meses e acusa estado impossível (modos: `n` só IA, `p` aleatório, `b` conquistador).
 
 ## Desempenho medido (contêiner, sem GPU)
 Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de simulação na 0.2. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.
