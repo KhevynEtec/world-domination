@@ -11,7 +11,7 @@ import * as D from '../politics/politics';
 import { answerDilemma } from '../politics/internal';
 import { answerOffer } from '../ai/ai';
 import { DILEMMAS, type Effect } from '../ai/dilemmas';
-import { SLOTS, autosave, metas, removeSlot, saveSlot, serialize } from '../save/save';
+import { SLOTS, metas, removeSlot, saveSlot, serialize } from '../save/save';
 import type { Mode } from '../map/model';
 import { Bar, Factors, Flag, Icon, Stat, Steps, Who, cr, nf, sgn } from './bits';
 import { monthEvents, score, store, useStore } from './store';
@@ -140,7 +140,6 @@ export function CountryList({ onPick }: { onPick: (id: string) => void }) {
     <div className="filters"><label className="field"><span className="vh">Continente</span><select id="f-cont" value={cont} onChange={(e) => setCont(e.target.value)}><option value="">Todos</option><option value="Am">Américas</option><option value="Europe">Europa</option><option value="Africa">África</option><option value="Asia">Ásia</option><option value="Oceania">Oceania</option></select></label><label className="field"><span className="vh">Ordem</span><select id="f-ord" value={sort} onChange={(e) => setSort(e.target.value as 'nome')}><option value="nome">Ordem alfabética</option><option value="eco">Maior economia</option>{playing && <option value="rel">Melhor relação</option>}</select></label></div>
     <ul className="rows clist">{ids.map((id) => <li key={id}><button className="rowbtn" aria-current={ui.sel === id || undefined} onClick={() => onPick(id)}><Who id={id} w={32} /><b>{playing ? (id === p ? 'você' : treaty(g, 'ally', p, id) ? 'aliado' : g.s.c[id].patron === p ? 'associado' : sgn(rel(g, p, id))) : `${g.d.rank.indexOf(id) + 1}ª economia`}</b></button></li>)}</ul>{!ids.length && <p>Nenhum país com esse nome.</p>}</>;
 }
-const TEST_GRANT = 100_000;
 export function MenuPanel() {
   const { g, ui } = useStore(), [txt, setTxt] = useState(''), [ask, setAsk] = useState(false), M = metas(), playing = ui.phase === 'play', when = (t: number) => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const slot = (s: string, label: string) => { const m = M.find((x) => x.slot === s), auto = s.startsWith('auto'); if (auto && !m) return null; return <li key={s} className="slot"><div>{m ? <><Who id={m.player} /><small>{label} · {dateOf(m.month)} · salvo em {when(m.at)}</small></> : <><b>{label}</b><small>vazio</small></>}</div><div>{playing && !auto && <button onClick={() => { const e = saveSlot(s, g.s); store.toast(e ?? 'Partida salva', !!e); }}>Salvar</button>}{m && <button onClick={() => store.load(s)}>Carregar</button>}{m && !auto && <button aria-label={`Apagar ${label}`} onClick={() => { removeSlot(s); store.emit(); }}><Icon n="x" s={16} /></button>}</div></li>; };
@@ -148,6 +147,5 @@ export function MenuPanel() {
     <h3>Levar para outro aparelho</h3>{playing && <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(serialize(g.s)); store.toast('Código copiado. Guarde em um arquivo de texto'); } catch { setTxt(serialize(g.s)); store.toast('Selecione e copie o texto abaixo', true); } }}>Copiar código da partida</button>}
     <label className="field">Colar código<textarea id="importar" rows={3} value={txt} onChange={(e) => setTxt(e.target.value)} /></label><button className="ghost" disabled={!txt.trim()} onClick={() => store.importText(txt.trim()) && setTxt('')}>Importar partida</button>
     {playing && <><h3>Nova partida</h3>{ask ? <div className="choices"><button className="choice" onClick={() => store.quit()}><b>Sair para a seleção</b><small>o último mês está salvo</small></button><button className="choice" onClick={() => setAsk(false)}><b>Continuar jogando</b></button></div> : <button className="ghost" onClick={() => setAsk(true)}>Escolher outro país</button>}</>}
-    {playing && g.s.c[g.s.player].alive && <><h3>Modo teste</h3><p className="fine">Vale só para a partida aberta. Facilita muito o jogo.</p><button className="ghost" onClick={() => { if (store.act((x) => { x.s.c[x.s.player].treasury += TEST_GRANT; }, `+${nf(TEST_GRANT)} Cr no tesouro`)) { const e = autosave(g.s); if (e) store.toast(e, true); } }}>Receber {nf(TEST_GRANT)} Cr</button></>}
     <h3>Sobre os dados</h3><p className="fine">Fronteiras: Natural Earth 1:50 mi, que retrata o controle de fato, simplificado. Não expressam posição política nem reconhecimento de soberania. PIB e população: Banco Mundial (CC BY 4.0), com o ano mais recente disponível; Taiwan, Coreia do Norte, Vaticano, Somalilândia e Chipre do Norte usam estimativas. Bandeiras: flag-icons (MIT). Recursos, força militar, estabilidade, relações e perfis são valores de jogo. Após o início, tudo é simulação.</p></>;
 }

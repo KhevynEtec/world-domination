@@ -20,8 +20,6 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     await p.evaluate(() => __store.open('report')); await axe(p, n + ' relatório'); await layout(p, n + ' relatório');
     await p.getByRole('button', { name: 'Menu' }).click(); await axe(p, n + ' menu'); await layout(p, n + ' menu'); await p.getByRole('button', { name: 'Salvar' }).first().click();
     await p.reload(); await p.waitForFunction(() => window.__map); await p.getByRole('button', { name: /Continuar: Portugal/ }).click(); const r = await p.evaluate(() => ({ m: __store.g.s.month, t: __store.g.s.c.PRT.treasury })); ok(n + ': recarregar e continuar', r.m === 4 && Math.abs(r.t - s.t) < 0.01, JSON.stringify([r, s]));
-    await p.getByRole('button', { name: 'Menu' }).click(); await p.getByRole('button', { name: /Receber 100/ }).click(); await p.reload(); await p.waitForFunction(() => window.__map); await p.getByRole('button', { name: /Continuar: Portugal/ }).click(); const rich = await p.evaluate(() => __store.g.s.c.PRT.treasury); ok(n + ': crédito de teste soma 100 mil e fica salvo', Math.abs(rich - r.t - 100000) < 1, String(rich));
-    await month(p);
     ok(n + ': sem erros no console', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
   const touch = async () => { // toque real no mapa, pinça e arrasto via CDP
