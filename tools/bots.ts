@@ -1,0 +1,44 @@
+// Jogadores automáticos simples, um por caminho de vitória.
+import { type Game, clientsOf, key, rel, warsOf } from '../src/core/game';
+import { buy, canInvest, dependence, invest, investCost, ledger, maxBuy, slots, tradeValue } from '../src/economy/economy';
+import { applyTerm, canDeclare, canTerm, declareWar, forecast, proposePeace } from '../src/military/war';
+import { canInfluence, canIntegrate, canPropose, infl, inflCost, influence, integrate, propose, verdict, votes } from '../src/politics/politics';
+import { answerDilemma } from '../src/politics/internal';
+import { power } from '../src/military/power';
+export type Bot = 'none' | 'eco' | 'dip' | 'mil';
+function common(g: Game) {
+  const p = g.s.player, x = g.s.c[p];
+  for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, 0); g.s.offers = g.s.offers.filter((y) => y !== o); }
+  if (g.d.trade[p].length < slots(g, p)) { const b = g.d.alive.filter((o) => o !== p && !canPropose(g, 'trade', p, o) && verdict(g, 'trade', p, o).score >= 0).sort((a, c) => tradeValue(g, p, c) - tradeValue(g, p, a))[0]; if (b) propose(g, 'trade', p, b); }
+  x.budget = { inv: 2, soc: x.stab < 55 ? 4 : 3, dip: 1, mil: 1 };
+  if (ledger(g, p).net < 0) x.budget.inv = 0;
+  for (const w of warsOf(g, p)) if (w.def === p) { const n = maxBuy(g, p, 'bat'); if (n) buy(g, p, 'bat', n); w.orders[p] = { pct: 95, stance: 'conter' }; if (w.bar < 10) proposePeace(g, w, p, 'white'); }
+}
+export const bots: Record<Bot, (g: Game) => void> = {
+  none: () => {},
+  eco(g) {
+    common(g); const p = g.s.player, x = g.s.c[p];
+    for (let i = 0; i < 2; i++) {
+      const c = g.d.alive.filter((o) => o !== p && dependence(g, o, p) < 0.26 && !canInvest(g, p, o) && investCost(g, p, o, g.s.invest[key(p, o)] ?? 0) < x.treasury - ledger(g, p).revenue).sort((a, b) => (dependence(g, b, p) - dependence(g, a, p)) * 3 || g.d.e[b] - g.d.e[a])[0];
+      if (c) invest(g, p, c);
+    }
+    const t = g.d.alive.filter((o) => o !== p && !canInfluence(g, p, o) && rel(g, p, o) < 20).slice(0, 1)[0]; if (t && x.pi > 20) influence(g, p, t);
+  },
+  dip(g) {
+    common(g); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;
+    for (let i = 0; i < 3; i++) { const t = g.d.alive.filter((o) => o !== p && g.d.e[o] * 1.2 < g.d.e[p] && !canInfluence(g, p, o) && infl(g, p, o) < 65).sort((a, b) => (infl(g, p, b) / 20 + (votes(g, b) / inflCost(g, b)) * 2 + rel(g, p, b) / 60) - (infl(g, p, a) / 20 + (votes(g, a) / inflCost(g, a)) * 2 + rel(g, p, a) / 60))[0]; if (t) influence(g, p, t); }
+    const al = g.d.alive.find((o) => o !== p && !canPropose(g, 'ally', p, o) && verdict(g, 'ally', p, o).score >= 0); if (al) propose(g, 'ally', p, al);
+  },
+  mil(g) {
+    common(g); const p = g.s.player, x = g.s.c[p], war = warsOf(g, p); x.budget = { inv: 1, soc: 4, dip: 1, mil: war.length ? 2 : 1 };
+    const L = ledger(g, p), q = (['arm', 'air', 'arm', 'nav', 'bat'] as const)[g.s.month % 5]; const n = maxBuy(g, p, q);
+    const spare = Math.floor((x.treasury - L.revenue * 2) / 20); if (n && spare > 0) buy(g, p, q, Math.min(n, spare));
+    for (const w of war) if (w.att === p) { if (!canTerm(g, w, p, 'annex') && !proposePeace(g, w, p, x.threat > 14 ? 'vassal' : 'annex')) continue; if (w.capit === 1) { applyTerm(g, w, p, x.threat > 14 && !canTerm(g, w, p, 'vassal') ? 'vassal' : 'annex'); continue; } if (g.s.month - w.start > 15 && w.delta < 2) { if (proposePeace(g, w, p, 'reparation')) proposePeace(g, w, p, 'white'); } }
+    if (!warsOf(g, p).length && x.stab > 52 && x.threat < 24 && x.exh < 25 && x.treasury > L.revenue * 2) {
+      const t = g.d.alive.filter((o) => o !== p && !canDeclare(g, p, o)).map((o) => [o, forecast(g, p, o)] as const).filter(([, f]) => f.ratio > 1.5).sort((a, b) => g.d.e[b[0]] * b[1].reach!.proj ** 3 - g.d.e[a[0]] * a[1].reach!.proj ** 3)[0];
+      if (t) declareWar(g, p, t[0]);
+    }
+    const pact = g.d.rank.slice(0, 12).find((o) => o !== p && power(g, o) > power(g, p) && !canPropose(g, 'nap', p, o) && verdict(g, 'nap', p, o).score >= 0); if (pact) propose(g, 'nap', p, pact);
+    const it = clientsOf(g, p).find((o) => !canIntegrate(g, p, o)); if (it) integrate(g, p, it);
+  },
+};

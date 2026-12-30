@@ -1,0 +1,68 @@
+// Contratos entre os módulos. Só o Diretor altera este arquivo.
+export type CountryId = string; // 'BRA'
+export type TerritoryId = string; // hoje 'BRA'; no futuro também 'BRA-SP'
+
+export type SourceKind = 'o' | 'e' | 'j'; // oficial | estimativa | valor de jogo
+export type Datum = [value: number, year: number, source: SourceKind];
+
+/** Identidade fixa do país. Nunca muda na partida. */
+export interface CountryDef {
+  id: CountryId; name: string; capital: string; cont: string; sub: string;
+  pop: Datum; // milhões
+  gdp: Datum; // US$ bilhões
+  km2: number; terr: number; inc: number; coastal: boolean;
+  res: [energia: number, alimentos: number, minerais: number, tecnologia: number];
+  blocs: string[]; mil: number;
+}
+/** Identidade geográfica. `owner` aqui é só a posse na fotografia inicial. */
+export interface TerritoryDef {
+  id: TerritoryId; owner: CountryId | null; name: string; label: [number, number]; cap: [number, number];
+  km2: number; coastal: boolean; gdp: number; pop: number;
+}
+export type EdgeKind = 'land' | 'sea' | 'bridge';
+
+export type Eq = 'arm' | 'air' | 'bat' | 'nav';
+export const EQS: Eq[] = ['arm', 'air', 'bat', 'nav'];
+export type Arsenal = Record<Eq, number>;
+export type Profile = 'exp' | 'eco' | 'dip' | 'def' | 'equ';
+
+export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number }
+export interface Budget { inv: number; soc: number; dip: number; mil: number } // níveis 0..4 (mil: 0..2)
+export interface Delivery { eq: Eq; n: number; month: number }
+export interface CountryState {
+  alive: boolean; profile: Profile; treasury: number; stab: number;
+  army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
+  exh: number; threat: number; trust: number; pi: number;
+  patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
+  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number;
+}
+export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
+export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }
+export interface Motive { a: CountryId; b: CountryId; v: number; why: string }
+export type Stance = 'atacar' | 'conter';
+export interface Order { pct: number; stance: Stance }
+export interface War {
+  id: number; att: CountryId; def: CountryId; attAllies: CountryId[]; defAllies: CountryId[];
+  why: string; start: number; kind: 'land' | 'sea'; q: number; bar: number; delta: number;
+  orders: Record<CountryId, Order>; fa: number; fd: number; lossA: number; lossD: number; mark: number; capit: 0 | 1 | -1;
+}
+export type EventKind = 'guerra' | 'paz' | 'tratado' | 'economia' | 'politica' | 'influencia' | 'militar' | 'sistema';
+export interface GameEvent { m: number; k: EventKind; ids: CountryId[]; txt: string; w: number }
+export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma';
+export interface Offer { id: number; t: OfferType; from: CountryId; until: number; war?: number; d?: number }
+export type Path = 'militar' | 'economica' | 'diplomatica';
+export interface Result { win: boolean; path: Path; who: CountryId; m: number }
+
+export interface GameState {
+  v: number; seed: number; rng: number; month: number; player: CountryId;
+  c: Record<CountryId, CountryState>; t: Record<TerritoryId, TerritoryState>;
+  rel: number[]; motives: Motive[]; treaties: Treaty[];
+  sanctions: Record<string, number>; // 'A>B' -> mês de início
+  infl: Record<string, number>; // 'A>B' -> 0..100
+  inflCd: Record<string, number>; // espera por alvo
+  invest: Record<string, number>; // 'A>B' -> nível 1..3
+  wars: War[]; events: GameEvent[]; offers: Offer[]; nextId: number;
+  hist: [e: number, stab: number, treasury: number][]; result: Result | null; endless: boolean;
+}
+export interface Factor { n: string; v: number }
+export interface Verdict { score: number; factors: Factor[] }

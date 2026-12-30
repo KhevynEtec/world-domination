@@ -1,0 +1,166 @@
+// IA única: todos os módulos competem na mesma lista de ações, com pesos por perfil. Cada ação registra o motivo.
+import { PROFILE } from '../core/balance';
+import { type Game, alliesOf, atWar, clientsOf, event, key, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
+import { rand } from '../core/rng';
+import { EQS, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
+import { C, IX, name } from '../core/world';
+import { canInvest, buy, deficit, invest, investCost, ledger, quote, slots, tradeValue, unitCost } from '../economy/economy';
+import { applyTerm, canDeclare, canTerm, declareWar, forecast, justification, leaveWar, termVerdict, type Term } from '../military/war';
+import { power } from '../military/power';
+import { canInfluence, canIntegrate, canPropose, canSanction, infl, inflCost, influence, integrate, liftSanction, propose, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
+
+const W: Record<Profile, { eco: number; seg: number; inf: number }> = {
+  exp: { eco: 0.8, seg: 1.3, inf: 0.7 }, eco: { eco: 1.5, seg: 0.8, inf: 0.8 }, dip: { eco: 0.9, seg: 0.8, inf: 1.6 }, def: { eco: 0.9, seg: 1.5, inf: 0.8 }, equ: { eco: 1, seg: 1, inf: 1 },
+};
+function offer(g: Game, t: OfferType, from: CountryId, war?: number) {
+  const s = g.s;
+  if (s.offers.some((o) => o.from === from && o.t === t) || s.offers.filter((o) => o.t !== 'dilemma' && o.t !== 'call').length >= 3) return;
+  const o: Offer = { id: s.nextId++, t, from, until: s.month + 3 }; if (war !== undefined) o.war = war;
+  s.offers.push(o);
+}
+
+export function aiStep(g: Game) {
+  const s = g.s, top = new Set(g.d.rank.slice(0, 20)), near = new Set(s.c[s.player].alive ? g.d.adj[s.player].keys() : []);
+  const offensive = s.wars.length;
+  for (const c of [...g.d.alive]) {
+    if (c === s.player || !s.c[c].alive) continue;
+    budget(g, c); arms(g, c);
+    if (warsOf(g, c).length) manageWars(g, c);
+    if (!s.c[c].alive || !(top.has(c) || near.has(c) || (s.month + IX[c]) % 3 === 0)) continue;
+    diplomacy(g, c, top.has(c));
+    if (offensive < 8 && s.month >= 6 && (s.month + IX[c]) % 4 === 0) considerWar(g, c);
+  }
+}
+
+function budget(g: Game, c: CountryId) {
+  const x = g.s.c[c], P = PROFILE[x.profile], b = x.budget;
+  if ((g.s.month + IX[c]) % 3 && !warsOf(g, c).length) return;
+  [b.inv, b.soc, b.dip, b.mil] = P.budget;
+  if (warsOf(g, c).length) { b.mil = 2; b.inv = Math.min(b.inv, 1); }
+  if (x.stab < 45) b.soc = 4;
+  if (x.insolv) { b.inv = 0; b.dip = 0; b.mil = 0; b.soc = Math.min(2, b.soc); }
+  for (let i = 0; i < 6 && ledger(g, c).net < 0 && x.treasury < 4 * ledger(g, c).revenue; i++) {
+    if (b.inv > 0) b.inv--; else if (b.dip > 0) b.dip--; else if (b.mil > 0 && !warsOf(g, c).length) b.mil--; else if (b.soc > 1) b.soc--; else break;
+  }
+}
+function arms(g: Game, c: CountryId) {
+  const x = g.s.c[c]; if (x.insolv) return;
+  const P = PROFILE[x.profile], L = ledger(g, c), war = warsOf(g, c).length > 0;
+  const threat = Math.max(0, ...[...g.d.adj[c].keys()].filter((n) => rel(g, c, n) < 0).map((n) => power(g, n))) / (power(g, c) + 1);
+  const keep = war ? 1 : 3 + (threat > 1.5 ? -1 : 1), free = x.treasury - keep * L.revenue;
+  if (free <= 0 || (!war && L.net < 0)) return;
+  const want = free * (war ? 0.9 : P.mil) * (threat > 1.5 ? 1.3 : 1), mix = P.mix;
+  if (!war && L.upkeep > L.revenue * 0.3) return; // não infla um exército que não sustenta
+  let q = EQS[0], best = -9;
+  for (const e of EQS) { if (e === 'nav' && !C[c].coastal) continue; const tot = EQS.reduce((a, k) => a + x.army[k] * unitCost(g, c, k), 0) + 1; const gap = mix[e] - (x.army[e] * unitCost(g, c, e)) / tot; if (gap > best) { best = gap; q = e; } }
+  let n = Math.floor(want / unitCost(g, c, q)); const homeMax = Math.max(1, Math.floor(x.ind / unitCost(g, c, q)));
+  if (!war) n = Math.min(n, homeMax);
+  if (n >= 1 && !quote(g, c, q, n).error) buy(g, c, q, n);
+}
+
+function manageWars(g: Game, c: CountryId) {
+  const s = g.s, x = s.c[c], P = PROFILE[x.profile];
+  for (const w of warsOf(g, c)) {
+    if (!s.wars.includes(w)) continue;
+    const side = sideOf(w, c)!, mine = side === 'a' ? w.bar : -w.bar, lead = c === w.att || c === w.def, months = s.month - w.start;
+    if (!lead) { if (x.exh > 70 || (rel(g, c, w.def) < 0 && side === 'd')) leaveWar(g, w, c); continue; }
+    const foe = side === 'a' ? w.def : w.att, n = warsOf(g, c).length;
+    w.orders[c] = { pct: Math.floor((side === 'a' ? 75 : 85) / n), stance: side === 'a' ? (w.delta < -3 && months > 4 ? 'conter' : 'atacar') : w.delta < -4 ? 'atacar' : 'conter' };
+    const surrendered = side === 'a' ? w.capit === 1 : w.capit === -1;
+    if (surrendered || mine >= 85) { // vencedor escolhe os termos conforme o perfil
+      const small = g.d.e[foe] < g.d.e[c] * 0.6, danger = x.threat > 45;
+      const order: Term[] = foe === s.player ? ['vassal', 'reparation'] : x.profile === 'exp' && small && !danger ? ['annex', 'vassal', 'reparation'] : ['vassal', 'reparation'];
+      for (const t of order) if (!canTerm(g, w, c, t) && (surrendered || termVerdict(g, w, c, t).score >= 0)) { applyTerm(g, w, c, t); break; }
+      if (s.wars.includes(w) && surrendered) applyTerm(g, w, c, 'reparation');
+      continue;
+    }
+    const tired = x.exh >= P.tired || months > 36 || (Math.abs(w.delta) < 3 && months > 9) || (side === 'a' && mine <= -40);
+    if (!tired) continue;
+    const t: Term = mine >= 25 ? 'reparation' : 'white';
+    if (canTerm(g, w, c, t)) continue;
+    if (foe === s.player) offer(g, 'white', c, w.id); // ao jogador, a IA cansada oferece trégua
+    else if (termVerdict(g, w, c, t).score >= 0 || (PROFILE[s.c[foe].profile].tired <= s.c[foe].exh) || months > 40) applyTerm(g, w, c, t);
+  }
+}
+
+interface Act { u: number; run: () => void }
+function diplomacy(g: Game, c: CountryId, major: boolean) {
+  const s = g.s, x = s.c[c], w = W[x.profile], P = s.player, acts: Act[] = [];
+  const adj = [...g.d.adj[c].keys()], others = major ? g.d.alive : [...new Set([...adj, ...g.d.rank.slice(0, 15)])];
+  // comércio
+  if (g.d.trade[c].length < slots(g, c) && x.pi >= TREATY_COST.trade!) {
+    let best: CountryId | null = null, bv = 0;
+    for (const o of others) {
+      if (o === c || g.d.trade[c].includes(o) || rel(g, c, o) < 0) continue;
+      let v = tradeValue(g, c, o); if (g.d.trade[o].length >= slots(g, o)) continue;
+      for (let k = 0; k < 4; k++) if (C[c].res[k] < 0 && deficit(g, c, k) > 0 && C[o].res[k] > 0) v *= 1.6;
+      if (v > bv) { bv = v; best = o; }
+    }
+    if (best) { const o = best; acts.push({ u: w.eco * 20, run: () => (o === P ? offer(g, 'trade', c) : void (!canPropose(g, 'trade', c, o) && verdict(g, 'trade', c, o).score >= 0 && propose(g, 'trade', c, o))) }); }
+  }
+  // segurança: vizinho hostil mais forte
+  const menace = adj.filter((o) => rel(g, c, o) < 10 && power(g, o) > power(g, c) * 1.3 && !treaty(g, 'nap', c, o) && !treaty(g, 'ally', c, o) && !atWar(g, c, o)).sort((a, b) => power(g, b) - power(g, a))[0];
+  if (menace && x.pi >= 2 && x.profile !== 'exp') acts.push({ u: w.seg * 22, run: () => (menace === P ? offer(g, 'nap', c) : void (verdict(g, 'nap', c, menace).score >= 0 && propose(g, 'nap', c, menace))) });
+  if (x.pi >= 10 && alliesOf(g, c).length < 3 && !x.patron) {
+    const f = others.filter((o) => o !== c && rel(g, c, o) >= 35 && !treaty(g, 'ally', c, o) && !atWar(g, c, o)).sort((a, b) => rel(g, c, b) + power(g, b) / 100 - rel(g, c, a) - power(g, a) / 100)[0];
+    if (f && !canPropose(g, 'ally', c, f)) acts.push({ u: w.seg * (menace ? 26 : 9), run: () => (f === P ? offer(g, 'ally', c) : void (verdict(g, 'ally', c, f).score >= 0 && propose(g, 'ally', c, f))) });
+  }
+  if (major) {
+    // influência: melhor relação votos/custo, reforçando o que já existe; reage a quem ameaça vencer
+    if (x.pi > 10) {
+      let best: CountryId | null = null, bv = 0; const focus = x.profile === 'dip' ? 1.3 : 1;
+      for (const o of g.d.alive) {
+        if (o === c || s.c[o].bond === 'vassal' || (o === P) || g.d.e[o] > g.d.e[c] * 0.7 || canInfluence(g, c, o)) continue;
+        const i = infl(g, c, o), p = s.c[o].patron;
+        if (p === c && i > 62) continue;
+        let v = ((votes(g, o) + 1) / inflCost(g, o)) * (1 + rel(g, c, o) / 70) * (0.6 + i / 45) * (C[c].cont === C[o].cont ? 1.5 : 1) * focus;
+        if (p && p !== c) v *= s.c[p].mandate > 30 && rel(g, c, p) < 50 ? 2.4 : 0.6;
+        if (v > bv) { bv = v; best = o; }
+      }
+      if (best) { const o = best; acts.push({ u: w.inf * 18, run: () => void influence(g, c, o) }); }
+    }
+    // sanções a rivais ou agressores
+    if (x.pi > 12) {
+      const foe = g.d.alive.find((o) => o !== c && !canSanction(g, c, o) && (rel(g, c, o) <= -75 || (s.c[o].threat > 50 && rel(g, c, o) < -35 && C[o].cont === C[c].cont)) && Object.keys(s.sanctions).filter((k) => k.startsWith(c)).length < 4 && s.c[c].patron !== o);
+      if (foe) acts.push({ u: w.seg * 14, run: () => void sanction(g, c, foe) });
+    }
+    for (const k of Object.keys(s.sanctions)) if (k.startsWith(c + '>') && rel(g, c, k.slice(4)) > -45 && s.c[k.slice(4)].threat < 25) acts.push({ u: 12, run: () => void liftSanction(g, c, k.slice(4)) });
+    // investimento externo
+    const L = ledger(g, c), free = x.treasury - 5 * L.revenue;
+    if (free > 0) {
+      const o = g.d.alive.filter((t) => t !== c && t !== P && g.d.e[t] < g.d.e[c] * 0.5 && investCost(g, c, t, s.invest[key(c, t)] ?? 0) < free && !canInvest(g, c, t) && C[t].cont === C[c].cont).sort((a, b) => rel(g, c, b) - rel(g, c, a) || (a < b ? -1 : 1))[0];
+      if (o) acts.push({ u: w.eco * 15, run: () => void invest(g, c, o) });
+    }
+    const it = clientsOf(g, c).find((o) => !canIntegrate(g, c, o)); if (it && x.profile !== 'eco' && rand(s) < 0.04) acts.push({ u: 16, run: () => void integrate(g, c, it) });
+  }
+  acts.sort((a, b) => b.u - a.u).slice(0, major ? 2 : 1).forEach((a) => a.run());
+}
+
+function considerWar(g: Game, c: CountryId) {
+  const s = g.s, x = s.c[c], P = PROFILE[x.profile];
+  if (warsOf(g, c).length || x.exh > 25 || x.stab < 46 || x.insolv || x.patron || P.minR > 5) return;
+  if (x.treasury < 2 * ledger(g, c).revenue) return;
+  let best: CountryId | null = null, bu = 0;
+  for (const o of g.d.adj[c].keys()) {
+    if (canDeclare(g, c, o)) continue;
+    const why = justification(g, c, o), r = rel(g, c, o);
+    if (!why && (x.profile !== 'exp' || r > 12 || x.threat > 15)) continue;
+    if (o === s.player && s.month < 18) continue; // carência para quem está começando
+    const f = forecast(g, c, o); if (f.ratio < P.minR) continue;
+    const u = 10 + (g.d.e[o] / g.d.e[c]) * 40 - r * 0.4 - x.threat * 0.8 - f.defs.length * 8 + (why ? 10 : -4) + C[o].res.filter((v) => v > 1).length * 4;
+    if (u > bu) { bu = u; best = o; }
+  }
+  if (best && bu > 16 && rand(s) < 0.5) { refresh(g); declareWar(g, c, best); }
+}
+
+/** Jogador responde a uma proposta. */
+export function answerOffer(g: Game, o: Offer, yes: boolean): string | null {
+  const s = g.s, p = s.player; s.offers = s.offers.filter((x) => x.id !== o.id);
+  if (!yes) return null;
+  if (o.t === 'trade' && g.d.trade[p].length >= slots(g, p)) return `Limite de ${slots(g, p)} acordos comerciais: encerre um antes`;
+  if (o.t === 'trade' || o.t === 'nap' || o.t === 'ally') {
+    if (treaty(g, o.t, p, o.from)) return 'Tratado já em vigor';
+    sign(g, o.t, o.from, p); event(g, 'tratado', [o.from, p], `${{ trade: 'Acordo comercial', nap: 'Não agressão', ally: 'Aliança defensiva' }[o.t]}: ${name(o.from)} e ${name(p)}`, 30);
+  } else if (o.t === 'white') { const w = s.wars.find((x) => x.id === o.war); if (w) applyTerm(g, w, o.from, 'white'); }
+  return null;
+}

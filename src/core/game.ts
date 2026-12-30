@@ -1,0 +1,84 @@
+// Game = estado salvo (s) + derivados recalculáveis (d). Utilitários de leitura usados por todos os módulos.
+import { B } from './balance';
+import type { CountryId, EventKind, GameState, TerritoryId, Treaty, TreatyType, War } from './types';
+import { C, EDGES, IDS, T, TERRITORIES, pairIx } from './world';
+
+export interface Derived {
+  e: Record<CountryId, number>; et: Record<TerritoryId, number>; total: number; gdp: Record<CountryId, number>;
+  own: Record<CountryId, TerritoryId[]>; adj: Record<CountryId, Map<CountryId, 'land' | 'sea'>>;
+  trade: Record<CountryId, CountryId[]>; rank: CountryId[]; alive: CountryId[];
+}
+export interface Game { s: GameState; d: Derived }
+
+const ORIGIN: Record<CountryId, TerritoryId[]> = {};
+for (const t of TERRITORIES) if (t.owner) (ORIGIN[t.owner] ??= []).push(t.id);
+export const originTerritories = (c: CountryId) => ORIGIN[c];
+
+export function derive(s: GameState): Derived {
+  const e: Record<string, number> = {}, et: Record<string, number> = {}, gdp: Record<string, number> = {};
+  const own: Record<string, string[]> = {}, adj: Derived['adj'] = {}, trade: Derived['trade'] = {};
+  for (const id of IDS) { e[id] = 0; gdp[id] = 0; own[id] = []; adj[id] = new Map(); trade[id] = []; }
+  for (const o of IDS) {
+    let sum = 0;
+    for (const t of ORIGIN[o]) sum += s.t[t].gdp;
+    const E = B.E_K * Math.sqrt(sum); // calculado na origem e rateado: dividir em províncias não infla o total
+    for (const t of ORIGIN[o]) {
+      const st = s.t[t], share = (E * st.gdp) / sum;
+      et[t] = share;
+      if (!st.owner) continue;
+      e[st.owner] += st.owner === o ? share : share * (0.35 + (0.65 * st.integ) / 100);
+      gdp[st.owner] += st.gdp; own[st.owner].push(t);
+    }
+  }
+  for (const [a, b, k] of EDGES) {
+    const x = s.t[a].owner, y = s.t[b].owner;
+    if (!x || !y || x === y) continue;
+    const kind = k === 'land' ? 'land' : 'sea';
+    if (adj[x].get(y) !== 'land') { adj[x].set(y, kind); adj[y].set(x, kind); }
+  }
+  for (const t of s.treaties) if (t.t === 'trade') { trade[t.a].push(t.b); trade[t.b].push(t.a); }
+  const alive = IDS.filter((id) => s.c[id].alive);
+  let total = 0;
+  for (const id of alive) total += e[id];
+  return { e, et, gdp, own, adj, trade, total, alive, rank: [...alive].sort((a, b) => e[b] - e[a] || (a < b ? -1 : 1)) };
+}
+export const refresh = (g: Game) => { g.d = derive(g.s); };
+
+export const rel = (g: Game, a: CountryId, b: CountryId) => (a === b ? 100 : g.s.rel[pairIx(a, b)]);
+export const key = (a: CountryId, b: CountryId) => a + '>' + b;
+// Índice de tratados por par, refeito só quando a lista muda.
+let ixArr: Treaty[] | null = null, ixLen = -1, ixMap = new Map<string, Treaty>();
+export function treaty(g: Game, t: TreatyType, a: CountryId, b: CountryId): Treaty | undefined {
+  const arr = g.s.treaties;
+  if (arr !== ixArr || arr.length !== ixLen) { ixArr = arr; ixLen = arr.length; ixMap = new Map(); for (const x of arr) ixMap.set(x.t + (x.a < x.b ? x.a + x.b : x.b + x.a), x); }
+  return ixMap.get(t + (a < b ? a + b : b + a));
+}
+export const alliesOf = (g: Game, c: CountryId) => g.s.treaties.filter((x) => x.t === 'ally' && (x.a === c || x.b === c)).map((x) => (x.a === c ? x.b : x.a));
+export const sideOf = (w: War, c: CountryId): 'a' | 'd' | null => (w.att === c || w.attAllies.includes(c) ? 'a' : w.def === c || w.defAllies.includes(c) ? 'd' : null);
+const NONE: War[] = [];
+export const warsOf = (g: Game, c: CountryId) => (g.s.wars.length ? g.s.wars.filter((w) => sideOf(w, c)) : NONE);
+export function atWar(g: Game, a: CountryId, b: CountryId) {
+  for (const w of g.s.wars) { const x = sideOf(w, a); if (x) { const y = sideOf(w, b); if (y && y !== x) return true; } }
+  return false;
+}
+export const enemiesOf = (g: Game, c: CountryId) => new Set(warsOf(g, c).flatMap((w) => (sideOf(w, c) === 'a' ? [w.def, ...w.defAllies] : [w.att, ...w.attAllies])));
+export const sanctioned = (g: Game, a: CountryId, b: CountryId) => key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions;
+export const clientsOf = (g: Game, c: CountryId) => g.d.alive.filter((x) => g.s.c[x].patron === c);
+export const coastal = (g: Game, c: CountryId) => g.d.own[c].some((t) => T[t].coastal);
+export const popOf = (g: Game, c: CountryId) => g.d.own[c].reduce((s, t) => s + T[t].pop, 0);
+
+export function event(g: Game, k: EventKind, ids: CountryId[], txt: string, w = 10) {
+  g.s.events.push({ m: g.s.month, k, ids, txt, w });
+}
+/** Motivo temporário que pesa na relação e some 1 ponto por mês. */
+export function motive(g: Game, a: CountryId, b: CountryId, v: number, why: string) {
+  if (a === b || !C[a] || !C[b]) return;
+  const m = g.s.motives.find((x) => x.why === why && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+  if (m) m.v = Math.max(-80, Math.min(60, m.v + v));
+  else g.s.motives.push({ a, b, v, why });
+  const i = pairIx(a, b);
+  g.s.rel[i] = Math.max(-100, Math.min(100, g.s.rel[i] + v)); // efeito imediato
+}
+export const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+export const START_YEAR = 2026;
+export const dateOf = (m: number) => `${MONTHS[m % 12]}/${START_YEAR + Math.floor(m / 12)}`;

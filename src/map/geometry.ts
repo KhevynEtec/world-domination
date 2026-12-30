@@ -1,0 +1,59 @@
+// Geometria em pixels de mundo (4096 x 2052). Nada aqui conhece regras do jogo.
+import { feature, mesh } from 'topojson-client';
+import type { GeometryCollection, Topology } from 'topojson-specification';
+import P from '../data/projection.json';
+export const WORLD = { w: P.width, h: P.height };
+type Obj = GeometryCollection;
+type Pt = [number, number];
+export interface Lod { topo: Topology; obj: Obj; paths: Record<string, Path2D> }
+export interface Geo { ids: string[]; lod: Lod[]; bbox: Record<string, [number, number, number, number]>; main: Record<string, [number, number, number, number]>; outline: Record<string, Pt[]> }
+
+function build(topo: Topology, geo?: Geo): Lod {
+  const obj = (topo.objects as Record<string, Obj>).t, paths: Record<string, Path2D> = {};
+  for (const g of obj.geometries) {
+    const f = feature(topo, g as never) as unknown as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>;
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    const p = new Path2D(), id = String(g.id);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, best = -1; const pts: Pt[] = [];
+    for (const poly of polys) {
+      let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9;
+      for (const r of poly) { r.forEach((c, i) => { if (i) p.lineTo(c[0], c[1]); else p.moveTo(c[0], c[1]); a0 = Math.min(a0, c[0]); b0 = Math.min(b0, c[1]); a1 = Math.max(a1, c[0]); b1 = Math.max(b1, c[1]); pts.push(c as Pt); }); p.closePath(); }
+      x0 = Math.min(x0, a0); y0 = Math.min(y0, b0); x1 = Math.max(x1, a1); y1 = Math.max(y1, b1);
+      const area = (a1 - a0) * (b1 - b0); if (area > best) { best = area; if (geo) geo.main[id] = [a0, b0, a1, b1]; }
+    }
+    paths[id] = p;
+    if (geo) { geo.ids.push(id); geo.bbox[id] = [x0, y0, x1, y1]; const st = Math.max(1, Math.floor(pts.length / 160)); geo.outline[id] = pts.filter((_, i) => i % st === 0); }
+  }
+  return { topo, obj, paths };
+}
+const json = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(`Falha ao carregar ${u}`); return r.json(); };
+export async function loadGeo(base: string): Promise<Geo> {
+  const geo: Geo = { ids: [], lod: [], bbox: {}, main: {}, outline: {} };
+  geo.lod.push(build(await json(base + 'data/world.json'), geo));
+  return geo;
+}
+export async function loadDetail(geo: Geo, base: string) { geo.lod[1] = build(await json(base + 'data/detail.json')); }
+
+export type Line = Pt[];
+/** Linhas entre territórios que satisfazem o filtro. No litoral, a === b. */
+export function lines(l: Lod, filter: (a: string, b: string, coast: boolean) => boolean): Line[] {
+  return mesh(l.topo, l.obj as never, (a, b) => filter(String((a as { id: string }).id), String((b as { id: string }).id), a === b)).coordinates as Line[];
+}
+export const toPath = (ls: Line[]) => { const p = new Path2D(); for (const l of ls) l.forEach((c, i) => (i ? p.lineTo(c[0], c[1]) : p.moveTo(c[0], c[1]))); return p; };
+
+const probe = document.createElement('canvas').getContext('2d')!;
+export const inside = (p: Path2D, x: number, y: number) => probe.isPointInPath(p, x, y);
+/** Território sob o ponto; se nenhum, os mais próximos dentro do raio (para países pequenos). */
+export function hit(geo: Geo, x: number, y: number, radius: number): string[] {
+  const l = geo.lod[1] ?? geo.lod[0], exact: string[] = [], near: [string, number][] = [];
+  for (const id of geo.ids) {
+    const b = geo.bbox[id];
+    if (x < b[0] - radius || x > b[2] + radius || y < b[1] - radius || y > b[3] + radius) continue;
+    const inn = inside(l.paths[id], x, y);
+    if (inn) exact.push(id);
+    const small = Math.max(b[2] - b[0], b[3] - b[1]) < radius * 1.4 || Math.max(geo.main[id][2] - geo.main[id][0], geo.main[id][3] - geo.main[id][1]) < radius;
+    if (small && !inn) { let d = 1e9; for (const p of geo.outline[id]) d = Math.min(d, Math.hypot(p[0] - x, p[1] - y)); if (d < radius) near.push([id, d]); }
+  }
+  near.sort((a, b) => a[1] - b[1]);
+  return [...exact, ...near.slice(0, 4).map((n) => n[0])];
+}

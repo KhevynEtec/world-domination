@@ -1,0 +1,10 @@
+// O que o mapa precisa saber do jogo. Montado pela ponte; o mapa nunca importa regras.
+export type Mode = 'estrategia' | 'politico' | 'relacoes' | 'influencia' | 'economia';
+export type Rel = 'self' | 'client' | 'ally' | 'enemy' | 'neutral';
+export interface MapWar { id: number; a: string; d: string; land: boolean; bar: number; fa: number; fd: number; active: boolean; intensity: number; mine: boolean; helpers: string[] }
+export interface MapModel {
+  owner: Record<string, string | null>; rel: Record<string, Rel>; name: Record<string, string>; cap: Record<string, [number, number]>; label: Record<string, [number, number]>;
+  fill: Record<string, [color: string, alpha: number]>; // por dono, já resolvido para o modo
+  wars: MapWar[]; selected: string | null; weight: Record<string, number>;
+}
+export const COLORS = { self: '#E0A21B', client: '#C98F2C', ally: '#1FA6A0', enemy: '#F2553D', neutral: '#8A95A0', sel: '#F4EFE4' };

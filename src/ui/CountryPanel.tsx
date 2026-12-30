@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { PROFILE, RES_NAMES } from '../core/balance';
+import { type Game, alliesOf, atWar, clientsOf, key, rel, treaty } from '../core/game';
+import { difficulty } from '../core/newgame';
+import { ao, o as art } from '../core/text';
+import type { CountryId, Factor } from '../core/types';
+import { C, name } from '../core/world';
+import { canInvest, dependence, invest, investCost, resource } from '../economy/economy';
+import { power } from '../military/power';
+import { canDeclare, declareWar, forecast, justification, outlook } from '../military/war';
+import * as D from '../politics/politics';
+import { Bar, Factors, Stat, cr, nf, people, sgn, usd } from './bits';
+import { store, useStore } from './store';
+const SRC = { o: 'Banco Mundial', e: 'estimativa', j: 'valor de jogo' };
+
+export function traits(id: CountryId, g: Game): { good: string[]; bad: string[] } {
+  const c = C[id], good: string[] = [], bad: string[] = [], pc = (c.gdp[0] / c.pop[0]) * 1000, rk = g.d.rank.indexOf(id);
+  if (rk < 12) good.push('Uma das maiores economias do mundo'); if (c.km2 > 2.5e6) good.push('Território continental'); if (c.pop[0] > 100) good.push('Grande mercado interno');
+  c.res.forEach((v, i) => { if (v >= 2) good.push(['Exportador de energia', 'Potência agrícola', 'Riqueza mineral', 'Liderança tecnológica'][i]); if (v <= -2) bad.push(['Depende de energia importada', 'Depende de alimentos importados', 'Sem minerais estratégicos', 'Atraso tecnológico'][i]); });
+  if (pc > 40000) good.push('População de alta renda'); if (pc < 3000) bad.push('Renda por habitante muito baixa');
+  if (c.blocs.length >= 2) good.push('Bem conectado: ' + c.blocs.slice(0, 2).join(' e '));
+  if (alliesOf(g, id).length) good.push('Começa com aliados'); if (!c.coastal) bad.push('Sem saída para o mar'); if (c.km2 < 3000) bad.push('Território minúsculo'); if (rk > 110) bad.push('Economia pequena');
+  const strong = [...g.d.adj[id].keys()].filter((x) => power(g, x) > power(g, id) * 1.8).length; if (strong) bad.push(strong > 1 ? `${strong} vizinhos bem mais fortes` : 'Um vizinho bem mais forte');
+  if (g.s.c[id].stab < 50) bad.push('Estabilidade frágil'); if (c.res[0] === -1 && !bad.length) bad.push('Importa parte da energia'); if (!bad.length) bad.push('Rivais atentos a cada passo'); if (!good.length) good.push('Longe dos holofotes');
+  return { good: good.slice(0, 4), bad: bad.slice(0, 4) };
+}
+export const Stars = ({ n }: { n: number }) => <span className="stars" role="img" aria-label={`Dificuldade ${n} de 5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= n ? 'on' : ''} />)}</span>;
+
+export function Profile({ id, g }: { id: CountryId; g: Game }) {
+  const c = C[id], s = g.s.c[id], rk = g.d.rank.indexOf(id) + 1, started = store.ui.phase === 'play', T = traits(id, g);
+  const pw = [...g.d.alive].sort((a, b) => power(g, b) - power(g, a)).indexOf(id) + 1;
+  return <>
+    <dl className="stats">
+      <Stat k={started ? 'PIB (simulado)' : 'PIB'} v={usd(g.d.gdp[id] && started ? g.d.gdp[id] : c.gdp[0])} sub={started ? `início: ${usd(c.gdp[0])}` : `${SRC[c.gdp[2]]}, ${c.gdp[1]}`} />
+      <Stat k="População" v={people(c.pop[0])} sub={`${SRC[c.pop[2]]}, ${c.pop[1]}`} />
+      <Stat k="Território" v={`${nf(c.km2)} km²`} sub={`área calculada${g.d.own[id].length > 1 ? `, ${g.d.own[id].length} territórios` : ''}`} />
+      <Stat k="Capital" v={c.capital} sub={c.cont === 'North America' || c.cont === 'South America' ? 'Américas' : { Europe: 'Europa', Asia: 'Ásia', Africa: 'África', Oceania: 'Oceania' }[c.cont]} />
+      <Stat k="Poder econômico" v={nf(g.d.e[id])} sub={`${rk}º do mundo`} /><Stat k="Força militar" v={nf(power(g, id))} sub={`${pw}º do mundo`} />
+      <Stat k="Estabilidade" v={`${nf(s.stab)}/100`} tone={s.stab < 40 ? 'bad' : undefined} /><Stat k="Votos mundiais" v={D.votes(g, id)} sub={`perfil ${PROFILE[s.profile].name.toLowerCase()}`} />
+    </dl>
+    <div className="reslist" role="list" aria-label="Recursos">{RES_NAMES.map((n, i) => { const v = started ? resource(g, id, i) : c.res[i]; return <span role="listitem" key={n} className={v < 0 ? 'bad' : v > 0 ? 'good' : ''}>{n} <b>{v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'}</b></span>; })}</div>
+    {!started && <div className="traits"><ul className="good">{T.good.map((x) => <li key={x}>{x}</li>)}</ul><ul className="bad">{T.bad.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+  </>;
+}
+
+interface Action { id: string; title: string; cost?: string; err: string | null; chip?: { t: string; ok: boolean }; info?: string; factors?: Factor[]; total?: number; go: () => void; danger?: boolean; cta: string }
+function ActionRow({ a, open, toggle }: { a: Action; open: boolean; toggle: () => void }) {
+  return <li className={'act' + (open ? ' open' : '')}>
+    <button className="acthead" aria-expanded={open} onClick={toggle}><span className="t">{a.title}{a.cost && <small>{a.cost}</small>}</span>{a.chip && <span className={'chip ' + (a.chip.ok ? 'good' : 'bad')}>{a.chip.t}</span>}</button>
+    {open && <div className="actbody">{a.info && <p>{a.info}</p>}{a.factors && <Factors f={a.factors} total={a.total} />}{a.err ? <p className="why">{a.err}</p> : <button className={'primary' + (a.danger ? ' danger' : '')} onClick={a.go}>{a.cta}</button>}</div>}
+  </li>;
+}
+export function CountryPanel({ id }: { id: CountryId }) {
+  const { g } = useStore(), p = g.s.player, [open, setOpen] = useState<string | null>(null), [tab, setTab] = useState<'act' | 'info'>('act');
+  const c = g.s.c[id];
+  if (!c.alive) { const own = g.s.t[id]?.owner; return <p>{name(id)} perdeu a soberania{own ? `. O território é controlado por ${name(own)}.` : '.'}</p>; }
+  if (id === p) return <><p className="lead">{PROFILE[c.profile].desc}</p><Profile id={id} g={g} /><h3>Por que a estabilidade tende a {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}/100</h3><p>Conquistas assustam o mundo. A partir de 40, potências ganham motivo para atacar e formam coalizões. Cai sozinha com a paz.</p></>}</>;
+  const r = Math.round(rel(g, p, id)), i = D.infl(g, p, id), dep = dependence(g, id, p), war = atWar(g, p, id), acts: Action[] = [], toggle = (k: string) => setOpen(open === k ? null : k);
+  const rivals = Object.keys(g.s.infl).filter((k) => k.endsWith('>' + id) && !k.startsWith(p)).map((k) => [k.slice(0, 3), g.s.infl[k]] as const).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const treatyAct = (t: 'trade' | 'nap' | 'ally', title: string, info: string) => {
+    if (treaty(g, t, p, id)) { acts.push({ id: t, title: `Romper: ${title.toLowerCase()}`, info: `Relação ${D.BREAK[t][0]}, confiança −${D.BREAK[t][1]}.`, err: null, cta: 'Romper tratado', danger: true, go: () => store.act((x) => D.breakTreaty(x, t, p, id), 'Tratado rompido') }); return; }
+    const v = D.verdict(g, t, p, id), err = D.canPropose(g, t, p, id);
+    acts.push({ id: t, title, cost: `${D.TREATY_COST[t]} pontos de influência`, info, factors: v.factors, total: v.score, chip: { t: v.score >= 0 ? 'Aceitaria' : `Faltam ${-v.score}`, ok: v.score >= 0 }, err: err ?? (v.score < 0 ? 'Recusaria hoje. Melhore os fatores acima.' : null), cta: 'Enviar proposta', go: () => { if (store.act((x) => D.propose(x, t, p, id), `${name(id)} aceitou`)) setOpen(null); } });
+  };
+  if (!war) {
+    treatyAct('trade', 'Acordo comercial', `Renda mensal para os dois. ${g.d.trade[p].length} acordos em vigor.`);
+    acts.push({ id: 'inf', title: 'Missão de influência', cost: `${D.inflCost(g, id)} pontos de influência`, chip: { t: '+' + nf(D.inflGain(g, p, id)), ok: true }, info: `Sua influência: ${nf(i)}. Com 50 e boa relação, vira Estado associado e soma ${D.votes(g, id)} votos ao seu mandato.`, err: D.canInfluence(g, p, id), cta: 'Enviar missão', go: () => store.act((x) => D.influence(x, p, id), 'Influência ampliada') });
+    const lvl = g.s.invest[key(p, id)] ?? 0;
+    acts.push({ id: 'inv', title: lvl ? `Investir mais (nível ${lvl} de 3)` : 'Investir no país', cost: `${cr(investCost(g, p, id, Math.min(lvl, 2)))} Cr`, info: `Rende todo mês, aumenta influência e cria dependência. Hoje ${nf(dep * 100)}% da economia ${art(id) === name(id) ? 'de ' + name(id) : 'd' + art(id)} depende de você; com 25% o país conta para a vitória econômica.`, err: canInvest(g, p, id), cta: 'Investir', go: () => store.act((x) => invest(x, p, id), 'Investimento feito') });
+    acts.push({ id: 'gift', title: 'Enviar ajuda', cost: `${cr(D.giftCost(g, id))} Cr e ${D.GIFT_PI} ponto`, info: 'Relação +14, que se desfaz com o tempo.', err: D.canGift(g, p, id), cta: 'Enviar ajuda', go: () => store.act((x) => D.gift(x, p, id), 'Ajuda enviada') });
+    treatyAct('nap', 'Pacto de não agressão', 'Impede guerra entre os dois por 36 meses.');
+    treatyAct('ally', 'Aliança defensiva', 'Se um for atacado, o outro é chamado a defender. Aliados somam meio voto ao seu mandato.');
+    if (c.patron === p) acts.push({ id: 'int', title: 'Integrar pacificamente', cost: `${cr(D.integrateCost(g, id))} Cr`, info: 'O país passa a fazer parte do seu, sem guerra.', err: D.canIntegrate(g, p, id), cta: 'Integrar', go: () => { if (store.act((x) => D.integrate(x, p, id), 'Integração concluída')) store.select(null); } });
+    if (key(p, id) in g.s.sanctions) acts.push({ id: 'san', title: 'Suspender sanções', err: g.s.month - g.s.sanctions[key(p, id)] < 6 ? 'Sanções duram no mínimo 6 meses' : null, cta: 'Suspender', go: () => store.act((x) => D.liftSanction(x, p, id), 'Sanções suspensas') });
+    else acts.push({ id: 'san', title: 'Impor sanções', cost: `${D.SANCTION_PI} pontos de influência`, info: 'Encerra o comércio, reduz a receita e a estabilidade do alvo. Relação −35.', err: D.canSanction(g, p, id), cta: 'Sancionar', danger: true, go: () => store.act((x) => D.sanction(x, p, id), 'Sanções em vigor') });
+    const f = forecast(g, p, id), out = outlook(f.ratio), why = justification(g, p, id), err = canDeclare(g, p, id);
+    acts.push({ id: 'war', title: 'Declarar guerra', danger: true, err, chip: err ? undefined : { t: out.label, ok: out.lvl >= 4 }, info: `${why ? `Justificativa: ${why.toLowerCase()}.` : 'Sem justificativa: estabilidade −10 e ameaça +9.'} ${f.defs.length ? `Defenderiam o alvo: ${f.defs.map(name).join(', ')}.` : 'Ninguém deve defender o alvo.'} ${f.reach?.kind === 'sea' ? 'Ataque por mar: só parte da força chega.' : ''} Combates começam no mês seguinte. A prontidão real do inimigo é desconhecida.`, cta: `Declarar guerra ${ao(id)}`, go: () => { if (store.act((x) => declareWar(x, p, id), 'Guerra declarada')) store.open('mil'); } });
+  }
+  return <>
+    <div className="relrow"><div><span>Relação</span><b className={r < 0 ? 'bad' : r > 0 ? 'good' : ''}>{sgn(r)}</b><Bar v={(r + 100) / 200} label="Relação" tone={r < 0 ? 'red' : 'teal'} /></div><div><span>Sua influência</span><b>{nf(i)}</b><Bar v={i / 100} label="Influência" /></div><div><span>Depende de você</span><b>{nf(dep * 100)}%</b><Bar v={dep} label="Dependência" /></div></div>
+    {war && <p className="alert">Vocês estão em guerra. <button className="link" onClick={() => store.open('mil')}>Abrir frentes e negociar paz</button></p>}
+    {c.patron && c.patron !== p && <p className="note">{c.bond === 'vassal' ? 'Vassalo' : 'Estado associado'} de {name(c.patron)}. Supere a influência dele em 10 para trazê-lo ao seu lado.</p>}
+    {c.patron === p && <p className="note">{c.bond === 'vassal' ? 'Seu vassalo: paga 12% da receita.' : 'Seu Estado associado: soma votos e receita.'}</p>}
+    <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'act'} onClick={() => setTab('act')}>Ações</button><button role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Dossiê</button></div>
+    {tab === 'act' ? <ul className="acts">{acts.map((a) => <ActionRow key={a.id} a={a} open={open === a.id} toggle={() => toggle(a.id)} />)}</ul> : <>
+      <Profile id={id} g={g} /><h3>Por que a relação é {sgn(r)}</h3><Factors f={D.relationFactors(g, p, id)} />
+      <h3>Laços</h3><p>{alliesOf(g, id).length ? `Aliados: ${alliesOf(g, id).map(name).join(', ')}.` : 'Sem alianças.'} {clientsOf(g, id).length ? `Lidera: ${clientsOf(g, id).slice(0, 6).map(name).join(', ')}.` : ''} {rivals.length ? `Disputam influência: ${rivals.map(([k, v]) => `${name(k)} (${nf(v)})`).join(', ')}.` : ''}</p></>}
+  </>;
+}
+export function StartCard({ id }: { id: CountryId }) {
+  const { g } = useStore(), d = difficulty(g, id);
+  return <><div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
+}

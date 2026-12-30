@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { derive, type Game, atWar, rel, treaty } from '../src/core/game';
+import { newGame } from '../src/core/newgame';
+import { advance } from '../src/core/turn';
+import { IDS, TERRITORIES } from '../src/core/world';
+import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
+import { canDeclare, declareWar, proposePeace, termVerdict } from '../src/military/war';
+import * as D from '../src/politics/politics';
+import { parse, serialize } from '../src/save/save';
+const run = (g: Game, n: number) => { for (let i = 0; i < n; i++) advance(g); return g; };
+const allFinite = (x: unknown, path = ''): string[] => typeof x === 'number' ? (Number.isFinite(x) ? [] : [path]) : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => allFinite(v, path + '.' + k)) : [];
+
+describe('simulação', () => {
+  it('mesma semente gera o mesmo mundo', () => { expect(serialize(run(newGame('BRA', 7), 24).s)).toBe(serialize(run(newGame('BRA', 7), 24).s)); });
+  it('sementes diferentes divergem', () => { expect(serialize(run(newGame('BRA', 7), 24).s)).not.toBe(serialize(run(newGame('BRA', 8), 24).s)); });
+  it('60 meses sem valores inválidos e com todo território sob dono coerente', () => {
+    const g = run(newGame('NGA', 3), 60); expect(allFinite(g.s)).toEqual([]);
+    for (const t of TERRITORIES) { const o = g.s.t[t.id].owner; if (o) expect(g.s.c[o].alive, `${t.id} de ${o}`).toBe(true); }
+    for (const id of IDS) if (g.s.c[id].alive) expect(g.d.own[id].length, id).toBeGreaterThan(0);
+    for (const w of g.s.wars) { expect(g.s.c[w.att].alive && g.s.c[w.def].alive).toBe(true); expect(Math.abs(w.bar)).toBeLessThanOrEqual(100); }
+  });
+  it('todos os 199 países começam jogáveis e sem quebrar no primeiro mês', () => { const g = newGame('BRA', 1); expect(IDS.length).toBe(199); for (const id of IDS) expect(ledger(g, id).net, id).toBeGreaterThan(-g.s.c[id].treasury); for (const id of ['VAT', 'NRU', 'TWN', 'SOL', 'PRK']) expect(newGame(id, 1).s.player).toBe(id); });
+});
+describe('salvamento', () => {
+  it('ida e volta preserva a partida e o futuro', () => {
+    const a = run(newGame('PRT', 5), 14), s = parse(serialize(a.s)), b: Game = { s, d: derive(s) };
+    expect(b.s.month).toBe(a.s.month); expect(serialize(b.s)).toBe(serialize(a.s)); run(b, 3); expect(allFinite(b.s)).toEqual([]);
+  });
+  it('recusa lixo, versão futura e dados danificados', () => {
+    expect(() => parse('{}')).toThrow(); expect(() => parse('oi')).toThrow(); const s = JSON.parse(serialize(newGame('BRA', 1).s));
+    expect(() => parse(JSON.stringify({ ...s, v: 99 }))).toThrow(/mais nova/); s.c.ARG.treasury = 'x'; expect(() => parse(JSON.stringify(s))).toThrow(/danificada/);
+  });
+});
+describe('regras', () => {
+  it('compra debita o tesouro e entrega depois', () => { const g = newGame('BRA', 1), c = g.s.c.BRA, t0 = c.treasury, a0 = c.army.arm, q = quote(g, 'BRA', 'arm', 1); expect(maxBuy(g, 'BRA', 'arm')).toBeGreaterThan(0); expect(buy(g, 'BRA', 'arm', 1)).toBeNull(); expect(c.treasury).toBeCloseTo(t0 - q.cost); expect(c.army.arm).toBe(a0); run(g, q.months + 1); expect(c.army.arm).toBeGreaterThan(a0 * 0.95); });
+  it('não compra sem dinheiro', () => { const g = newGame('BRA', 1); g.s.c.BRA.treasury = 0; expect(buy(g, 'BRA', 'arm', 1)).toBeTypeOf('string'); });
+  it('tratado aceito vale, e rompê-lo custa relação e confiança', () => {
+    const g = newGame('BRA', 1); g.s.c.BRA.pi = 40; const x = IDS.find((i) => i !== 'BRA' && !D.canPropose(g, 'trade', 'BRA', i) && D.verdict(g, 'trade', 'BRA', i).score >= 0)!;
+    expect(D.propose(g, 'trade', 'BRA', x)).toBeNull(); g.d = derive(g.s); expect(treaty(g, 'trade', 'BRA', x)).toBeTruthy(); const r = rel(g, 'BRA', x), t = g.s.c.BRA.trust;
+    expect(D.breakTreaty(g, 'trade', 'BRA', x)).toBeNull(); g.d = derive(g.s); expect(rel(g, 'BRA', x)).toBeLessThan(r); expect(g.s.c.BRA.trust).toBeLessThan(t);
+  });
+  it('pacto de não agressão impede guerra', () => { const g = newGame('BRA', 1); g.s.c.BRA.pi = 40; g.s.treaties.push({ t: 'nap', a: 'BRA', b: 'VEN', start: 0, end: 36 }); g.d = derive(g.s); expect(canDeclare(g, 'BRA', 'VEN')).toBeTypeOf('string'); });
+  it('guerra custa estabilidade, começa depois do aviso e termina em trégua', () => {
+    const g = newGame('BRA', 1), s0 = g.s.c.BRA.stab; expect(declareWar(g, 'BRA', 'VEN')).toBeNull(); g.d = derive(g.s); expect(atWar(g, 'BRA', 'VEN')).toBe(true); expect(g.s.c.BRA.stab).toBeLessThan(s0); expect(g.s.wars[0].bar).toBe(0);
+    let done = false; for (let i = 0; i < 60 && !done; i++) { advance(g); const w = g.s.wars.find((x) => x.att === 'BRA' && x.def === 'VEN'); if (!w) break; for (const t of ['vassal', 'annex', 'reparation', 'white'] as const) if (termVerdict(g, w, 'BRA', t).score >= 0 && !proposePeace(g, w, 'BRA', t)) { done = true; break; } }
+    g.d = derive(g.s); expect(atWar(g, 'BRA', 'VEN')).toBe(false); if (g.s.c.VEN.alive) expect(canDeclare(g, 'BRA', 'VEN')).toBeTypeOf('string');
+  });
+  it('investimento cria dependência só com regra atendida', () => { const g = newGame('BRA', 1); g.s.c.BRA.treasury = 9999; const x = IDS.find((i) => i !== 'BRA' && !canInvest(g, 'BRA', i))!; expect(invest(g, 'BRA', x)).toBeNull(); expect(g.s.invest['BRA>' + x]).toBe(1); });
+});

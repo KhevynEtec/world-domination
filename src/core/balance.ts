@@ -1,0 +1,30 @@
+// Todas as constantes de balanceamento. Ajuste aqui, sem mexer nas regras.
+import type { Eq, Profile } from './types';
+export const B = {
+  // economia (Cr = créditos de jogo, por mês)
+  E_K: 10, BASE: 2, TAX: 0.14, ADMIN: 0.056, ADMIN_EXTRA: 0.02, TRADE: 0.01, TRADE_DECAY: 0.88,
+  INTEREST: 0.004, BUDGET_STEP: 0.01, DIPLO_STEP: 0.004, OCCUPATION: 0.025, INDUSTRY: 0.05,
+  INVEST_COST: 0.45, INVEST_RETURN: 0.012, SLOTS: 3, SLOT_E: 150, SLOT_MAX: 8, IMPORT_EXTRA: 0.25,
+  // militar
+  ARS_K: 5, CASA: 1.25, BAR_K: 22, BAR_MAX: 25, FAR: 0.65, SEA: 0.85, MAX_ALLIES: 3, WAR_WARNING: 1, TRUCE: 24,
+  THREAT_DECAY: 0.9, NAV_LIFT: 6,
+  // diplomacia
+  PI_MAX: 40, SPHERE: 25, ASSOC: 50, ASSOC_LOSE: 40, INTEGRATE: 80, INTEGRATE_MONTHS: 12,
+  // vitórias
+  V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_MIL: 1.5, DEP: 0.25,
+};
+export const RES_NAMES = ['Energia', 'Alimentos', 'Minerais', 'Tecnologia'] as const;
+export interface EqDef { id: Eq; name: string; cost: number; atk: number; def: number; keep: number; months: number; desc: string }
+export const EQ: Record<Eq, EqDef> = {
+  arm: { id: 'arm', name: 'Blindados', cost: 10, atk: 10, def: 8, keep: 0.006, months: 2, desc: 'Os únicos que ocupam território. Sem eles a ofensiva não avança.' },
+  air: { id: 'air', name: 'Aviação', cost: 14, atk: 16, def: 7, keep: 0.010, months: 4, desc: 'Ataque mais forte, mas as baterias inimigas a neutralizam.' },
+  bat: { id: 'bat', name: 'Baterias', cost: 6, atk: 0, def: 9, keep: 0.004, months: 1, desc: 'Defesa barata e antiaérea. Não atacam.' },
+  nav: { id: 'nav', name: 'Navios', cost: 18, atk: 6, def: 8, keep: 0.009, months: 6, desc: 'Transportam a força além-mar e protegem a costa.' },
+};
+export const PROFILE: Record<Profile, { name: string; desc: string; minR: number; mil: number; mix: Record<Eq, number>; budget: [inv: number, soc: number, dip: number, mil: number]; tired: number }> = {
+  exp: { name: 'Expansionista', desc: 'Forte diante dos vizinhos; busca território.', minR: 1.55, mil: 0.7, mix: { arm: 0.5, air: 0.25, bat: 0.1, nav: 0.15 }, budget: [1, 2, 1, 2], tired: 75 },
+  equ: { name: 'Equilibrado', desc: 'Sem prioridade dominante.', minR: 2.1, mil: 0.45, mix: { arm: 0.35, air: 0.2, bat: 0.3, nav: 0.15 }, budget: [2, 2, 1, 1], tired: 60 },
+  eco: { name: 'Econômico', desc: 'Prioriza comércio, indústria e investimento.', minR: 2.8, mil: 0.3, mix: { arm: 0.2, air: 0.2, bat: 0.4, nav: 0.2 }, budget: [3, 2, 1, 1], tired: 45 },
+  dip: { name: 'Diplomático', desc: 'Busca influência, alianças e acordos.', minR: 9, mil: 0.3, mix: { arm: 0.25, air: 0.2, bat: 0.4, nav: 0.15 }, budget: [2, 2, 3, 1], tired: 40 },
+  def: { name: 'Defensivo', desc: 'Cercado por vizinhos mais fortes; prioriza proteção.', minR: 9, mil: 0.6, mix: { arm: 0.2, air: 0.1, bat: 0.6, nav: 0.1 }, budget: [2, 2, 1, 2], tired: 70 },
+};

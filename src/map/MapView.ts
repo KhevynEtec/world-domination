@@ -1,0 +1,112 @@
+// Compositor em Phaser 3: relevo, camada política (textura), rotas, aviões, fumaça e pulso.
+import Phaser from 'phaser';
+import { Camera, type Insets } from './camera';
+import { type Geo, WORLD, hit, loadDetail, loadGeo } from './geometry';
+import { COLORS, type MapModel, type MapWar } from './model';
+import { type Flags, PoliticalLayer } from './political';
+import flagIx from '../data/flags.json';
+
+const hex = (c: string) => parseInt(c.slice(1), 16);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+async function image(url: string): Promise<HTMLCanvasElement> {
+  const r = await fetch(url); if (!r.ok) throw new Error('Falha ao carregar ' + url);
+  const u = URL.createObjectURL(await r.blob()), im = new Image(); im.src = u; await im.decode();
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d')!.drawImage(im, 0, 0); URL.revokeObjectURL(u); return c;
+}
+export interface MapHandlers { onSelect(ids: string[]): void }
+
+export class MapView {
+  cam: Camera; private game!: Phaser.Game; private geo!: Geo; private pol!: PoliticalLayer;
+  private relief!: Phaser.GameObjects.Image; private tex!: Phaser.Textures.CanvasTexture; private img!: Phaser.GameObjects.Image; private fx!: Phaser.GameObjects.Graphics;
+  private dpr = Math.min(2, window.devicePixelRatio || 1); private view = { x0: 0, y0: 0, scale: 1, w: 1, h: 1, css: 1 }; private dirty = true; private settle = 0; private model: MapModel | null = null;
+  private ro: ResizeObserver; private puffs: { x: number; y: number; t: number; r: number }[] = []; private pulse = 0; stats = { redraw: 0, count: 0 };
+  constructor(private el: HTMLElement, private h: MapHandlers, private base: string) {
+    this.cam = new Camera(el); this.cam.onChange = () => this.moved(); this.cam.onTap = (x, y) => this.h.onSelect(hit(this.geo, x, y, 20 / this.cam.z));
+    this.ro = new ResizeObserver(() => this.resize());
+  }
+  async load(progress: (p: number) => void) {
+    progress(0.1);
+    const fonts = document.fonts?.load('700 20px "Zilla Slab"').catch(() => []);
+    let done = 0; const step = <T>(p: Promise<T>) => p.then((v) => { progress(0.1 + 0.25 * ++done); return v; });
+    const [geo, relief, flags] = await Promise.all([step(loadGeo(this.base)), step(image(this.base + 'data/relief.webp')), step(image(this.base + 'data/flags.webp')), fonts]);
+    this.geo = geo; this.pol = new PoliticalLayer(geo, { img: flags, ix: flagIx as Record<string, number> } satisfies Flags);
+    const r = this.el.getBoundingClientRect();
+    await new Promise<void>((ok) => {
+      const self = this;
+      this.game = new Phaser.Game({
+        type: Phaser.AUTO, parent: this.el, width: Math.max(2, Math.round(r.width * this.dpr)), height: Math.max(2, Math.round(r.height * this.dpr)), backgroundColor: '#07111d', banner: false, audio: { noAudio: true },
+        scale: { mode: Phaser.Scale.NONE }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, render: { antialias: true, powerPreference: 'low-power' }, fps: { target: 60 },
+        scene: { create(this: Phaser.Scene) { self.create(this, relief); ok(); }, update: (_t: number, dt: number) => self.update(dt) },
+      });
+    });
+    this.game.canvas.setAttribute('aria-hidden', 'true');
+    this.ro.observe(this.el); this.resize(); progress(1);
+    loadDetail(this.geo, this.base).then(() => { this.dirty = true; }).catch(() => { /* segue com o nível mundial */ });
+  }
+  private create(s: Phaser.Scene, relief: HTMLCanvasElement) {
+    s.textures.addCanvas('relief', relief);
+    this.relief = s.add.image(0, 0, 'relief').setOrigin(0); this.tex = s.textures.createCanvas('pol', 8, 8)!; this.img = s.add.image(0, 0, 'pol').setOrigin(0); this.fx = s.add.graphics();
+  }
+  private resize() {
+    const r = this.el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || !this.game) return;
+    const w = Math.round(r.width * this.dpr), h = Math.round(r.height * this.dpr);
+    this.game.scale.resize(w, h); Object.assign(this.game.canvas.style, { width: r.width + 'px', height: r.height + 'px' });
+    this.cam.resize(r.width, r.height); this.dirty = true;
+  }
+  private moved() { this.settle = performance.now(); if (this.game && !this.game.loop.running) this.game.loop.wake(); }
+  setModel(m: MapModel) {
+    const r = this.geo.main.RUS; if (r) m.label = { ...m.label, RUS: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] }; // rótulo no centro, não em Moscou
+    this.model = m; this.pol.setModel(m); this.dirty = true; this.puffs = []; }
+  select(id: string | null) { if (this.model) { this.model.selected = id; this.dirty = true; this.pulse = 0; } }
+  focus(id: string, pad: Insets, instant = false) { const b = this.geo?.main[id]; if (b) this.cam.frame(b, pad, instant, 9); }
+  focusOwner(ids: string[], pad: Insets) { const bs = ids.map((i) => this.geo?.main[i]).filter(Boolean); if (bs.length) this.cam.frame([Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))], pad); }
+  screenOf(id: string): [number, number] { const b = this.geo.main[id]; return [((b[0] + b[2]) / 2 - this.cam.x) * this.cam.z + this.cam.w / 2, ((b[1] + b[3]) / 2 - this.cam.y) * this.cam.z + this.cam.h / 2]; }
+  private redraw() {
+    const t0 = performance.now(), c = this.cam, M = 1.3, w = Math.min(4096, Math.round(c.w * this.dpr * M)), h = Math.min(4096, Math.round(c.h * this.dpr * M)), scale = c.z * this.dpr;
+    if (this.tex.width !== w || this.tex.height !== h) { this.tex.setSize(w, h); this.img.setTexture('pol'); this.img.setSizeToFrame(this.tex.get()); }
+    this.view = { x0: c.x - w / 2 / scale, y0: c.y - h / 2 / scale, scale, w, h, css: c.z };
+    this.pol.draw(this.tex.getContext(), this.view); this.tex.refresh(); this.dirty = false; this.stats = { redraw: performance.now() - t0, count: this.stats.count + 1 };
+  }
+  private update(dt: number) {
+    if (!this.model) return;
+    const c = this.cam, k = c.z * this.dpr, ox = (c.w / 2) * this.dpr - c.x * k, oy = (c.h / 2) * this.dpr - c.y * k, now = performance.now();
+    this.relief.setPosition(ox, oy).setScale((WORLD.w / this.relief.width) * k);
+    const v = this.view, out = (c.x - c.w / 2 / c.z < v.x0 && v.x0 > 0) || (c.x + c.w / 2 / c.z > v.x0 + v.w / v.scale && v.x0 + v.w / v.scale < WORLD.w) || c.y - c.h / 2 / c.z < v.y0 - 1 || c.y + c.h / 2 / c.z > v.y0 + v.h / v.scale + 1;
+    const changed = Math.abs(v.css / c.z - 1) > 0.002 || out, quiet = now - this.settle > 110;
+    if (this.dirty || (changed && quiet) || (out && now - this.settle < 60 && this.lastOut + 260 < now)) { this.lastOut = now; this.redraw(); }
+    const s = k / this.view.scale; this.img.setPosition(ox + this.view.x0 * k, oy + this.view.y0 * k).setScale(s);
+    this.effects(dt, k, ox, oy);
+  }
+  private lastOut = 0;
+  private effects(dt: number, k: number, ox: number, oy: number) {
+    const g = this.fx, m = this.model!, d = this.dpr, anim = !still.matches, t = anim ? performance.now() / 1000 : 0; g.clear();
+    const P = (p: number[]) => [ox + p[0] * k, oy + p[1] * k];
+    for (const w of m.wars) {
+      const an = this.pol.anchors[w.id]; if (!an) continue;
+      this.route(g, m, w.a, an, w, P, t, d); this.route(g, m, w.d, an, w, P, t, d); for (const h of w.helpers) this.route(g, m, h, an.slice(0, 1), w, P, t, d);
+      if (w.active && anim && w.intensity > 0) for (const p of an) if (Math.random() < dt * 0.0016) this.puffs.push({ x: p[0] + (Math.random() - 0.5) * (26 * d / k), y: p[1] + (Math.random() - 0.5) * (18 * d / k), t: 0, r: (3 + Math.random() * 5) * Math.min(1, 0.35 + this.cam.z * 0.6) });
+    }
+    this.puffs = this.puffs.filter((p) => (p.t += dt / 1700) < 1).slice(-70);
+    for (const p of this.puffs) { const q = P([p.x, p.y]), a = 1 - p.t; if (p.t < 0.14) { g.fillStyle(0xffd9a0, 0.85 * (1 - p.t / 0.14)); g.fillCircle(q[0], q[1], p.r * d * 0.9); } g.fillStyle(0x20242b, 0.42 * a); g.fillCircle(q[0], q[1] - p.t * 12 * d, p.r * d * (0.7 + p.t * 1.7)); g.fillStyle(0x8b8f96, 0.22 * a); g.fillCircle(q[0] - p.r * d * 0.3, q[1] - p.t * 14 * d - p.r * d * 0.3, p.r * d * (0.4 + p.t * 1.2)); }
+    if (m.selected && this.pulse < 1 && anim && this.geo.main[m.selected]) { this.pulse += dt / 700; const b = this.geo.main[m.selected], q = P([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]); g.lineStyle(2 * d, 0xffffff, 0.7 * (1 - this.pulse)); g.strokeCircle(q[0], q[1], (10 + 46 * this.pulse) * d); }
+  }
+  /** Rota pontilhada da capital até a frente, com avião percorrendo o arco. */
+  private route(g: Phaser.GameObjects.Graphics, m: MapModel, from: string, an: [number, number][], w: MapWar, P: (p: number[]) => number[], t: number, d: number) {
+    const cap = m.cap[from]; if (!cap) return; const a = P(cap), r = m.rel[from], att = from === w.a, col = r === 'neutral' ? (att ? 0xf0a79c : 0xb7c6d4) : hex({ self: '#FFD98A', client: '#FFD98A', ally: '#8FEDE6', enemy: '#FF9C8C' }[r]);
+    const alpha = w.mine ? 0.95 : 0.5; let drew = false;
+    an.forEach((q0, j) => {
+      const b = P(q0), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 26 * d) return; drew = true;
+      const bend = (j === 0 ? 0.13 : j === 1 ? 0.28 : -0.22) * (att ? 1 : -1), cx = (a[0] + b[0]) / 2 - dy * bend, cy = (a[1] + b[1]) / 2 + dx * bend, gap = 7.5 * d, n = Math.min(110, Math.floor(len / gap)), off = (t * 1.4) % 1;
+      g.fillStyle(col, alpha);
+      for (let i = 0; i < n; i++) { const u = (i + off) / n, v = 1 - u, x = v * v * a[0] + 2 * v * u * cx + u * u * b[0], y = v * v * a[1] + 2 * v * u * cy + u * u * b[1]; if (x < -9 || y < -9 || x > this.game.canvas.width + 9 || y > this.game.canvas.height + 9) continue; g.fillCircle(x, y, (w.mine ? 1.7 : 1.25) * d); }
+      if (j < 2 && w.active && t > 0 && len > 60 * d) { // avião
+        const u = (t * 0.11 + j * 0.45 + (att ? 0 : 0.3)) % 1, v = 1 - u, x = v * v * a[0] + 2 * v * u * cx + u * u * b[0], y = v * v * a[1] + 2 * v * u * cy + u * u * b[1], an2 = Math.atan2(2 * v * (cy - a[1]) + 2 * u * (b[1] - cy), 2 * v * (cx - a[0]) + 2 * u * (b[0] - cx)), z = 5.2 * d;
+        const R = (px: number, py: number) => ({ x: x + (px * Math.cos(an2) - py * Math.sin(an2)) * z, y: y + (px * Math.sin(an2) + py * Math.cos(an2)) * z });
+        g.fillStyle(0xffffff, 0.95); g.fillPoints([R(1.2, 0), R(0.25, 0.16), R(-0.25, 1.05), R(-0.45, 1.05), R(-0.2, 0.16), R(-0.75, 0.12), R(-1.05, 0.42), R(-1.05, -0.42), R(-0.75, -0.12), R(-0.2, -0.16), R(-0.45, -1.05), R(-0.25, -1.05), R(0.25, -0.16)], true);
+      }
+    });
+    if (drew) { g.lineStyle(1.6 * d, col, alpha); g.strokeCircle(a[0], a[1], 5 * d); g.fillStyle(0xffffff, 0.95); g.fillCircle(a[0], a[1], 2.3 * d); }
+  }
+  destroy() { this.ro.disconnect(); this.cam.destroy(); this.game?.destroy(true); }
+}
+export { COLORS };
