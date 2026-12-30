@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { derive, type Game, atWar, rel, treaty } from '../src/core/game';
+import { derive, type Game, atWar, motive, rel, treaty } from '../src/core/game';
 import { newGame } from '../src/core/newgame';
 import { advance } from '../src/core/turn';
 import { IDS, TERRITORIES } from '../src/core/world';
@@ -18,6 +18,8 @@ import { progress } from '../src/core/victory';
 import { advice, firstIncome, goalHint, incomes, startTeach, teachMonth } from '../src/ui/guide';
 import { FOCI, FOCUS, canFocus, done, dropFocus, setFocus } from '../src/politics/focus';
 import { focusGo } from '../src/ui/guide';
+import { pauseUntil, risk } from '../src/ai/coalition';
+import { peaceGame } from '../src/military/ending';
 import * as D from '../src/politics/politics';
 import { armyCap, armyValue, power } from '../src/military/power';
 import { parse, serialize } from '../src/save/save';
@@ -152,4 +154,11 @@ describe('foco nacional', () => {
   });
   it('prazo vencido e desistência não pagam nem punem', () => { const g = newGame('BRA', 1); setFocus(g, FOCUS.alianca); g.s.focus!.at = -17; const st = g.s.c.BRA.treasury; run(g, 1); expect(g.s.focus).toBeUndefined(); expect(g.s.focusDone).toBeUndefined(); expect(g.s.c.BRA.treasury).toBeLessThan(st + 100); g.s.month += 3; expect(setFocus(g, FOCUS.alianca)).toBeNull(); expect(dropFocus(g)).toBeNull(); expect(canFocus(g, FOCUS.alianca)).toMatch(/Novo foco/); });
   it('todo foco disponível começa abaixo da meta e tem para onde ir', () => { for (const c of ['BRA', 'VAT', 'USA', 'UKR', 'NRU']) { const g = newGame(c, 1); let n = 0; for (const f of FOCI) if (!canFocus(g, f)) { n++; setFocus(g, f); expect(done(g), c + f.id).toBeLessThan(f.need); expect(focusGo(g)).toBeTruthy(); delete g.s.focus; } expect(n, c).toBeGreaterThan(2); } });
+});
+
+describe('aviso de coalizão', () => {
+  const hated = (threat: number) => { const g = newGame('ARG', 4); g.s.month = 60; g.s.c.ARG.threat = threat; for (const c of g.d.rank.slice(0, 20)) if (c !== 'ARG') motive(g, 'ARG', c, -80, 'teste'); g.d = derive(g.s); return g; };
+  it('níveis seguem a ameaça e só o alto aponta atacantes', () => { expect(risk(newGame('ARG', 1), 'ARG').level).toBe('low'); expect(risk(hated(45), 'ARG')).toMatchObject({ level: 'mid', heads: [] }); const r = risk(hated(90), 'ARG'); expect(r.level).toBe('high'); expect(r.heads.length).toBeGreaterThan(0); });
+  it('trégua recente adia, e a queda da ameaça nesse prazo conta', () => { const g = hated(60); g.s.treaties.push({ t: 'truce', a: 'ARG', b: 'PRY', start: 60, end: 60 + 36 }); g.d = derive(g.s); expect(pauseUntil(g, 'ARG')).toBe(84); expect(risk(g, 'ARG').level).toBe('mid'); g.s.c.ARG.threat = 90; expect(risk(g, 'ARG')).toMatchObject({ level: 'high', from: 84 }); });
+  it('prever o destino não altera a partida, e anexar assusta mais que vassalagem', () => { const g = newGame('BRA', 1); declareWar(g, 'BRA', 'PRY'); const w = g.s.wars[0]; w.bar = 100; w.capit = 1; g.d = derive(g.s); const a0 = serialize(g.s), a = risk(peaceGame(g, w, 'BRA', 'annex'), 'BRA'), v = risk(peaceGame(g, w, 'BRA', 'vassal'), 'BRA'); expect(a.threat).toBeGreaterThan(v.threat); expect(serialize(g.s)).toBe(a0); });
 });

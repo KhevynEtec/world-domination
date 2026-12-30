@@ -170,11 +170,12 @@ export function canIntegrate(g: Game, a: CountryId, b: CountryId): string | null
   if (s.treasury < integrateCost(g, b)) return 'Tesouro insuficiente';
   return null;
 }
+export const integrateFear = (g: Game, b: CountryId) => 5 + clamp((g.d.e[b] / g.d.total) * 350, 0, 15);
 export function integrate(g: Game, a: CountryId, b: CountryId): string | null {
   const e = canIntegrate(g, a, b); if (e) return e;
   g.s.c[a].treasury -= integrateCost(g, b); g.s.c[a].stab -= 6;
-  const big = g.d.e[b] / g.d.total; absorb(g, a, b, 60); g.s.c[a].integAt = g.s.month;
-  g.s.c[a].threat = Math.min(100, g.s.c[a].threat + 5 + clamp(big * 350, 0, 15));
+  const big = integrateFear(g, b); absorb(g, a, b, 60); g.s.c[a].integAt = g.s.month;
+  g.s.c[a].threat = Math.min(100, g.s.c[a].threat + big);
   event(g, 'influencia', [a, b], `Integração pacífica ${de(b)} ${ao(a)}`, 70);
   return null;
 }

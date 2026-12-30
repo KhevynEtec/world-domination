@@ -48,6 +48,12 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     ok('teclado: encerra o mês', await to(/Encerrar o mês/)); await press('Enter'); await p.waitForFunction(() => __store.g.s.month === 1); ok('teclado: pula o ensino', await to(/^ ?Pular/)); await press('Enter'); ok('teclado: abre a lista', await to(/Buscar país na lista/)); await press('Enter'); await p.locator('#busca-pais').waitFor(); ok('teclado: escolhe país na lista', await to(/^ ?Afeganistão/)); await press('Enter'); ok('teclado: ficha aberta', (await p.evaluate(() => __store.ui.sel)) === 'AFG'); await press('Escape'); ok('teclado: Esc fecha', (await p.evaluate(() => __store.ui.panel)) === null);
     ok('teclado: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
+  const coal = async () => { // aviso de coalizão: no mapa, em Forças e antes de anexar
+    const p = await open(390, 664, true); await p.evaluate(() => { __store.start('ARG'); __store.endTeach(); __store.act((g) => { g.s.month = 60; g.s.offers = []; g.s.c.ARG.threat = 80; g.s.rel.fill(-60); }); });
+    await p.locator('.chipb', { hasText: 'Coalizão possível' }).click(); ok('coalizão: aviso leva às Forças', await p.locator('.coal.high').isVisible()); ok('coalizão: cita potências', (await p.locator('.coal .whos > span').count()) > 0); await axe(p, 'coalizão'); await layout(p, 'coalizão');
+    await p.evaluate(() => { __store.open(null); __store.act((g) => { g.s.c.ARG.threat = 30; g.s.wars = [{ id: 9100, att: 'ARG', def: 'URY', attAllies: [], defAllies: [], start: 58, bar: 100, delta: 5, capit: 1, why: 'teste', orders: { ARG: { pct: 80, stance: 'atacar' }, URY: { pct: 80, stance: 'conter' } } }]; }); __store.fate(); });
+    ok('coalizão: previsão no destino', await p.locator('.fates .coal').isVisible()); await axe(p, 'destino com aviso'); await layout(p, 'destino com aviso'); ok('coalizão: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
+  };
   const nations = async () => { // nação formável, exigência e corrida
     const p = await open(390, 844, true); await p.evaluate(() => { __store.start('BRA'); __store.endTeach(); __store.act((g) => { g.s.t.URY.owner = 'BRA'; g.s.c.URY.alive = false; g.s.c.BRA.treasury = 900; g.s.c.BRA.pi = 40; }); });
     await p.locator('.chipb', { hasText: 'Cisplatina' }).click(); await axe(p, 'nações'); await layout(p, 'nações'); await p.getByRole('button', { name: /^Criar província/ }).click(); ok('nações: Cisplatina no mapa', await p.evaluate(() => __store.g.s.t.URY.prov === 'cisplatina')); ok('nações: faixa', await p.locator('.flash').isVisible());
@@ -56,7 +62,7 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     await p.getByRole('button', { name: 'Fazer agora' }).click(); ok('foco: leva à ação', await p.evaluate(() => __store.ui.panel === 'country' && __store.ui.act === 'inv')); await p.evaluate(() => { __store.open(null); __store.g.s.wars = []; __store.g.s.offers = []; __store.g.s.invest['BRA>PRY'] = 3; __store.act(() => null); }); await month(p); ok('foco: cumprido e pago', await p.evaluate(() => __store.g.s.focusDone?.capital === __store.g.s.month));
     ok('nações: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
-  const T = [nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
+  const T = [coal(), nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
   for (const r of await Promise.allSettled(T)) if (r.status === 'rejected') ok('fluxo', false, String(r.reason).slice(0, 400));
   await b.close(); console.log(fails ? `${fails} falhas` : 'tudo certo'); process.exit(fails ? 1 : 0);
 })();

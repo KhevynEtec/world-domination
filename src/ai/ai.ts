@@ -3,6 +3,7 @@ import { canExploit, exploit, exploitCost, freeCrews, perLevel, prospect, prospe
 import { B, PROFILE } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, event, key, motive, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
+import { fit, pauseUntil, plan } from './coalition';
 import { best } from '../core/victory';
 import { EQS, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
 import { C, IX, name } from '../core/world';
@@ -161,16 +162,14 @@ function fear(g: Game) {
 }
 /** Coalizão ofensiva: potências sem laço com o alvo se juntam contra quem assusta. */
 function coalition(g: Game, c: CountryId) {
-  const s = g.s, x = s.c[c], P = PROFILE[x.profile]; if (warsOf(g, c).length || x.exh > 25 || x.stab < 45 || x.insolv || x.patron) return;
+  const s = g.s; if (!fit(g, c)) return;
   for (const o of Object.keys(s.c)) {
     if (o === c || !s.c[o].alive || !hunted(g, o) || rel(g, c, o) > -30) continue;
-    if (warsOf(g, o).length || s.treaties.some((t) => t.t === 'truce' && (t.a === o || t.b === o) && t.start > s.month - B.COALITION_GAP && t.end! - t.start > 6)) continue; // um golpe por vez, com fôlego entre eles
+    if (warsOf(g, o).length || pauseUntil(g, o)) continue; // um golpe por vez, com fôlego entre eles
     if (treaty(g, 'nap', c, o)) { breakTreaty(g, 'nap', c, o); return; } // aviso: a guerra só pode vir depois da trégua
     if (canDeclare(g, c, o)) continue;
-    const pals = g.d.rank.slice(0, 20).filter((y) => y !== c && y !== o && y !== s.player && !s.c[y].patron && s.c[y].stab >= 45 && !warsOf(g, y).length && rel(g, y, o) < -10 && rel(g, y, c) > -20 && !(['nap', 'ally', 'truce'] as const).some((t) => treaty(g, t, y, o))).sort((a, b) => power(g, b) - power(g, a)).slice(0, 2);
-    const f = forecast(g, c, o), ratio = (f.fa + pals.reduce((a, y) => a + power(g, y) * 0.35 * 0.6, 0)) / (f.fd + 0.5);
-    if (ratio < Math.min(1.8, P.minR) || rand(s) > 0.3) continue;
-    refresh(g); declareWar(g, c, o, 'Conter hegemonia', pals); return;
+    const x = plan(g, c, o); if (!x.strong || rand(s) > 0.3) continue;
+    refresh(g); declareWar(g, c, o, 'Conter hegemonia', x.pals); return;
   }
 }
 function considerWar(g: Game, c: CountryId) {

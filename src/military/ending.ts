@@ -19,9 +19,11 @@ export function refusal(g: Game, w: War, by: CountryId, t: Term): string | null 
   const v = termVerdict(g, w, by, t).score; return v < 0 ? `O inimigo recusaria: faltam ${-v} pontos` : null;
 }
 /** Efeito exato da paz, calculado numa cópia da partida. */
-export function preview(g: Game, w: War, winner: CountryId, t: Term, who = winner): Stand {
+export const preview = (g: Game, w: War, winner: CountryId, t: Term, who = winner): Stand => stand(peaceGame(g, w, winner, t), who);
+/** A partida como ficaria logo depois da paz. */
+export function peaceGame(g: Game, w: War, winner: CountryId, t: Term): Game {
   const s = structuredClone(g.s), x: Game = { s, d: derive(s) };
-  applyTerm(x, s.wars.find((y) => y.id === w.id)!, winner, t); x.d = derive(s); return stand(x, who);
+  applyTerm(x, s.wars.find((y) => y.id === w.id)!, winner, t); x.d = derive(s); return x;
 }
 export const surrenderPreview = (g: Game, w: War, p: CountryId) => preview(g, w, foeOf(w, p), surrenderTerm(g, w, p), p);
 /** Meses até a rendição no ritmo do último mês; negativo quando quem cede é você; null com a frente parada. */

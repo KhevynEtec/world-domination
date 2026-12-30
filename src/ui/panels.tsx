@@ -7,6 +7,8 @@ import { progress, race } from '../core/victory';
 import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
 import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
 import { GoalPick } from './Teach';
+import { risk } from '../ai/coalition';
+import { CoalitionNote } from './coalition';
 import { answerDemand } from '../ai/pressure';
 import { canDeclare, declareWar, forecast, joinWar, outlook } from '../military/war';
 import { won } from '../military/ending';
@@ -42,12 +44,13 @@ export function EconomyPanel() {
 
 // ---------- militar ----------
 export function MilitaryPanel() {
-  const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useState<'war' | 'buy' | 'force'>(wars.length ? 'war' : 'buy'), t = tab === 'war' && !wars.length ? 'buy' : tab;
+  const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useState<'war' | 'buy' | 'force'>(store.ui.act === 'force' ? 'force' : wars.length ? 'war' : 'buy'), t = tab === 'war' && !wars.length ? 'buy' : tab;
   return <>
     <div className="tabs stick" role="tablist">{([['war', wars.length ? `Frentes (${wars.length})` : 'Frentes'], ['buy', 'Comprar'], ['force', 'Forças']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={t === k} disabled={k === 'war' && !wars.length} onClick={() => setTab(k)}>{n}</button>)}</div>
     {t === 'war' && wars.map((w) => <WarCard key={w.id} w={w} />)}
     {t === 'buy' && <Shop />}
-    {t === 'force' && <><dl className="stats three"><Stat k="Ataque" v={nf(attackPower(g, p))} /><Stat k="Defesa" v={nf(defensePower(g, p))} /><Stat k="Ameaça" v={nf(s.threat)} tone={s.threat >= 40 ? 'bad' : undefined} sub={s.threat >= 40 ? 'coalizões possíveis' : 'mundo tranquilo'} /></dl>
+    {t === 'force' && <><dl className="stats"><Stat k="Ataque" v={nf(attackPower(g, p))} /><Stat k="Defesa" v={nf(defensePower(g, p))} /></dl>
+      <CoalitionNote r={risk(g, p)} />
       <Steps label="Prontidão" v={s.budget.mil} max={2} names={['Baixa', 'Normal', 'Alta']} set={(v) => store.act((x) => { x.s.c[p].budget.mil = v; })} desc={`Manutenção ${cr(ledger(g, p).upkeep)} Cr/mês · força ×${['0,80', '1,00', '1,15'][s.budget.mil]}`} />
       <h3>Vizinhança</h3><ul className="rows">{[...g.d.adj[p].keys()].sort((a, b) => power(g, b) - power(g, a)).slice(0, 8).map((x) => <li key={x}><button className="rowbtn" onClick={() => store.select(x)}><Who id={x} /><b className={power(g, x) > power(g, p) ? 'bad' : ''}>força {nf(power(g, x))}</b></button></li>)}</ul></>}
   </>;

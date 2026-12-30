@@ -20,6 +20,9 @@ Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com 
 ## Primeiros passos
 Três passos na própria partida (`src/ui/guide.ts`, `src/ui/Teach.tsx`): criar uma renda (o melhor acordo que aceitam hoje), passar o mês e escolher o caminho (comércio, diplomacia ou força). O motivo fica atrás de "Por quê?" e dá para pular. Quem conclui ou pula não vê de novo; volta pelo menu. O caminho (`goal`) não muda regra nenhuma: orienta a sugestão no alto da tela e se troca em Vitória.
 
+## Aviso de coalizão
+`src/ai/coalition.ts` guarda as condições do ataque, usadas tanto pela IA quanto pela tela. O limite de ameaça é 55, ou 20 para quem está a 90% da vitória. Acima dele, potências com relação até −30, força e estabilidade podem atacar; uma guerra recente adia isso por até 24 meses, e a ameaça cai 0,9 por mês. O aviso aparece no mapa, em Forças, ao declarar guerra sem justificativa, ao integrar um associado e no destino do vencido, já calculado para cada escolha. Conferido em oito partidas simuladas até o mês 200 (duas com ameaça forçada em 65): 8 coalizões contra o jogador, todas avisadas antes, 7 com o atacante certo.
+
 ## Foco nacional
 Um objetivo por vez, só do jogador (`src/politics/focus.ts`): oito metas, de 12 a 36 meses, contadas desde a escolha. Cumprir paga uma vez (receita, influência ou estabilidade); falhar ou abandonar não custa. Há 3 meses entre focos e 24 para repetir o mesmo. Medido com robôs: Estados Unidos pela economia vencem em média no mês 86 com focos e 85 sem (3 sementes); o foco orienta, não acelera a vitória.
 
