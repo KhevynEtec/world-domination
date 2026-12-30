@@ -13,6 +13,8 @@ import { race, victoryStep } from './victory';
 import { de } from './text';
 import { nationStep } from '../politics/nations';
 import { focusStep } from '../politics/focus';
+import { worldStep } from '../politics/world';
+import { missionStep } from '../politics/missions';
 import { internalStep } from '../politics/internal';
 
 const WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' };
@@ -35,6 +37,7 @@ export function advance(g: Game): Game {
   warStep(g);          // 5 conflitos
   stabilityStep(g);    // 6 estabilidade
   internalStep(g);
+  worldStep(g);        // crises mundiais, golpes e trocas de governo
   aiStep(g);           // 7 inteligência artificial
   nationStep(g);
   pressureStep(g);     // o mundo reage a quem fica parado
@@ -42,6 +45,7 @@ export function advance(g: Game): Game {
   victoryStep(g);
   raceNews(g);
   focusStep(g);
+  missionStep(g);
   for (const o of s.offers) if (o.t === 'dilemma' && o.until < s.month) { const p = s.c[s.player]; p.stab = Math.max(0, p.stab - 4); p.pi = Math.max(0, p.pi - 2); event(g, 'politica', [s.player], `${DILEMMAS[o.d!].title}: governo não respondeu`, 30); } // omissão também custa
   for (const o of s.offers) if (o.t === 'demand' && o.until < s.month) answerDemand(g, o, false);
   for (const o of s.offers) if (o.t === 'bid' && o.until < s.month) answerBid(g, o, false);

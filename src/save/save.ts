@@ -2,6 +2,7 @@
 import { SAVE_VERSION } from '../core/newgame';
 import { startPrices } from '../economy/resources';
 import type { GameState } from '../core/types';
+import { DILEMMAS } from '../ai/dilemmas';
 import { NATION } from '../core/nations';
 import { FOCUS } from '../politics/focus';
 import { C, IDS, T, TERRITORIES, BASE_REL } from '../core/world';
@@ -30,6 +31,11 @@ export function validate(x: unknown): GameState {
   if (s.focus && (!FOCUS[s.focus.id] || !Number.isFinite(s.focus.at) || !Number.isFinite(s.focus.base))) delete s.focus;
   if (s.focusDone && !obj(s.focusDone)) delete s.focusDone;
   if (s.moves && !(Array.isArray(s.moves) && s.moves.every((m) => Array.isArray(m) && Number.isFinite(m[0]) && typeof m[1] === 'string' && (m[1][0] === '@' ? C[m[1].slice(1)] : T[m[1]]) && (m[2] === null || C[m[2]])))) delete s.moves;
+  if (s.world && !Number.isFinite(s.world.until)) delete s.world;
+  if (s.gov && (!['eco', 'soc', 'def', 'dip'].includes(s.gov.k) || !Number.isFinite(s.gov.until))) delete s.gov;
+  if (s.later && !(Array.isArray(s.later) && s.later.every((x) => typeof x?.k === 'string' && Number.isFinite(x.m)))) delete s.later;
+  if (s.missions && !obj(s.missions)) delete s.missions;
+  s.offers = s.offers.filter((o) => o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]);
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
   if (bad) throw new Error('Partida danificada');

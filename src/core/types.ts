@@ -59,7 +59,10 @@ export interface Result { win: boolean; path: Path; who: CountryId; m: number }
 
 /** Dificuldade escolhida no começo; ausente = normal. */
 export type Diff = 'facil' | 'normal' | 'dificil';
+/** Rumo do governo do jogador, renovado a cada quatro anos. */
+export type Gov = 'eco' | 'soc' | 'def' | 'dip';
 export interface GameState {
+  world?: { id: string; until: number }; gov?: { k: Gov; until: number }; later?: { k: string; m: number }[]; missions?: Record<string, number>; // crise mundial; governo; consequências marcadas; objetivos do país cumpridos
   diff?: Diff;
   v: number; seed: number; rng: number; month: number; player: CountryId;
   c: Record<CountryId, CountryState>; t: Record<TerritoryId, TerritoryState>;

@@ -6,6 +6,7 @@ import { EQS, type CountryId, type Eq } from '../core/types';
 import { PROV } from '../core/provinces';
 import { C } from '../core/world';
 import { depBonus, extraction } from './resources';
+import { crisisDrag, govOf } from '../politics/world';
 import { armyCap, armyValue } from '../military/power';
 
 // ---------- recursos ----------
@@ -58,7 +59,7 @@ export function dependents(g: Game, a: CountryId): CountryId[] {
 export interface Ledger { tax: number; extraction: number; trade: number; returns: number; tribute: number; admin: number; upkeep: number; invest: number; social: number; diplo: number; occupation: number; interest: number; idle: number; revenue: number; expense: number; net: number }
 export const upkeep = (g: Game, c: CountryId) => {
   const s = g.s.c[c];
-  return EQS.reduce((x, q) => x + s.army[q] * EQ[q].cost * EQ[q].keep, 0) * [0.6, 1, 1.4][s.budget.mil] * (warsOf(g, c).length ? 1.6 : 1);
+  return EQS.reduce((x, q) => x + s.army[q] * EQ[q].cost * EQ[q].keep, 0) * [0.6, 1, 1.4][s.budget.mil] * (govOf(g, c) === 'def' ? 0.8 : 1) * (warsOf(g, c).length ? 1.6 : 1);
 };
 export const sanctionCount = (g: Game, c: CountryId) => Object.keys(g.s.sanctions).filter((k) => k.endsWith('>' + c));
 export function sanctionWeight(g: Game, c: CountryId): number { // 0..1: parte do mundo que sanciona
@@ -83,7 +84,7 @@ export function ledger(g: Game, c: CountryId): Ledger {
   for (const t of g.s.treaties) if (t.t === 'reparation') { if (t.a === c) tribute += taxOf(g, t.b) * 0.15; if (t.b === c) tribute -= taxOf(g, c) * 0.15; }
   let occupation = 0;
   for (const t of g.d.own[c]) if (g.s.t[t].integ < 100) occupation += B.OCCUPATION * g.d.et[t] * (1 - g.s.t[t].integ / 100);
-  const k = c === g.s.player ? DIFF[g.s.diff ?? 'normal'].income : 1, tax = taxOf(g, c) * k, trade = tradeIncome(g, c), returns = investReturn(g, c);
+  const k = c === g.s.player ? DIFF[g.s.diff ?? 'normal'].income * (govOf(g, c) === 'eco' ? 1.05 : 1) : 1, tax = taxOf(g, c) * k, trade = tradeIncome(g, c), returns = investReturn(g, c);
   const extra = g.d.own[c].reduce((n, t) => n + (t === c ? 0 : C[t] ? 1 : PROV[t] ? 0.15 : 0), 0); // países conquistados; província pesa menos
   const admin = B.ADMIN * E * (1 + B.ADMIN_EXTRA * extra), up = upkeep(g, c);
   const invest = s.budget.inv * B.BUDGET_STEP * E, social = s.budget.soc * B.BUDGET_STEP * E, diplo = s.budget.dip * (0.4 + B.DIPLO_STEP * E);
@@ -161,7 +162,7 @@ export function growthRate(g: Game, c: CountryId): number {
   if (s.insolv) r -= 3;
   r -= 2.5 * sanctionWeight(g, c);
   if (s.stab < 30) r -= 2;
-  return r - warDamage(g, c) * 15;
+  return r - crisisDrag(g, c) - warDamage(g, c) * 15;
 }
 /** Passos 1 a 3: caixa, produção, crescimento e comércio. */
 export function economyStep(g: Game) {

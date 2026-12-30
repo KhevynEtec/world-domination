@@ -176,3 +176,5 @@ small { color:var(--t2); font-size:var(--f2) } p { max-width:62ch } .good { colo
 .pick { border:0; margin:0 0 .8rem; padding:0; min-width:0 } .pick legend { font-weight:650; padding:0 } .pick .seg { margin:.35rem 0 .3rem } .gopt { padding-bottom:.4rem; margin-bottom:.9rem; border-bottom:1px solid var(--ln) }
 .check { display:flex; gap:.8rem; align-items:center; min-height:48px } .check input { width:24px; height:24px; flex:none; accent-color:var(--btn) } .check small { display:block }
 .range { display:grid; grid-template-columns:5rem 1fr 3rem; gap:.8rem; align-items:center; min-height:48px } .range input { width:100%; height:28px; accent-color:var(--btn) } .range output { text-align:right; font-variant-numeric:tabular-nums }
+.missions li.ok { opacity: .85; } .missions .bar { margin: 6px 0 2px; }
+.times { display: grid; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; } .times p { margin: 0; }

@@ -9,6 +9,7 @@ import { PROV } from '../core/provinces';
 import { occupation } from '../military/occupation';
 import { rich, sites, wealth } from '../economy/resources';
 import { DEP_ICON } from './icons';
+import { prefs } from './prefs';
 import { store } from './store';
 import { COLORS, type MapModel, type Mode, type Rel } from '../map/model';
 
@@ -41,7 +42,7 @@ export function buildModel(g: Game, mode: Mode, sel: string | null, playing: boo
   const marks: MapModel['marks'] = {};
   if (mode === 'recursos') for (const c of g.d.alive) { const by: Record<string, { d: (typeof DEPS)[number]; r: number }[]> = {}; for (const x of sites(g, c)) if (!store.ui.dep || x.d === store.ui.dep) (by[x.t] ??= []).push({ d: x.d, r: x.rich * DEP[x.d].value + x.rich }); for (const t in by) marks[t] = by[t].sort((a, b) => b.r - a.r).slice(0, 3).map(({ d }) => ({ p: DEP_ICON[d], c: DEP[d].color })); }
   return {
-    fast: !!shot, ceded: shot ? shot.ceded : Object.fromEntries(Object.keys(g.s.t).filter((t) => PROV[t]).map((t) => [t, g.s.t[t].owner!])), prov: PROV, provSel: store.ui.prov, marks, owner, rel: r, fill, flag: Object.fromEntries(TERRITORIES.flatMap((t) => { const q = alias(t.id); return q ? [[t.id, q.id]] : []; })), name: Object.fromEntries(TERRITORIES.map((t) => [t.id, name(t.id)])), label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
+    fast: !!shot || (store.live && prefs.speed >= 4), ceded: shot ? shot.ceded : Object.fromEntries(Object.keys(g.s.t).filter((t) => PROV[t]).map((t) => [t, g.s.t[t].owner!])), prov: PROV, provSel: store.ui.prov, marks, owner, rel: r, fill, flag: Object.fromEntries(TERRITORIES.flatMap((t) => { const q = alias(t.id); return q ? [[t.id, q.id]] : []; })), name: Object.fromEntries(TERRITORIES.map((t) => [t.id, name(t.id)])), label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
     wars: shot ? [] : g.s.wars.map((w) => ({ id: w.id, a: w.att, d: w.def, land: g.d.adj[w.att].get(w.def) === 'land', bar: w.bar, fa: w.fa || 60, fd: w.fd || 60, active: g.s.month >= w.start, intensity: Math.min(1, 0.3 + Math.abs(w.delta) / 20), mine: !!sideOf(w, p), helpers: [...w.attAllies, ...w.defAllies], ring: !!w.ring, occ: occupation(g, w), with: { [w.att]: w.attAllies, [w.def]: w.defAllies } })),
   };
 }

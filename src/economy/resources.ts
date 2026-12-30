@@ -4,6 +4,7 @@ import { DEP, DEPS, type Dep, LEVEL0, RICH0 } from '../core/deposits';
 import { type Game, event, sizeOf, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { de, em } from '../core/text';
+import { crisisOf } from '../politics/world';
 import type { CountryId, GameState, TerritoryId } from '../core/types';
 
 export const rich = (g: Game, t: TerritoryId, d: Dep) => Math.min(3, (RICH0[t]?.[d] ?? 0) + (g.s.t[t].found?.[d] ?? 0));
@@ -82,7 +83,7 @@ export function resourceStep(g: Game) {
   // preço: volta à média, treme, e sobe quando grandes produtores estão em guerra
   DEPS.forEach((d, i) => {
     let tot = 0, war = 0; for (const c of g.d.alive) { const v = (RICH0[c]?.[d] ?? 0) ** 2; tot += v; if (v && warsOf(g, c).length) war += v; }
-    const goal = 1 + (d === 'mad' || d === 'ter' ? 0.8 : 1.6) * (war / Math.max(1, tot)), was = s.prices[i];
+    const goal = 1 + (d === 'mad' || d === 'ter' ? 0.8 : 1.6) * (war / Math.max(1, tot)) + ((crisisOf(g)?.price?.[i] ?? 1) - 1), was = s.prices[i];
     const v = clamp(was + (goal - was) * 0.08 + (rand(s) - 0.5) * 0.12, 0.5, 2.2); s.prices[i] = v;
     if (was < 1.5 && v >= 1.5) event(g, 'economia', [topOf(d)], `${DEP[d].name} em alta: preço ${Math.round((v - 1) * 100)}% acima do normal`, 45);
     if (was > 0.7 && v <= 0.7) event(g, 'economia', [topOf(d)], `${DEP[d].name} em baixa: preço ${Math.round((1 - v) * 100)}% abaixo do normal`, 45);

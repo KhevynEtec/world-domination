@@ -7,6 +7,7 @@ import { clamp } from '../core/rng';
 import type { CountryId, Factor, OfferType, Profile, Treaty, TreatyType, Verdict } from '../core/types';
 import { tidyProvinces } from '../core/provinces';
 import { C, baseFactors, BASE_REL, N, name, pairIx } from '../core/world';
+import { govOf } from './world';
 import { power } from '../military/power';
 
 // ---------- relações ----------
@@ -55,13 +56,14 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   f.push({ n: 'Gasto social', v: s.budget.soc * 4 });
   f.push({ n: 'Crescimento', v: Math.round(clamp((s.growth - 2) * 3, -12, 8)) });
   if (warsOf(g, c).length === 0) f.push({ n: 'Paz', v: 4 });
+  if (govOf(g, c) === 'soc') f.push({ n: 'Governo das pessoas', v: 5 });
   if (s.exh > 1) f.push({ n: 'Cansaço da guerra', v: -Math.round(s.exh * 0.4) });
   const food = deficit(g, c, 1); if (food) f.push({ n: 'Falta de alimentos', v: -4 * food });
   const pol = pollution(g, c); if (pol) f.push({ n: 'Impacto da exploração', v: -pol });
   const sw = sanctionWeight(g, c); if (sw > 0.02) f.push({ n: 'Sanções sofridas', v: -Math.round(sw * 15) });
   let occ = 0; for (const t of g.d.own[c]) occ += g.d.et[t] * (1 - g.s.t[t].integ / 100);
   if (occ > 0) f.push({ n: 'Territórios ocupados', v: -Math.round(clamp((occ / Math.max(1, g.d.e[c])) * 30, 1, 26)) });
-  if (s.nationAt !== undefined && g.s.month - s.nationAt < B.PRIDE_MONTHS) f.push({ n: 'Orgulho da nova nação', v: B.PRIDE });
+  if (s.nationAt !== undefined && g.s.month - s.nationAt < B.PRIDE_MONTHS) f.push({ n: 'Orgulho nacional', v: B.PRIDE });
   if (s.insolv) f.push({ n: 'Contas em crise', v: -15 });
   else if (s.treasury < 0) f.push({ n: 'Dívida pública', v: -Math.round(clamp(4 - (s.treasury / Math.max(3, ledger(g, c).revenue)) * 2, 4, 20)) });
   if (s.bond === 'vassal') f.push({ n: 'Ser vassalo', v: -5 });
@@ -81,7 +83,7 @@ export const infl = (g: Game, a: CountryId, b: CountryId) => g.s.infl[key(a, b)]
 export const votes = (g: Game, c: CountryId) => 1 + Math.round(9 * Math.sqrt(Math.min(1, g.d.gdp[c] / Math.max(1, g.d.gdp[g.d.rank[0]]))));
 export function piIncome(g: Game, c: CountryId) {
   const s = g.s.c[c];
-  return Math.max(1, 3 + Math.log2(1 + g.d.gdp[c] / 50) + ((g.d.gdp[c] * 1000) / Math.max(0.0005, popOf(g, c)) > 40000 ? 1.5 : 0) + s.budget.dip * 1.0 - 0.06 * clientsOf(g, c).length) * (s.stab < 40 ? 0.7 : 1);
+  return Math.max(1, 3 + Math.log2(1 + g.d.gdp[c] / 50) + ((g.d.gdp[c] * 1000) / Math.max(0.0005, popOf(g, c)) > 40000 ? 1.5 : 0) + s.budget.dip * 1.0 - 0.06 * clientsOf(g, c).length) * (s.stab < 40 ? 0.7 : 1) + (govOf(g, c) === 'dip' ? 1 : 0);
 }
 export const inflCost = (g: Game, b: CountryId) => 3 + votes(g, b);
 export function canInfluence(g: Game, a: CountryId, b: CountryId): string | null {
