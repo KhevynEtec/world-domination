@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import flagIx from '../data/flags.json';
 import type { Factor } from '../core/types';
 import { flagOf, name } from '../core/world';
+import { nf, sgn } from './format';
+export { nf, sgn };
 const FIX = flagIx as Record<string, number>, ROWS = Math.ceil(Object.keys(FIX).length / 16);
 export function Flag({ id, w = 32 }: { id: string; w?: number }) {
   const i = FIX[flagOf(id)] ?? FIX[id]; const h = w * 0.75;
@@ -13,8 +15,6 @@ const P: Record<string, string> = {
   next: 'M5 5l8 7-8 7zM14 5l7 7-7 7z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', list: 'M10 17a7 7 0 100-14 7 7 0 000 14zM15 15l6 6', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', home: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 15a3 3 0 100-6 3 3 0 000 6z', win: 'M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 20h8', menu: 'M4 6h16M4 12h16M4 18h16', ok: 'M5 13l5 5L19 7', x: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', back: 'M15 5l-7 7 7 7',
 };
 export const Icon = ({ n, s = 22 }: { n: string; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill={n === 'next' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>;
-export const nf = (v: number, d = 0) => v.toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: d });
-export const sgn = (v: number, d = 0) => (Math.abs(v) < 0.5 / 10 ** d ? nf(0, d) : (v > 0 ? '+' : '−') + nf(Math.abs(v), d));
 export const cr = (v: number) => (v < 0 ? '−' : '') + (Math.abs(v) >= 1e6 ? nf(Math.abs(v) / 1e6, 1) + ' mi' : Math.abs(v) >= 1e4 ? nf(Math.abs(v) / 1e3, 1) + ' mil' : nf(Math.abs(v), Math.abs(v) < 10 ? 1 : 0));
 export const usd = (bi: number) => (bi >= 1000 ? 'US$ ' + nf(bi / 1000, 2) + ' tri' : bi >= 1 ? 'US$ ' + nf(bi, bi < 10 ? 1 : 0) + ' bi' : 'US$ ' + nf(bi * 1000) + ' mi');
 export const people = (mi: number) => (mi >= 1000 ? nf(mi / 1000, 2) + ' bi' : mi >= 1 ? nf(mi, mi < 10 ? 1 : 0) + ' mi' : nf(mi * 1000, mi < 0.01 ? 1 : 0) + ' mil');

@@ -1,0 +1,53 @@
+// Orientação do jogador: qual o próximo passo mais útil e os três passos do começo. Só lê as regras; quem abre telas é a interface.
+import { DEP } from '../core/deposits';
+import type { Game } from '../core/game';
+import type { CountryId, Path } from '../core/types';
+import { progress } from '../core/victory';
+import { name } from '../core/world';
+import { canInvest, dependence, slots, tradeValue } from '../economy/economy';
+import * as R from '../economy/resources';
+import { canDeclare, forecast, justification, outlook } from '../military/war';
+import * as D from '../politics/politics';
+import { nf, sgn } from './format';
+
+export type Go = { panel: 'eco' | 'res' | 'dip' | 'win' | 'mil' } | { country: CountryId; act?: string };
+export interface Hint { txt: string; icon: string; go: Go }
+const top = (l: CountryId[], v: (c: CountryId) => number) => { let b: CountryId | undefined, bv = -Infinity; for (const c of l) { const x = v(c); if (x > bv) { bv = x; b = c; } } return b; };
+const others = (g: Game) => g.d.alive.filter((x) => x !== g.s.player);
+
+/** Melhor parceiro que aceita comércio hoje. */
+export function bestTrade(g: Game) { const p = g.s.player; return g.d.trade[p].length >= slots(g, p) ? undefined : top(others(g).filter((x) => !D.canPropose(g, 'trade', p, x) && D.verdict(g, 'trade', p, x).score >= 0), (x) => tradeValue(g, p, x)); }
+export function bestSite(g: Game) { const p = g.s.player; return R.sites(g, p).filter((y) => !R.canExploit(g, p, y.t, y.d)).sort((a, b) => R.perLevel(g, b) - R.perLevel(g, a))[0]; }
+
+/** O que fazer agora pelo caminho de vitória escolhido. */
+export function goalHint(g: Game, goal: Path): Hint | null {
+  const p = g.s.player;
+  if (goal === 'economica') { const c = top(others(g).filter((x) => dependence(g, x, p) < 0.25 && !canInvest(g, p, x)), (x) => dependence(g, x, p)); return c ? { txt: `Invista: ${name(c)}, ${nf(dependence(g, c, p) * 100)}% de 25%`, icon: 'eco', go: { country: c, act: 'inv' } } : null; }
+  if (goal === 'diplomatica') { const c = top(others(g).filter((x) => D.infl(g, p, x) < 50 && !D.canInfluence(g, p, x)), (x) => D.infl(g, p, x) + D.inflGain(g, p, x) + D.votes(g, x)); return c ? { txt: `Envie missão: ${name(c)}, ${nf(D.infl(g, p, c))} de 50`, icon: 'dip', go: { country: c, act: 'inf' } } : null; }
+  const c = top([...g.d.adj[p].keys()].filter((x) => g.s.c[x]?.alive && !canDeclare(g, p, x) && justification(g, p, x) && outlook(forecast(g, p, x).ratio).lvl >= 4), (x) => g.d.e[x]);
+  return c ? { txt: `Guerra possível: ${name(c)}. Veja os riscos`, icon: 'mil', go: { country: c, act: 'war' } } : { txt: 'Reforce suas forças', icon: 'mil', go: { panel: 'mil' } };
+}
+export function advice(g: Game): Hint {
+  const p = g.s.player, s = g.s.c[p];
+  if (s.treasury < 0) return { txt: 'Saia do vermelho: veja os gastos', icon: 'eco', go: { panel: 'eco' } };
+  if (s.stab < 40) return { txt: `Estabilidade baixa: ${nf(s.stab)}. Veja por quê`, icon: 'win', go: { country: p } };
+  const t = bestTrade(g); if (t) return { txt: `Feche comércio: ${name(t)}, ${sgn(tradeValue(g, p, t), 1)}/mês`, icon: 'dip', go: { country: t, act: 'trade' } };
+  const h = g.s.goal && goalHint(g, g.s.goal); if (h) return h;
+  const x = bestSite(g); if (x) return { txt: `Explore ${DEP[x.d].name.toLowerCase()}: ${sgn(R.perLevel(g, x), 1)}/mês`, icon: 'res', go: { panel: 'res' } };
+  if (s.pi >= 30) return { txt: 'Influência quase cheia: envie missões', icon: 'dip', go: { panel: 'dip' } };
+  const P = progress(g, p), w = ([['econômica', P.eco.pct, 'economica'], ['diplomática', P.dip.pct, 'diplomatica'], ['militar', P.mil.up, 'militar']] as const).slice().sort((a, b) => +(b[2] === g.s.goal) - +(a[2] === g.s.goal) || b[1] - a[1])[0];
+  return { txt: `Vitória ${w[0]}: ${nf(w[1] * 100)}%`, icon: 'win', go: { panel: 'win' } };
+}
+
+// ---------- três passos ----------
+export const STEPS = 3;
+/** Primeira renda possível: comércio e, se ninguém aceitar, uma jazida. */
+export function firstIncome(g: Game): { kind: 'trade'; c: CountryId; v: number } | { kind: 'site'; n: string; v: number } | null {
+  const t = bestTrade(g); if (t) return { kind: 'trade', c: t, v: tradeValue(g, g.s.player, t) };
+  const x = bestSite(g); return x ? { kind: 'site', n: DEP[x.d].name.toLowerCase(), v: R.perLevel(g, x) } : null;
+}
+/** Cresce quando o jogador cria uma fonte de renda: é o que conclui o primeiro passo. */
+export const incomes = (g: Game) => { const p = g.s.player; let n = g.d.trade[p].length + g.s.projects.filter((x) => x.c === p).length; for (const k in g.s.invest) if (k.startsWith(p + '>')) n += g.s.invest[k]; return n; };
+export function startTeach(g: Game) { g.s.teach = firstIncome(g) ? 1 : 2; }
+/** Quem passou o mês já sabe o segundo passo; quem ignora o terceiro não é cobrado de novo. */
+export function teachMonth(g: Game) { if (g.s.teach === 3) delete g.s.teach; else if (g.s.teach) g.s.teach = 3; }

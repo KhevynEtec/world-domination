@@ -22,6 +22,8 @@ export function validate(x: unknown): GameState {
     || IDS.some((id) => { const c = s.c[id]; return !obj(c.army) || !Object.values(c.army).every(Number.isFinite) || !Array.isArray(c.queue) || !obj(c.budget) || (c.patron && !C[c.patron]); })
     || TERRITORIES.some((t) => { const o = s.t[t.id].owner; return o !== null && !C[o]; }) || s.wars.some((w) => !C[w.att] || !C[w.def] || !obj(w.orders)) || s.treaties.some((t) => !C[t.a] || !C[t.b]);
   if (IDS.some((id) => s.c[id].nation !== undefined && !NATION[s.c[id].nation!])) throw new Error('Partida danificada');
+  if (![undefined, 'militar', 'economica', 'diplomatica'].includes(s.goal)) delete s.goal;
+  if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
   if (bad) throw new Error('Partida danificada');
   return s;
 }

@@ -54,7 +54,7 @@ function ActionRow({ a, open, toggle }: { a: Action; open: boolean; toggle: () =
     {open && <div className="actbody"><ActionBody a={a} /></div>}
   </li>;
 }
-const ActionBody = ({ a }: { a: Action }) => <>{a.info && <p>{a.info}</p>}{a.factors && <Factors f={a.factors} total={a.total} />}{a.err ? <p className="why">{a.err}</p> : <button className={'primary' + (a.danger ? ' danger' : '')} onClick={a.go}>{a.cta}{a.cost ? ` (${a.cost.replace(' pontos de influência', ' de influência')})` : ''}</button>}</>;
+const ActionBody = ({ a }: { a: Action }) => <>{a.info && <p>{a.info}</p>}{a.err ? <p className="why">{a.err}</p> : <button className={'primary' + (a.danger ? ' danger' : '')} onClick={a.go}>{a.cta}{a.cost ? ` (${a.cost.replace(' pontos de influência', ' de influência')})` : ''}</button>}{a.factors && <Factors f={a.factors} total={a.total} />}</>;
 const QUICK = [['trade', 'Comércio', 'eco'], ['inf', 'Influência', 'dip'], ['inv', 'Investir', 'plus'], ['war', 'Guerra', 'mil']] as const;
 const QSHORT = (t: string) => t.replace(/ \(.*/, '').replace('Vantagem esmagadora', 'Esmagadora');
 export function CountryPanel({ id }: { id: CountryId }) {
@@ -67,7 +67,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
   const treatyAct = (t: 'trade' | 'nap' | 'ally', title: string, info: string) => {
     if (treaty(g, t, p, id)) { acts.push({ id: t, title: `Romper: ${title.toLowerCase()}`, info: `Relação ${D.BREAK[t][0]}, confiança −${D.BREAK[t][1]}.`, err: null, cta: 'Romper tratado', danger: true, go: () => store.act((x) => D.breakTreaty(x, t, p, id), 'Tratado rompido') }); return; }
     const v = D.verdict(g, t, p, id), err = D.canPropose(g, t, p, id);
-    acts.push({ id: t, title, cost: `${D.TREATY_COST[t]} pontos de influência`, info, factors: v.factors, total: v.score, chip: { t: v.score >= 0 ? 'Aceitaria' : `Recusaria (${sgn(v.score)})`, ok: v.score >= 0 }, err: err ?? (v.score < 0 ? 'Recusaria hoje. Melhore os fatores acima.' : null), cta: 'Enviar proposta', go: () => { if (store.act((x) => D.propose(x, t, p, id), `${name(id)} aceitou`)) setOpen(null); } });
+    acts.push({ id: t, title, cost: `${D.TREATY_COST[t]} pontos de influência`, info, factors: v.factors, total: v.score, chip: { t: v.score >= 0 ? 'Aceitaria' : `Recusaria (${sgn(v.score)})`, ok: v.score >= 0 }, err: err ?? (v.score < 0 ? 'Recusaria hoje. Melhore os fatores abaixo.' : null), cta: 'Enviar proposta', go: () => { if (store.act((x) => D.propose(x, t, p, id), `${name(id)} aceitou`)) setOpen(null); } });
   };
   if (!war) {
     treatyAct('trade', 'Acordo comercial', `Renda mensal para os dois. ${g.d.trade[p].length} acordos em vigor.`);

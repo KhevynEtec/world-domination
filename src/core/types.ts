@@ -67,6 +67,7 @@ export interface GameState {
   projects: Project[]; prices: number[]; // preço mundial por jazida, 1 = normal
   wars: War[]; events: GameEvent[]; offers: Offer[]; nextId: number;
   hist: [e: number, stab: number, treasury: number][]; result: Result | null; endless: boolean;
+  goal?: Path; teach?: number; // caminho que orienta as sugestões; passo do ensino em curso (1 a 3)
 }
 export interface Factor { n: string; v: number }
 export interface Verdict { score: number; factors: Factor[] }

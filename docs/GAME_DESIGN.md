@@ -17,6 +17,9 @@ Impostos, comércio, retorno de investimentos e tributos pagam administração, 
 ## Militar
 Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. O inimigo se rende com 100% de ocupação, ou com 60% se sua exaustão passar de 75; então o vencedor escolhe o destino do país vendo saldo, estabilidade e ameaça de antes e depois. Adiar mantém a guerra. Conquistar gera ameaça; ameaça alta forma coalizões.
 
+## Primeiros passos
+Três passos na própria partida (`src/ui/guide.ts`, `src/ui/Teach.tsx`): criar uma renda (o melhor acordo que aceitam hoje), passar o mês e escolher o caminho (comércio, diplomacia ou força). O motivo fica atrás de "Por quê?" e dá para pular. Quem conclui ou pula não vê de novo; volta pelo menu. O caminho (`goal`) não muda regra nenhuma: orienta a sugestão no alto da tela e se troca em Vitória.
+
 ## Nações formáveis
 Lista em `src/core/nations.ts`, regras em `src/politics/nations.ts`. **Província:** um território próprio muda de nome (Cisplatina, com o Uruguai) e sobe para 50% de integração. **Nação:** controlar o mínimo da lista, contando vassalos e associados; o país muda de nome, ganha estabilidade, integra melhor e passa a ter justificativa contra quem tem o que falta. Custa tesouro, influência e ameaça. A IA também funda. Inspiração histórica ou hipotética, sem posição política. Cada uma tem bandeira própria no mapa e nas telas; a do Império Otomano é quase igual à turca atual e a da Tchecoslováquia é a tcheca.
 

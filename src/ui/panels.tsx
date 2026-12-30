@@ -6,6 +6,7 @@ import { C, name } from '../core/world';
 import { progress, race } from '../core/victory';
 import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
 import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
+import { GoalPick } from './Teach';
 import { answerDemand } from '../ai/pressure';
 import { canDeclare, declareWar, forecast, joinWar, outlook } from '../military/war';
 import { won } from '../military/ending';
@@ -92,7 +93,7 @@ export function VictoryPanel() {
     { n: 'Militar', v: P.mil.up, t: `Poder econômico sob seu controle: ${pct(P.mil.share)} do mundo (meta ${pct(P.mil.goal)}). Vassalos contam 75%. A porcentagem ao lado conta só o que você cresceu.`, h: P.mil.months ? `Mantida há ${P.mil.months} de ${B.V_MIL_MONTHS} meses.` : `Conquiste e mantenha por ${B.V_MIL_MONTHS} meses.` },
   ];
   const rivals = race(g).slice(0, 3), WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' };
-  return <><p className="lead">Três caminhos. Basta completar um.</p>{paths.map((x) => <article className="path" key={x.n}><h3>{x.n}<b>{nf(x.v * 100)}%</b></h3><Bar v={x.v} label={x.n} /><p>{x.t}</p><p className="fine">{x.h}</p></article>)}
+  return <><p className="lead">Três caminhos. Basta completar um.</p><GoalPick />{paths.map((x) => <article className="path" key={x.n}><h3>{x.n}<b>{nf(x.v * 100)}%</b></h3><Bar v={x.v} label={x.n} /><p>{x.t}</p><p className="fine">{x.h}</p></article>)}
     {rivals.length > 0 && <><h3>Rivais mais perto de vencer</h3><ul className="rows">{rivals.map(({ c, v, path }) => <li key={c}><button className="rowbtn" onClick={() => store.select(c)}><Who id={c} /><b>{nf(v * 100)}% · {WAY[path]}</b></button></li>)}</ul><p className="fine">Eles aceleram a partir de {dateOf(B.AI_RUSH_FROM)}. Sanções, guerra e disputa por influência os atrasam.</p></>}</>;
 }
 
