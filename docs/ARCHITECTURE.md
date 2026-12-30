@@ -22,8 +22,11 @@ Phaser compõe três camadas: relevo (imagem), política (Canvas 2D em textura) 
 
 As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente opaca, o Chromium cortava a borda errada do canvas.
 
-## Regiões internas (preparado, não feito)
-`TerritoryId` já é separado de `CountryId` e um país pode ter vários territórios. Para usar estados e províncias: gerar territórios menores em `tools/build-geo.mjs`, repartir PIB e população e trocar o avanço único da guerra por avanço por território.
+## Tempo corrido
+`store.tick` (chamado por quadro em `src/ui/clock.tsx`) soma o tempo e chama o mesmo `next()` dos turnos. `hold()` diz por que o relógio espera. Preferências do aparelho ficam em `src/ui/prefs.ts`, fora do salvamento. Em 4× ou mais o mapa pula as animações.
+
+## Som
+`src/ui/sound.ts` ouve a store, compara o antes e o depois e toca. Web Audio com ganho próprio, porque o iPhone ignora o volume de `<audio>`. Faixas em `public/data/audio`, baixadas só quando vão tocar; os efeitos são um arquivo só, com posições em `src/data/efeitos.json`.
 
 ## Salvamento
 Duas posições automáticas alternam na mesma partida. Começar outra guarda a antiga em `anterior`. Fechar a aba regrava a mais recente, sem gastar a cópia de segurança.
@@ -38,7 +41,7 @@ Painel em três alturas (`ui.size`: espiada, média, cheia). `next()` só abre o
 Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de simulação na 0.2. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.
 
 ## Províncias
-`src/core/provinces.ts` (ficha, por território) e `public/data/provinces.json` (formas, carregadas depois do mapa detalhado; sem elas o jogo segue). O mapa mostra as divisas quando o país passa de 210 px de largura e as recorta pelo contorno do país. A província tocada fica em `ui.prov`, fora da partida salva.
+`src/core/provinces.ts` (ficha, por território) e `public/data/provinces.json` (formas, carregadas depois do mapa detalhado; sem elas o jogo segue). O mapa mostra as divisas quando o país passa de 210 px de largura e as recorta pelo contorno do país. A província tocada fica em `ui.prov`, fora da partida salva. 9 países usam a base 1:50 mi; os outros 19 vêm da 1:10 mi e são encaixados no contorno do mapa por `tools/fit-provinces.mjs`, que dá cada fresta à província mais próxima.
 
 ## Guerra animada
 A onda do avanço (`wave`, `drawWave`) é desenhada numa tela à parte, de até 560 px, por 1,5 s e em até 3 guerras; o mapa parado só é refeito no fim. Com movimento reduzido, não há onda. As trincheiras entram na camada parada a partir do zoom `NEAR`, então não custam nada por quadro.

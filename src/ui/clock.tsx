@@ -38,5 +38,5 @@ export function Clock() {
 }
 export function PlayButton({ note }: { note: string }) {
   const { ui } = useStore();
-  return <button className={'next' + (ui.run ? ' run' : '')} onClick={() => store.play()} aria-label={(ui.run ? 'Pausar o tempo' : 'Fazer o tempo andar') + note}><Icon n={ui.run ? 'pause' : 'play'} /><span>{ui.run ? 'Pausar' : 'Seguir'}</span></button>;
+  return <button className={'next' + (ui.run ? ' run' : '')} onClick={() => store.play()} aria-label={(ui.run ? 'Pausar o tempo' : 'Seguir: fazer o tempo andar') + note}><Icon n={ui.run ? 'pause' : 'play'} /><span>{ui.run ? 'Pausar' : 'Seguir'}</span></button>;
 }

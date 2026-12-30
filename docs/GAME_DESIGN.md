@@ -2,14 +2,34 @@
 Os números vivem em `src/core/balance.ts`; aqui ficam as ideias.
 
 ## Partida
-Mundo de janeiro de 2026, 199 países jogáveis, um mês por turno. Ninguém começa em guerra: conflitos reais viram relações muito baixas. Há carência de 18 meses antes de um vizinho atacar o jogador.
+Mundo de janeiro de 2026, 199 países jogáveis, um mês por turno ou em tempo corrido. Ninguém começa em guerra: conflitos reais viram relações muito baixas. Há carência de 18 meses antes de um vizinho atacar o jogador.
 
 ## Vitória (basta uma)
 - **Militar:** controlar uma fatia do poder econômico mundial por 6 meses. Vassalos contam 75%.
-- **Econômica:** sua economia somada à dos dependentes atinge a meta, com 14 países dependentes, por 12 meses. Dependência vem de comércio e investimento.
+- **Econômica:** sua economia somada à dos dependentes atinge a meta, com 7 a 14 países dependentes conforme o seu tamanho, por 24 meses, a partir do 7º ano. Dependência vem de comércio e investimento.
 - **Diplomática:** chegar a 80 de apoio mundial. O apoio cresce com votos de associados e aliados.
 
-As metas militar e econômica crescem com o tamanho inicial do país, para que Luxemburgo e Estados Unidos tenham desafio próprio. Rivais avançam mais devagar, e o jogador vê a corrida.
+As metas militar e econômica crescem com o tamanho inicial do país (`ecoGoal`, `depGoal`, `milGoal`), para que Vaticano e Estados Unidos tenham desafio próprio. Território anexado conta inteiro na meta militar mesmo antes de integrado. Rivais avançam mais devagar, e o jogador vê a corrida.
+
+## Ritmo
+**Por turnos:** o mundo anda quando o jogador passa o mês. **Tempo corrido:** um mês dura 8 segundos em 1× (2×, 4×, 8×). O tempo espera sozinho em fim de guerra, rendição, relatório e decisão com prazo, e volta quando a tela fecha. O jogador escolhe se guerra, painel aberto ou qualquer proposta também param. A regra do mês é a mesma nos dois ritmos.
+
+## Dificuldade
+`DIFF` em `balance.ts`: muda só os impostos e as metas do jogador, o limite de coalizão, a frequência das disputas e a pressa dos rivais. O que cada nível faz aparece na escolha; nada é escondido. Fica fixa na partida.
+
+## Acontecimentos
+`src/ai/dilemmas.ts` (catálogo) e `src/politics/world.ts` (quando surgem).
+- **Decisões:** 31, com 2 a 4 saídas e efeito exato à vista. As que combinam com o momento (guerra, dívida, instabilidade, liderança) vêm primeiro. Algumas trazem consequência meses depois, e a tela avisa.
+- **Governo:** a cada 4 anos o jogador escolhe um rumo: receita +5%, estabilidade +5, manutenção das forças −20% ou +1 de influência por mês.
+- **Crise mundial:** recessão, choque do petróleo, seca ou onda de inovação, com anos de intervalo. A recessão pesa mais sobre quem está perto de dominar.
+- **Golpe:** com estabilidade abaixo de 30, um país da máquina pode trocar de governo e de perfil; o jogador, abaixo de 15.
+Todos são valores de jogo e nenhum retrata um país ou governo real.
+
+## Objetivos de cada país
+`src/politics/missions.ts`: cinco por país, tirados dos dados dele (próxima economia a passar, região, maior jazida, vizinho hostil) e um escrito à mão para 25 países. Sem prazo; cada um rende dinheiro, influência e estabilidade uma vez. O que já nasce cumprido não rende.
+
+## Som
+Música de abertura e paz alterna duas faixas; guerra do jogador troca para a terceira. No máximo um efeito por mudança, o mais importante. Começa no primeiro toque e para com a aba escondida.
 
 ## Economia
 Impostos, comércio, retorno de investimentos e tributos pagam administração, forças, investimento público, gasto social, diplomacia, ocupação e juros. Quatro recursos: energia, alimentos, minerais, tecnologia. Déficit prejudica indústria, estabilidade ou preço de equipamentos, e se cobre com acordos comerciais. Dívida longa leva à austeridade.
@@ -48,7 +68,11 @@ Dez jazidas: petróleo, gás, carvão, ferro, cobre, lítio, terras raras, ouro,
 - **Poluição:** petróleo, carvão, terras raras e madeira no nível máximo aberto pelo jogador tiram 2 de estabilidade cada, até 6.
 - **Procurar jazidas:** 6 meses, chance pelo tamanho do território, até 3 descobertas. Territórios abaixo de 2.000 km² não podem procurar.
 - **Preço mundial:** oscila de 0,5 a 2,2 e sobe quando grandes produtores entram em guerra.
+- Nos 28 países divididos, cada jazida fica em províncias (`src/core/hosts.ts`). Província cedida leva a sua parte e as minas abertas; o total do mundo não muda.
 - A jazida pertence ao território: quem conquista leva, e só pode abrir obras com 50% de integração.
+
+## Disputa por parceiros
+Quem chega a 30% da vitória econômica vê rivais oferecerem mais aos seus parceiros (`bidStep` em `src/ai/pressure.ts`). O jogador paga para cobrir ou perde um nível de investimento. Influência de 40, aliança ou associação protegem.
 
 ## Freios contra acúmulo
 Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por isso:
@@ -77,7 +101,7 @@ Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, red
 Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, motivo e risco; o sorteio só desempata ou atrasa.
 
 ## Guerra por província
-Vale para invasões aos 9 países divididos (`src/military/occupation.ts`). O avanço da guerra, de 0 a 100, continua decidindo tudo (paz, rendição, perda de receita); as províncias dizem onde ele está. Cada uma pesa a raiz da sua área. A primeira cai na fronteira ou, por mar, no litoral; as outras, encostadas nas ocupadas, das mais próximas de quem invade para as mais distantes. O líder pode mirar uma província, e a frente anda na direção dela. Recuo devolve primeiro a última tomada, com folga de 30% do peso dela. A queda da capital tira 8 de estabilidade e soma 10 de cansaço, uma vez por guerra. Tomar província vira faixa no mapa, sem abrir o relatório.
+Vale para invasões aos 28 países divididos (`src/military/occupation.ts`). O avanço da guerra, de 0 a 100, continua decidindo tudo (paz, rendição, perda de receita); as províncias dizem onde ele está. Cada uma pesa a raiz da sua área. A primeira cai na fronteira ou, por mar, no litoral; as outras, encostadas nas ocupadas, das mais próximas de quem invade para as mais distantes. O líder pode mirar uma província, e a frente anda na direção dela. Recuo devolve primeiro a última tomada, com folga de 30% do peso dela. A queda da capital tira 8 de estabilidade e soma 10 de cansaço, uma vez por guerra. Tomar província vira faixa no mapa, sem abrir o relatório.
 
 ## Cerco
 Regras em `siegeStep` (`src/military/occupation.ts`); números em `B.SIEGE_*` e `B.RING_EXH`, todos valores de jogo.

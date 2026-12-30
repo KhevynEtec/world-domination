@@ -9,7 +9,7 @@ if (only) for (const o of only.split(',')) if (/^[A-Z]{3}[a-z]+$/.test(o) && !ca
 for (const [c, b] of cases) {
   if (only && !only.split(',').some((o) => o === b || o === c || o === c + b)) continue;
   for (let sd = 1; sd <= +seeds; sd++) {
-    const t0 = performance.now(), g = newGame(c, sd * 7919); let worst = 0, wars = 0, annex = 0, seen = 0;
+    const t0 = performance.now(), g = newGame(c, sd * 7919, (process.env.DIFF as 'facil') || 'normal'); let worst = 0, wars = 0, annex = 0, seen = 0;
     while (g.s.month < +months && !g.s.result) {
       bots[b](g); const t = performance.now(); advance(g); worst = Math.max(worst, performance.now() - t);
       for (const e of g.s.events) if (e.m === g.s.month) { if (e.txt.startsWith('Guerra ')) wars++; if (e.txt.startsWith('Anexação')) annex++; }

@@ -34,7 +34,7 @@ export function missionsOf(p: CountryId): Mission[] {
   if (cache[p]) return cache[p];
   const me = C[p], out: Mission[] = [], rank = [...IDS].sort((a, b) => C[b].gdp[0] - C[a].gdp[0]), r = rank.indexOf(p);
   // 1. passar um país maior; quem já é o maior abre distância do segundo
-  const up = r > 0 ? rank[Math.max(0, r - Math.max(1, Math.round(r * 0.12)))] : rank[1];
+  const up = r > 0 ? ([...rank.slice(0, r)].reverse().find((x) => C[x].gdp[0] >= me.gdp[0] * 1.35) ?? rank[0]) : rank[1];
   out.push({ id: 'passar', title: r > 0 ? `Passar ${o(up)}` : `Abrir distância ${de(up)}`, goal: r > 0 ? `Tenha um poder econômico maior que o ${de(up)}` : `Tenha uma economia 50% maior que a ${de(up)}`, need: 100, at: up, now: (g) => (g.s.c[up].alive ? (100 * g.d.e[p]) / Math.max(1, g.d.e[up] * (r > 0 ? 1 : 1.5)) : 100) });
   // 2. liderar a região: aliados, associados, vassalos ou territórios
   let area = IDS.filter((x) => x !== p && C[x].sub === me.sub), key = me.sub; if (area.length < 3) { area = IDS.filter((x) => x !== p && C[x].cont === me.cont); key = me.cont; }

@@ -2,7 +2,8 @@
 | Dado | Fonte | Data | Licença |
 |---|---|---|---|
 | Fronteiras, territórios, cidades | Natural Earth (1:50 mi e 1:10 mi) | versão do repositório `nvkelso/natural-earth-vector` ao baixar | domínio público |
-| Províncias (293, em 9 países) | Natural Earth admin-1 1:50 mi; capitais da lista de cidades 1:10 mi, com 36 corrigidas à mão; vizinhança, litoral e fronteiras calculados da geometria; peso econômico **estimado** pela população das cidades | idem | domínio público |
+| Províncias (635, em 28 países) | Natural Earth admin-1 1:50 mi (9 países) e 1:10 mi (19); França, Reino Unido, Itália e Espanha por região; Turquia, Japão e Nigéria agrupados em regiões; capitais da lista de cidades 1:10 mi, com parte corrigida à mão; vizinhança, litoral e fronteiras calculados da geometria; peso econômico **estimado** pela população das cidades | idem | domínio público |
+| Música e efeitos | Composição própria em `tools/build-audio.py`, tocada com o banco de sons FluidR3 GM (Frank Wen) | 2026 | música do projeto; banco de sons MIT |
 | Relevo | Natural Earth II, 1:50 mi, recolorido | idem | domínio público |
 | Globo do início | Natural Earth II em projeção equirretangular (`earth.webp`); luzes a partir da população das cidades do Natural Earth (`lights.webp`), brilho ilustrativo | idem | domínio público |
 | PIB e população | Banco Mundial, via `datasets/gdp` e `datasets/population` | ano mais recente de cada país (2025 em 186 PIBs e 195 populações) | CC BY 4.0 |
@@ -13,7 +14,7 @@ O ano aparece ao lado de cada PIB e população na ficha do país. Dados mais an
 
 **Estimativas de PIB:** Taiwan (2024), Coreia do Norte (2023), Somalilândia e Chipre do Norte (2013). **Valor de jogo:** Vaticano.
 **Calculado:** área, a partir da geometria simplificada; difere da oficial.
-**Valores de jogo, não medidas:** recursos, jazidas naturais (tipo e riqueza escolhidos à mão em `src/core/deposits.ts`), preços, forças militares, estabilidade, relações, votos, perfis e dificuldade.
+**Valores de jogo, não medidas:** recursos, jazidas naturais (tipo e riqueza em `src/core/deposits.ts`, províncias em `src/core/hosts.ts`, tudo escolhido à mão), preços, forças militares, estabilidade, relações, votos, perfis e dificuldade.
 
 ## Fronteiras
 Simplificadas da base Natural Earth, que retrata o controle de fato. Não expressam posição política nem reconhecimento de soberania. Taiwan, Kosovo, Palestina, Somalilândia e Chipre do Norte são jogáveis por esse critério.

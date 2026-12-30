@@ -32,9 +32,9 @@ export const B = {
  * income: receita do jogador. goal: metas de vitória do jogador. fear: soma ao limite de ameaça que provoca coalizão.
  * bid: meses mínimos entre disputas por parceiros. rush: velocidade dos rivais na corrida pela vitória. */
 export const DIFF: Record<Diff, { name: string; desc: string; income: number; goal: number; fear: number; bid: number; rush: number }> = {
-  facil: { name: 'Fácil', desc: 'Receita 15% maior e metas de vitória 15% menores. O mundo demora mais a se unir contra você.', income: 1.15, goal: 0.85, fear: 10, bid: 14, rush: 0.7 },
-  normal: { name: 'Normal', desc: 'Você e os rivais seguem as mesmas regras de receita.', income: 1, goal: 1, fear: 0, bid: 8, rush: 1 },
-  dificil: { name: 'Difícil', desc: 'Receita 10% menor e metas 10% maiores. Rivais disputam seus parceiros e se unem contra você mais cedo.', income: 0.9, goal: 1.1, fear: -8, bid: 5, rush: 1.3 },
+  facil: { name: 'Fácil', desc: 'Impostos rendem 15% mais e metas de vitória 15% menores. O mundo demora mais a se unir contra você.', income: 1.15, goal: 0.85, fear: 10, bid: 14, rush: 0.7 },
+  normal: { name: 'Normal', desc: 'Você e os rivais seguem as mesmas regras de impostos.', income: 1, goal: 1, fear: 0, bid: 8, rush: 1 },
+  dificil: { name: 'Difícil', desc: 'Impostos rendem 10% menos e metas 10% maiores. Rivais disputam seus parceiros e se unem contra você mais cedo.', income: 0.9, goal: 1.1, fear: -8, bid: 5, rush: 1.3 },
 };
 export const RES_NAMES = ['Energia', 'Alimentos', 'Minerais', 'Tecnologia'] as const;
 export interface EqDef { id: Eq; name: string; cost: number; atk: number; def: number; keep: number; months: number; desc: string }

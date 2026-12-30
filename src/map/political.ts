@@ -185,7 +185,7 @@ export class PoliticalLayer {
   private deposits(ctx: CanvasRenderingContext2D, v: View, m: MapModel, px: number, ids: string[]) {
     const S = v.scale, done: number[][] = [], R = 9 * px;
     const near = new Set(ids.filter((i) => this.showsProvinces(i, v.css) && this.geo.prov!.of[i].some((q) => m.spots[q]?.length)));
-    for (const t of near) for (const q of this.geo.prov!.of[t]) { const l = m.spots[q], b = this.geo.prov!.geo.main[q]; if (!l?.length || !b) continue; this.gems(ctx, l.slice(0, (b[2] - b[0]) * v.css > 46 ? 3 : 1), ((b[0] + b[2]) / 2 - v.x0) * S, ((b[1] + b[3]) / 2 - v.y0) * S, R * 0.9, px); }
+    for (const t of near) for (const q of this.geo.prov!.of[t]) { const l = m.spots[q], b = this.geo.prov!.geo.main[q]; if (!l?.length || !b) continue; this.gems(ctx, l.slice(0, (b[2] - b[0]) * v.css > 46 ? 3 : 1), ((b[0] + b[2]) / 2 - v.x0) * S, ((b[1] + b[3]) / 2 - v.y0) * S + 13 * px, R * 0.9, px); }
     for (const id of ids.filter((i) => m.marks[i]?.length && !near.has(i)).sort((a, b) => (m.weight[b] ?? 0) - (m.weight[a] ?? 0))) {
       const l = m.marks[id], b = this.geo.main[id], x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S + ((b[3] - b[1]) * v.css > 26 ? 19 * px : 0), hw = l.length * R * 1.1;
       if (m.selected !== id && ((b[2] - b[0]) * v.css < 13 || done.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < R * 2.1))) continue; done.push([x, y, hw]);
