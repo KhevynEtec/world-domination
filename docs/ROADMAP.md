@@ -16,6 +16,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito (0.4.8): aliados de defesa lutam nas suas guerras, com bandeira na frente e rota no mapa.
 - Províncias, em etapas: (1) feito na 0.5.0: divisas, nomes, capital e área de 9 países grandes, no mapa e na ficha, sem mudar regras; (2) feito na 0.6.0: a guerra conquista província por província, com alvo e queda da capital; (3) feito na 0.7.0: na paz, províncias divididas entre você, aliados e o país derrotado.
 - Feito (0.8.0): cerco, comando de tropas da IA, onda do avanço, trincheiras de perto e escala de domínio com reprise.
+- Feito (0.9.0): globo giratório na tela inicial do computador, visual de atlas antigo, conquista que pinta o mapa e nomes esticados sobre o território.
 - Falta: teste em celular de verdade. Detalhe conhecido: emenda visível por menos de 1/3 de segundo em deslizes longos do mapa.
 
 ## Equilíbrio medido (robôs, `npm run balance`)

@@ -21,7 +21,7 @@ export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'me
 export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
-  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'estrategia', toast: null, ambiguous: null, busy: false, seenResult: false, replay: null };
+  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'politico', toast: null, ambiguous: null, busy: false, seenResult: false, replay: null };
   v = 0; mapV = 0; private subs = new Set<() => void>(); private timer = 0;
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snap = () => this.v;
@@ -62,11 +62,11 @@ class Store {
   private home() { if (this.away) { this.away = false; focusMap(this.g.s.player); } }
   open(panel: Panel, sel?: CountryId | null) { if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
   select(id: CountryId | null, act: string | null = null, prov: string | null = null) { if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.prov = prov; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
-  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'estrategia' }); this.emit(true); }
+  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'politico' }); this.emit(true); }
   private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless }); this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }
   importText(txt: string) { try { this.adopt(parse(txt)); this.toast('Partida importada'); return true; } catch (e) { this.toast(e instanceof SyntaxError ? 'Texto inválido' : (e as Error).message, true); return false; } }
-  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'estrategia', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
+  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
   next() {
     if (this.ui.busy) return; const g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
     if (had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }

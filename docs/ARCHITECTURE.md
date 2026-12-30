@@ -42,3 +42,9 @@ Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de si
 
 ## Guerra animada
 A onda do avanço (`wave`, `drawWave`) é desenhada numa tela à parte, de até 560 px, por 1,5 s e em até 3 guerras; o mapa parado só é refeito no fim. Com movimento reduzido, não há onda. As trincheiras entram na camada parada a partir do zoom `NEAR`, então não custam nada por quadro.
+
+## Globo, nomes e conquista
+- `src/map/globe.ts`: um shader WebGL 2 desenha Terra, atmosfera, noite e o anel com o nome do jogo. Carregado sob demanda por `src/ui/globe.tsx`, só na tela inicial e com janela de 900 px ou mais; o mapa dorme por baixo (`MapView.sleep`). Sem WebGL 2, fica o mapa. Com movimento reduzido, não gira nem voa. Aparelho lento recebe menos pixels.
+- `src/map/names.ts`: eixo e curva do nome de cada país, a partir de pontos dentro do território; recalculado só quando a posse muda.
+- Conquista: `MapView.setModel` compara a posse nova com a anterior e abre uma onda por novo dono (`PoliticalLayer.flood`). Durante a onda o mapa mostra o dono antigo; `truth` guarda o real. `jump()` troca de partida sem animar.
+- Cores: `:root` é o papel; `.top, .nav, .strip…` redefinem os mesmos nomes para madeira e latão. Componente novo usa os nomes, nunca a cor direta.

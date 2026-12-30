@@ -1,6 +1,7 @@
 // Camada estática em Canvas 2D: cores, fronteiras com halo, ocupação, frentes com bandeiras e rótulos.
 // É desenhada quando a câmera assenta ou o estado muda; entre isso, o Phaser só move a textura.
 import { type Geo, type Line, hitProvince, inside, lines, toPath } from './geometry';
+import { arcs, type Arc } from './names';
 import { COLORS, type MapModel, type MapWar } from './model';
 export interface View { x0: number; y0: number; scale: number; w: number; h: number; css: number } // scale: px de tela física por px de mundo; css: zoom em px CSS
 export interface Flags { img: CanvasImageSource; ix: Record<string, number> }
@@ -21,6 +22,7 @@ const area = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]);
 export const NEAR = 4;
 const UNIT = ['M-6 5V0a2 2 0 1 1 3 0v5zM-1 6V1a2 2 0 1 1 3 0v5zM4 5V0a2 2 0 1 1 3 0v5z', 'M-8 5V1h4v-4h6v1.4h7v1.6h-7V1h5v4z', 'M-6 5V0a2 2 0 1 1 3 0v5zM-1 6V1a2 2 0 1 1 3 0v5zM4 5V0a2 2 0 1 1 3 0v5z', 'M-7 5l3-4 9-5 1 2-7 4a3 3 0 1 1-3 3z'].map((d) => new Path2D(d));
 export class PoliticalLayer {
+  private names: Record<string, Arc> | null = null; private held = '';
   private cache: Cache = { model: null, borders: [], coast: [], halo: [], fronts: [] };
   private hatch: CanvasPattern | null = null; private depth: Record<number, number> = {}; private tmp = document.createElement('canvas');
   constructor(private geo: Geo, private flags: Flags) {}
@@ -60,6 +62,7 @@ export class PoliticalLayer {
     return (c[w.id] = w.land ? this.edges(m, l, (a, b, coast) => !coast && ((a === w.a && b === w.d) || (a === w.d && b === w.a))) : []);
   }
   setModel(m: MapModel) {
+    const held = JSON.stringify([m.owner, m.ceded, !!this.geo.prov]); if (held !== this.held) { this.held = held; this.names = null; } // o nome só é recalculado quando a posse muda
     this.cache = { model: m, borders: this.cache.borders, coast: this.cache.coast, halo: [], fronts: [] }; this.anchors = {}; this.depth = {};
     for (const w of m.wars) {
       const ls = this.front(m, w, 0), pts = ls.flat(), target = w.bar >= 0 ? w.d : w.a, foe = w.bar >= 0 ? w.a : w.d;
@@ -99,6 +102,16 @@ export class PoliticalLayer {
     const ls = w.land ? natl() : [], k = (b: number) => depth * Math.min(1, Math.abs(b) / 96), country = new Path2D(), box: Wave['box'] = [1e9, 1e9, -1e9, -1e9];
     for (const i of this.geo.ids) if (m.owner[i] === loser) { country.addPath(lod.paths[i]); const b = this.geo.main[i]; box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]); }
     return { country, clip: null, line: ls.length ? toPath(ls) : null, pt: an[0], r0: k(from), r1: k(to), col: look.col, hatch: look.hatch, box };
+  }
+  /** Conquista: a cor do novo dono entra pela divisa com o que ele já tinha e cobre o território. */
+  flood(m: MapModel, to: string, terr: string[], provs: string[]): Wave | null {
+    const lod = this.geo.lod[this.geo.lod[1] ? 1 : 0], P = this.geo.prov, L0 = this.geo.lod[0], country = new Path2D(), box: Wave['box'] = [1e9, 1e9, -1e9, -1e9], out: number[][] = [], grow = (b: number[], o: number[][]) => { box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]); out.push(...o); };
+    for (const t of terr) { country.addPath(lod.paths[t]); grow(this.geo.main[t], this.geo.outline[t]); } for (const q of P ? provs : []) { country.addPath(P!.lod.paths[q]); grow(P!.geo.bbox[q], P!.geo.outline[q]); } if (!out.length) return null;
+    const T = new Set(terr), Q = new Set(provs), mine = (t: string) => m.owner[t] === to && !T.has(t);
+    let ls = lines(L0, (a, b, c) => !c && ((T.has(a) && mine(b)) || (T.has(b) && mine(a)))); if (P && Q.size) { ls = ls.concat(lines(P.lod, (a, b, c) => !c && Q.has(a) !== Q.has(b) && (m.ceded[Q.has(a) ? b : a] ?? m.owner[m.prov[Q.has(a) ? b : a].of]) === to)); if (!ls.length) { const of = new Set(provs.map((q) => m.prov[q].of)); ls = lines(L0, (a, b, c) => !c && ((of.has(a) && mine(b)) || (of.has(b) && mine(a)))); } }
+    const from = m.cap[to] ?? m.label[to] ?? out[0], pt = out.reduce((a, b) => (Math.hypot(b[0] - from[0], b[1] - from[1]) < Math.hypot(a[0] - from[0], a[1] - from[1]) ? b : a)), all = ls.length ? ls.flat() : [pt], src = all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 40)) === 0);
+    let R = 3; for (const p of out) { if (p[0] < box[0] || p[0] > box[2] || p[1] < box[1] || p[1] > box[3]) continue; let d = 1e9; for (const q of src) d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); R = Math.max(R, d); }
+    const f = m.fill[to]; return { country, clip: null, line: ls.length ? toPath(ls) : null, pt, r0: 0, r1: R * 1.05, col: f && f[1] > 0.1 ? f[0] : COLORS[m.rel[to] ?? 'neutral'], hatch: m.rel[to] === 'enemy', box };
   }
   /** Um quadro da onda, numa tela pequena: um traço grosso recortado, sem redesenhar o mapa. */
   drawWave(ctx: CanvasRenderingContext2D, q: Wave, u: number, x0: number, y0: number, s: number) {
@@ -141,9 +154,9 @@ export class PoliticalLayer {
     // fronteiras comuns
     if (gone.length) { const p = toPath(lines(P!.lod, (a, b, c) => !c && m.prov[a].of === m.prov[b].of && (m.ceded[a] ?? 0) !== (m.ceded[b] ?? 0))); ctx.strokeStyle = 'rgba(5,10,16,.7)'; ctx.lineWidth = 3 * u; ctx.stroke(p); ctx.strokeStyle = 'rgba(240,244,248,.8)'; ctx.lineWidth = 1.1 * u; ctx.stroke(p); }
     const bd = (this.cache.borders[L] ??= toPath(lines(lod, (_a, _b, c) => !c))), co = (this.cache.coast[L] ??= toPath(lines(lod, (_a, _b, c) => c)));
-    ctx.strokeStyle = 'rgba(5,10,16,.55)'; ctx.lineWidth = 2.2 * u; ctx.stroke(bd);
-    ctx.strokeStyle = 'rgba(226,232,238,.42)'; ctx.lineWidth = 0.8 * u; ctx.stroke(bd);
-    ctx.strokeStyle = 'rgba(190,206,220,.30)'; ctx.lineWidth = 0.7 * u; ctx.stroke(co);
+    ctx.strokeStyle = 'rgba(40,24,10,.62)'; ctx.lineWidth = 2.2 * u; ctx.stroke(bd);
+    ctx.strokeStyle = 'rgba(255,240,208,.30)'; ctx.lineWidth = 0.8 * u; ctx.stroke(bd);
+    ctx.strokeStyle = 'rgba(30,18,8,.75)'; ctx.lineWidth = 0.7 * u; ctx.stroke(co);
     this.provinces(ctx, v, m, L, ids, u);
     this.occupation(ctx, v, m, L, world);
     // halo dos blocos
@@ -292,25 +305,28 @@ export class PoliticalLayer {
   }
   private labels(ctx: CanvasRenderingContext2D, v: View, m: MapModel, px: number, ids: string[]) {
     const boxes: number[][] = [], S = v.scale; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const war = new Set(m.wars.flatMap((w) => [w.a, w.d]));
-    const pri = (id: string) => (m.selected === id ? 1e7 : 0) + (m.rel[id] === 'self' ? 2e6 : 0) + (war.has(id) && v.css > 0.6 ? 1e5 : 0) + (m.weight[id] ?? 0);
-    const list = ids.filter((id) => m.owner[id]).sort((a, b) => pri(b) - pri(a));
-    for (const id of list) {
-      const b = this.geo.main[id], w = (b[2] - b[0]) * v.css, h = (b[3] - b[1]) * v.css, home = m.owner[id] === id, sel = m.selected === id, imp = sel || m.rel[id] === 'self';
-      const txt = (m.name[id] ?? id).toUpperCase(), tiny = Math.max(w, h) < 16;
-      const strong = imp || m.rel[id] === 'enemy' || m.rel[id] === 'client' || m.rel[id] === 'ally';
-      let fs = Math.min(strong ? 28 : 15, Math.max(0, Math.min((w * 0.9) / (txt.length * 0.62), h * 0.34)));
+    const war = new Set(m.wars.flatMap((w) => [w.a, w.d])), A = (this.names ??= arcs(this.geo, m)), F = '"Old Standard TT", "Century Schoolbook", Georgia, serif', wide = new Set<string>();
+    const pri = (id: string) => (m.selected === id ? 1e7 : 0) + (m.rel[id] === 'self' ? 2e6 : 0) + (war.has(id) && v.css > 0.6 ? 1e5 : 0) + (m.weight[id] ?? 0), hits = (x: number, y: number, hw: number, hh: number) => boxes.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < q[3] + hh);
+    const mark = (id: string) => ({ self: '★ ', enemy: '◆ ', ally: '▲ ', client: '☆ ', neutral: '' })[m.rel[id]], look = (strong: boolean, fs: number) => { ctx.lineWidth = Math.max(2.4, fs * 0.11) * px; ctx.strokeStyle = 'rgba(28,17,8,.86)'; ctx.fillStyle = strong ? '#fff8e6' : '#f1e4c6'; };
+    for (const id of Object.keys(A).sort((a, b) => pri(b) - pri(a))) { // o nome cobre tudo o que o país tem
+      const q = A[id], txt = mark(id).trim() + (m.name[id] ?? id).toUpperCase(), n = [...txt], strong = m.selected === id || m.rel[id] !== 'neutral', len = q.len * v.css * 0.96; let fs = Math.min(64, q.tall * v.css * 0.8, len / (n.length * 0.74)); if (fs < (strong ? 11.5 : 9.5)) continue;
+      ctx.font = `700 ${fs * px}px ${F}`; const big = ctx.font, small = `700 ${fs * 0.55 * px}px ${F}`, mk = '★◆▲☆', set = (c: string) => { ctx.font = mk.includes(c) ? small : big; }, ws = n.map((c) => { set(c); return ctx.measureText(c).width; }), sum = ws.reduce((a, b) => a + b, 0), gap = Math.min(fs * 1.5 * px, Math.max(0, (len * px - sum) / Math.max(1, n.length - 1))), all = sum + gap * (n.length - 1); let u = -all / 2; const put: [string, number, number, number, number][] = [];
+      n.forEach((c, i) => { const k = (u + ws[i] / 2) / S, w = q.a * k * k + q.b; put.push([c, (q.x + k * q.cos - w * q.sin - v.x0) * S, (q.y + k * q.sin + w * q.cos - v.y0) * S, Math.atan2(q.sin + 2 * q.a * k * q.cos, q.cos - 2 * q.a * k * q.sin), ws[i]]); u += ws[i] + gap; });
+      if (put.every(([, x, y]) => x < 0 || y < 0 || x > v.w || y > v.h)) { wide.add(id); continue; } if (put.some(([c, x, y, , w]) => c !== ' ' && hits(x, y, w * 0.5, fs * 0.4 * px))) continue;
+      wide.add(id); look(strong, fs); for (const back of [true, false]) for (const [c, x, y, r] of put) { ctx.save(); set(c); ctx.translate(x, y); ctx.rotate(r); if (back) ctx.strokeText(c, 0, 0); else ctx.fillText(c, 0, 0); ctx.restore(); }
+      for (const [c, x, y, , w] of put) if (c !== ' ') boxes.push([x, y, w / 2 + 2 * px, fs * 0.5 * px]);
+    }
+    for (const id of ids.filter((i) => m.owner[i]).sort((a, b) => pri(b) - pri(a))) { // sem espaço para esticar: nome reto, ou só a bandeira
+      const b = this.geo.main[id], w = (b[2] - b[0]) * v.css, h = (b[3] - b[1]) * v.css, home = m.owner[id] === id, sel = m.selected === id, imp = sel || m.rel[id] === 'self'; if ((home && wide.has(id)) || (!home && v.css < 2.2)) continue;
+      const txt = (m.name[id] ?? id).toUpperCase(), tiny = Math.max(w, h) < 16, strong = imp || m.rel[id] !== 'neutral';
+      let fs = Math.min(strong ? 28 : 15, Math.max(0, Math.min((w * 0.9) / (txt.length * 0.66), h * 0.34)));
       if (imp || m.rel[id] === 'enemy') fs = Math.max(fs, 14); else if (tiny && v.css > 4.5) fs = 10.5; else if (fs < 9.5 && v.css > 3.2 && w > 20) fs = 9.5;
       if (!home) fs *= 0.72;
-      if (fs < 9.2) { if (home && tiny && v.css > 3) { const x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S; if (!boxes.some((q) => Math.abs(q[0] - x) < 11 * px && Math.abs(q[1] - y) < 9 * px)) { this.flag(ctx, id, x, y, 13 * px); boxes.push([x, y, 8 * px, 6 * px]); } } continue; }
-      const mark = home ? { self: '★ ', enemy: '◆ ', ally: '▲ ', client: '☆ ', neutral: '' }[m.rel[id]] : '';
-      ctx.font = `700 ${fs * px}px "Zilla Slab", Rockwell, Georgia, serif`;
-      const s = mark + txt, tw = ctx.measureText(s).width, x = (m.label[id][0] - v.x0) * S, y0 = (m.label[id][1] - v.y0) * S, y = tiny ? y0 + 13 * px : y0;
-      const hw = tw / 2 + 3 * px, hh = fs * px * 0.62;
-      if (!sel && boxes.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < q[3] + hh)) continue;
+      if (fs < 9.2) { if (home && tiny && v.css > 3) { const x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S; if (!hits(x, y, 3 * px, 3 * px)) { this.flag(ctx, id, x, y, 13 * px); boxes.push([x, y, 8 * px, 6 * px]); } } continue; }
+      ctx.font = `700 ${fs * px}px ${F}`; const s = (home ? mark(id) : '') + txt, tw = ctx.measureText(s).width, x = (m.label[id][0] - v.x0) * S, y0 = (m.label[id][1] - v.y0) * S, y = tiny ? y0 + 13 * px : y0, hw = tw / 2 + 3 * px, hh = fs * px * 0.62;
+      if (!sel && hits(x, y, hw, hh)) continue;
       boxes.push([x, y, hw, hh]); if (tiny && home) this.flag(ctx, id, x, y0, 14 * px);
-      ctx.lineWidth = Math.max(2.4, fs * 0.15) * px; ctx.strokeStyle = 'rgba(5,9,15,.92)'; ctx.strokeText(s, x, y);
-      ctx.fillStyle = !home ? 'rgba(255,255,255,.72)' : strong ? '#fff' : '#D5DBE0'; ctx.fillText(s, x, y);
+      look(strong, fs); if (!home) ctx.fillStyle = 'rgba(255,248,230,.74)'; ctx.strokeText(s, x, y); ctx.fillText(s, x, y);
     }
     // províncias: só onde o nome cabe, sem cobrir o do país; as cedidas mostram a bandeira de quem ficou com elas
     const P = this.geo.prov; if (!P) return;

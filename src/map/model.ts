@@ -9,6 +9,7 @@ export interface MapModel {
   marks: Record<string, { p: string; c: string }[]>; // ícones de jazida por território
   ceded: Record<string, string>; // província -> novo dono, só as que mudaram
   prov: Record<string, { of: string; name: string; at: [number, number] }>; provSel: string | null; // províncias dos países grandes
+  fast?: boolean; // reprise: conquistas animadas em ritmo curto
   wars: MapWar[]; selected: string | null; weight: Record<string, number>;
 }
 export const COLORS = { self: '#E0A21B', client: '#C98F2C', ally: '#1FA6A0', enemy: '#F2553D', neutral: '#8A95A0', sel: '#F4EFE4' };

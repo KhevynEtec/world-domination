@@ -117,3 +117,6 @@ O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do códi
 | Procurar jazidas | `prospect` | prospecção |
 
 Letras: só `--f1` a `--f6` em `style.css` (detalhe, apoio, texto, destaque, título, abertura). O teste de navegador recusa tamanho avulso.
+
+## Mapa e aparência
+O mapa abre em Político: cada país com sua cor, o jogador em dourado e o inimigo listrado. Território que muda de dono é coberto pela cor nova a partir da divisa. O nome se estica sobre tudo o que o país tem. O visual imita um atlas do começo do século XX.

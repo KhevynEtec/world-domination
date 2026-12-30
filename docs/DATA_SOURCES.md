@@ -4,6 +4,7 @@
 | Fronteiras, territórios, cidades | Natural Earth (1:50 mi e 1:10 mi) | versão do repositório `nvkelso/natural-earth-vector` ao baixar | domínio público |
 | Províncias (293, em 9 países) | Natural Earth admin-1 1:50 mi; capitais da lista de cidades 1:10 mi, com 36 corrigidas à mão; vizinhança, litoral e fronteiras calculados da geometria; peso econômico **estimado** pela população das cidades | idem | domínio público |
 | Relevo | Natural Earth II, 1:50 mi, recolorido | idem | domínio público |
+| Globo do início | Natural Earth II em projeção equirretangular (`earth.webp`); luzes a partir da população das cidades do Natural Earth (`lights.webp`), brilho ilustrativo | idem | domínio público |
 | PIB e população | Banco Mundial, via `datasets/gdp` e `datasets/population` | ano mais recente de cada país (2025 em 186 PIBs e 195 populações) | CC BY 4.0 |
 | Bandeiras | flag-icons, reduzidas; Somalilândia e Chipre do Norte são versões simplificadas próprias | pacote npm | MIT |
 | Bandeiras das nações formáveis | 11 do Wikimedia Commons, em domínio público (lista, página e SHA-1 em `tools/nation-flags/SOURCES.json`); Tchecoslováquia igual à tcheca (flag-icons); 20 desenhos próprios em `tools/nation-flags.mjs`. Destes, os históricos são simplificados (a Cisplatina segue a descrição verde, branco e verde com cruz e esfera armilar, de fonte secundária); Mali, África Oriental, União Sul-Americana, União Norte-Americana, Estados Unidos da Europa, Arábia, Indochina e Maphilindo são invenções do jogo | consulta em 30/12/2026 | domínio público / próprio |
