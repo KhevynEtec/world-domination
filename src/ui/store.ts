@@ -11,7 +11,7 @@ import type { Mode } from '../map/model';
 
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
-export type Panel = 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | null;
+export type Panel = 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | null;
 export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; tip: number; ambiguous: string[] | null; busy: boolean; seenResult: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
@@ -29,6 +29,7 @@ class Store {
   /** Mostra como a guerra acabou: mapa no país, painel fechado, quadro com o antes e o depois. */
   private ended(end: Outcome[]) { Object.assign(this.ui, { after: [...this.ui.after, ...end], panel: null, sel: null, act: null, toast: null }); focusMap(end[0].foe); }
   closeAfter(panel: Panel = null) { const rest = this.ui.after.slice(1), g = this.g; this.ui.after = rest; if (rest.length) { focusMap(rest[0].foe); this.emit(); } else if (panel) this.open(panel); else if (wonWars(g, g.s.player).length) this.fate(); else if (g.s.offers.some((o) => URGENT.has(o.t))) this.open('report'); else this.emit(); }
+  show(id: CountryId) { focusMap(id); }
   /** Abre a decisão sobre o país vencido, com ele à vista no mapa. */
   fate() { const g = this.g, w = wonWars(g, g.s.player)[0]; if (!w) return; this.open('fate', null); focusMap(w.att === g.s.player ? w.def : w.att); }
   open(panel: Panel, sel?: CountryId | null) { Object.assign(this.ui, { panel, size: 1, act: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
@@ -60,7 +61,7 @@ class Store {
 }
 /** Pede ao mapa que enquadre um país; quem tem o mapa é a tela. */
 const focusMap = (id: CountryId) => setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60);
-export const URGENT = new Set(['call', 'white', 'reparation', 'vassal', 'dilemma']);
+export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma']);
 /** Avanço do jogador em cada guerra: positivo quando ele ocupa. */
 export const fronts = (g: Game) => warsOf(g, g.s.player).map((w) => { const a = sideOf(w, g.s.player) === 'a'; return { id: w.id, foe: a ? w.def : w.att, from: 0, to: a ? w.bar : -w.bar }; });
 export const monthEvents = (g: Game) => { const out = []; for (let i = g.s.events.length - 1; i >= 0 && g.s.events[i].m >= g.s.month - 1; i--) if (g.s.events[i].m === g.s.month) out.push(g.s.events[i]); return out; };

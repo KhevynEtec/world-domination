@@ -45,7 +45,13 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     ok('teclado: encerra o mês', await to(/Encerrar o mês/)); await press('Enter'); await p.waitForFunction(() => __store.g.s.month === 1); ok('teclado: abre a lista', await to(/Buscar país na lista/)); await press('Enter'); await p.locator('#busca-pais').waitFor(); ok('teclado: escolhe país na lista', await to(/^ ?Afeganistão/)); await press('Enter'); ok('teclado: ficha aberta', (await p.evaluate(() => __store.ui.sel)) === 'AFG'); await press('Escape'); ok('teclado: Esc fecha', (await p.evaluate(() => __store.ui.panel)) === null);
     ok('teclado: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
-  const T = [flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
+  const nations = async () => { // nação formável, exigência e corrida
+    const p = await open(390, 844, true); await p.evaluate(() => { __store.start('BRA'); __store.set({ tip: 0 }); __store.act((g) => { g.s.t.URY.owner = 'BRA'; g.s.c.URY.alive = false; g.s.c.BRA.treasury = 900; g.s.c.BRA.pi = 40; }); });
+    await p.locator('.chipb', { hasText: 'Cisplatina' }).click(); await axe(p, 'nações'); await layout(p, 'nações'); await p.getByRole('button', { name: /^Criar província/ }).click(); ok('nações: Cisplatina no mapa', await p.evaluate(() => __store.g.s.t.URY.prov === 'cisplatina')); ok('nações: faixa', await p.locator('.flash').isVisible());
+    await p.evaluate(() => { __store.g.s.offers.push({ id: 9001, t: 'demand', from: 'ARG', until: 9, n: 100 }); __store.open('report'); }); await axe(p, 'exigência'); await layout(p, 'exigência'); const t0 = await p.evaluate(() => __store.g.s.c.BRA.treasury); await p.locator('.choice', { hasText: 'Pagar' }).click(); ok('exigência: pagar debita', (await p.evaluate(() => __store.g.s.c.BRA.treasury)) === t0 - 100);
+    await p.evaluate(() => __store.open('win')); await axe(p, 'vitória'); await layout(p, 'vitória'); ok('nações: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
+  };
+  const T = [nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
   for (const r of await Promise.allSettled(T)) if (r.status === 'rejected') ok('fluxo', false, String(r.reason).slice(0, 400));
   await b.close(); console.log(fails ? `${fails} falhas` : 'tudo certo'); process.exit(fails ? 1 : 0);
 })();

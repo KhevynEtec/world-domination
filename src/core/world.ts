@@ -13,7 +13,11 @@ export const T: Record<TerritoryId, TerritoryDef> = Object.fromEntries(TERRITORI
 export const EDGES = edgesJson as [TerritoryId, TerritoryId, EdgeKind, number][];
 export const SUGGESTED = dip.suggested as CountryId[];
 export const START_ALLIES = dip.allies as [CountryId, CountryId][];
-export const name = (id: CountryId) => C[id]?.name ?? T[id]?.name ?? id;
+/** Nomes trocados na partida atual (nações e províncias formadas). Só texto: nenhuma regra lê isto. */
+let ALIAS: Record<string, { name: string; art: string }> = {};
+export const setAliases = (a: typeof ALIAS) => { ALIAS = a; };
+export const alias = (id: string) => ALIAS[id];
+export const name = (id: CountryId) => ALIAS[id]?.name ?? C[id]?.name ?? T[id]?.name ?? id;
 
 export const N = IDS.length;
 export const IX: Record<CountryId, number> = Object.fromEntries(IDS.map((id, i) => [id, i]));

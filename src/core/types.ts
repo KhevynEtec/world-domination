@@ -28,7 +28,7 @@ export type Arsenal = Record<Eq, number>;
 export type Profile = 'exp' | 'eco' | 'dip' | 'def' | 'equ';
 
 /** ex: níveis de exploração abertos na partida; found: jazidas descobertas. Omitidos quando vazios. */
-export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number; ex?: Rich; found?: Rich; peace?: boolean } // peace: integrado sem guerra
+export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number; ex?: Rich; found?: Rich; peace?: boolean; prov?: string } // peace: integrado sem guerra
 export interface Project { c: CountryId; t: TerritoryId; d: Dep | null; end: number } // d null: prospecção
 export interface Budget { inv: number; soc: number; dip: number; mil: number } // níveis 0..4 (mil: 0..2)
 export interface Delivery { eq: Eq; n: number; month: number }
@@ -37,7 +37,7 @@ export interface CountryState {
   army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
   exh: number; threat: number; trust: number; pi: number;
   patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
-  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number;
+  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number; pressAt?: number; nation?: string; nationAt?: number;
 }
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
 export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }
@@ -51,8 +51,8 @@ export interface War {
 }
 export type EventKind = 'guerra' | 'paz' | 'tratado' | 'economia' | 'politica' | 'influencia' | 'militar' | 'sistema';
 export interface GameEvent { m: number; k: EventKind; ids: CountryId[]; txt: string; w: number }
-export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma';
-export interface Offer { id: number; t: OfferType; from: CountryId; until: number; war?: number; d?: number }
+export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma' | 'demand'; // demand: potência exige dinheiro; n é o valor
+export interface Offer { id: number; t: OfferType; from: CountryId; until: number; war?: number; d?: number; n?: number }
 export type Path = 'militar' | 'economica' | 'diplomatica';
 export interface Result { win: boolean; path: Path; who: CountryId; m: number }
 

@@ -2,11 +2,13 @@
 import { SAVE_VERSION } from '../core/newgame';
 import { startPrices } from '../economy/resources';
 import type { GameState } from '../core/types';
+import { NATION } from '../core/nations';
 import { C, IDS, TERRITORIES, BASE_REL } from '../core/world';
 const K = 'worlddom:'; export const SLOTS = ['1', '2', '3'];
 export interface Meta { seed?: number; slot: string; player: string; month: number; at: number }
 const MIGRATIONS: Record<number, (s: GameState) => GameState> = {
   1: (s) => ({ ...s, v: 2, projects: [], prices: startPrices() }), // 0.3: recursos naturais
+  2: (s) => ({ ...s, v: 3 }), // 0.4: exigências e nações; só campos opcionais
 };
 export function validate(x: unknown): GameState {
   let s = x as GameState;
@@ -19,6 +21,7 @@ export function validate(x: unknown): GameState {
   const obj = (v: unknown) => !!v && typeof v === 'object', bad = !Number.isInteger(s.month) || s.month < 0 || !Number.isFinite(s.rng) || ![s.offers, s.motives, s.projects, s.prices, s.hist].every(Array.isArray) || ![s.sanctions, s.infl, s.inflCd, s.invest].every(obj)
     || IDS.some((id) => { const c = s.c[id]; return !obj(c.army) || !Object.values(c.army).every(Number.isFinite) || !Array.isArray(c.queue) || !obj(c.budget) || (c.patron && !C[c.patron]); })
     || TERRITORIES.some((t) => { const o = s.t[t.id].owner; return o !== null && !C[o]; }) || s.wars.some((w) => !C[w.att] || !C[w.def] || !obj(w.orders)) || s.treaties.some((t) => !C[t.a] || !C[t.b]);
+  if (IDS.some((id) => s.c[id].nation !== undefined && !NATION[s.c[id].nation!])) throw new Error('Partida danificada');
   if (bad) throw new Error('Partida danificada');
   return s;
 }

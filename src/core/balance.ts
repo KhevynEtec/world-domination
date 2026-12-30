@@ -18,8 +18,11 @@ export const B = {
   // diplomacia
   PI_MAX: 40, SPHERE: 25, ASSOC: 50, ASSOC_LOSE: 40, INTEGRATE: 80, INTEGRATE_MONTHS: 36, INTEGRATE_GDP: 0.05, INTEGRATE_GAP: 18, NAPS: 4,
   LEAD: 0.8, COALITION: 55, COALITION_GAP: 24, INVEST_GAP: 6, // progresso que assusta os rivais; meses entre níveis no mesmo país
+  // pressão sobre quem fica parado (nunca antes de PRESS_FROM)
+  PRESS_FROM: 24, PRESS_GAP: 30, PRESS_HOARD: 8, PRESS_CASH: 0.3, PRESS_FORCE: 1.3, POACH: 0.06, POACH_SAFE: 15,
+  PRIDE: 6, PRIDE_MONTHS: 48, // estabilidade ao fundar uma nação
   // vitórias
-  V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 180, AI_RUSH_TO: 420, AI_GOAL: 2.4, DEP: 0.25,
+  V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 160, AI_RUSH_TO: 310, AI_GOAL: 2.4, DEP: 0.25,
 };
 export const RES_NAMES = ['Energia', 'Alimentos', 'Minerais', 'Tecnologia'] as const;
 export interface EqDef { id: Eq; name: string; cost: number; atk: number; def: number; keep: number; months: number; desc: string }

@@ -5,6 +5,7 @@ import { clamp, rand } from '../core/rng';
 import { EQS, type CountryId, type Factor, type Verdict, type War } from '../core/types';
 import { C } from '../core/world';
 import { absorb, drop, setPatron, sign, breakTreaty, dropOffers } from '../politics/politics';
+import { claims } from '../politics/nations';
 import { ledger } from '../economy/economy';
 import { attackPower, defensePower, power } from './power';
 
@@ -27,6 +28,7 @@ export function justification(g: Game, a: CountryId, b: CountryId): string | nul
   if (key(b, a) in g.s.sanctions) return 'Sanções sofridas';
   if (g.s.c[b].threat >= 40) return 'Conter agressor';
   if (alliesOf(g, a).some((x) => atWar(g, x, b))) return 'Defesa de aliado';
+  if (claims(g, a, b)) return 'Reunificação';
   if (rel(g, a, b) <= -45) return 'Hostilidade declarada';
   return null;
 }
@@ -217,7 +219,7 @@ export function revive(g: Game, c: CountryId, from: CountryId) {
   x.army = { arm: 0, air: 0, bat: 0, nav: 0 };
   const base = Math.sqrt(s.t[c].gdp) * 1.2; x.army.arm = base * 0.6; x.army.bat = base;
   for (const w of s.wars) { if (w.att === c || w.def === c) s.wars = s.wars.filter((y) => y !== w); }
-  delete s.t[c].peace;
+  delete s.t[c].peace; delete s.t[c].prov;
   g.d.own[from] = g.d.own[from].filter((t) => t !== c); g.d.own[c] = [c]; g.d.alive.push(c); g.d.alive.sort();
   sign(g, 'truce', c, from, B.TRUCE);
 }

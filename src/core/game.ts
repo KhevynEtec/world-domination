@@ -1,7 +1,8 @@
 // Game = estado salvo (s) + derivados recalculáveis (d). Utilitários de leitura usados por todos os módulos.
 import { B } from './balance';
 import type { CountryId, EventKind, GameState, TerritoryId, Treaty, TreatyType, War } from './types';
-import { C, EDGES, IDS, T, TERRITORIES, pairIx } from './world';
+import { NATION } from './nations';
+import { C, EDGES, IDS, T, TERRITORIES, pairIx, setAliases } from './world';
 
 export interface Derived {
   e: Record<CountryId, number>; et: Record<TerritoryId, number>; total: number; gdp: Record<CountryId, number>;
@@ -37,6 +38,10 @@ export function derive(s: GameState): Derived {
     if (adj[x].get(y) !== 'land') { adj[x].set(y, kind); adj[y].set(x, kind); }
   }
   for (const t of s.treaties) if (t.t === 'trade') { trade[t.a].push(t.b); trade[t.b].push(t.a); }
+  const al: Parameters<typeof setAliases>[0] = {};
+  for (const id of IDS) { const q = NATION[s.c[id].nation ?? '']; if (q) al[id] = q; }
+  for (const t in s.t) { const q = NATION[s.t[t].prov ?? '']; if (q && !al[t]) al[t] = q; }
+  setAliases(al);
   const alive = IDS.filter((id) => s.c[id].alive);
   let total = 0;
   for (const id of alive) total += e[id];

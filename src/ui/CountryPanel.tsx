@@ -10,6 +10,8 @@ import { power } from '../military/power';
 import { canDeclare, declareWar, forecast, justification, outlook } from '../military/war';
 import * as D from '../politics/politics';
 import { DepRow } from './ResourcesPanel';
+import { CanForm, NationHint } from './nations';
+import { nationsBy } from '../core/nations';
 import { WarCard } from './war';
 import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
 import { store, useStore } from './store';
@@ -59,7 +61,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
   const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useState<'act' | 'info'>('act');
   const c = g.s.c[id];
   if (!c.alive) { const own = g.s.t[id]?.owner; return <p>{name(id)} perdeu a soberania{own ? `. O território é controlado por ${name(own)}.` : '.'}</p>; }
-  if (id === p) return <><p className="lead">{PROFILE[c.profile].desc}</p><Profile id={id} g={g} /><h3>Por que a estabilidade tende a {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}/100</h3><p>Conquistas assustam o mundo. A partir de 40, potências ganham motivo para atacar e formam coalizões. Cai sozinha com a paz.</p></>}</>;
+  if (id === p) return <><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<Profile id={id} g={g} /><h3>Por que a estabilidade tende a {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}/100</h3><p>Conquistas assustam o mundo. A partir de 40, potências ganham motivo para atacar e formam coalizões. Cai sozinha com a paz.</p></>}</>;
   const r = Math.round(rel(g, p, id)), i = D.infl(g, p, id), dep = dependence(g, id, p), war = atWar(g, p, id), acts: Action[] = [], toggle = (k: string) => setOpen(open === k ? null : k);
   const rivals = Object.keys(g.s.infl).filter((k) => k.endsWith('>' + id) && !k.startsWith(p)).map((k) => [k.slice(0, 3), g.s.infl[k]] as const).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const treatyAct = (t: 'trade' | 'nap' | 'ally', title: string, info: string) => {
@@ -88,6 +90,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
     {cur && !fight && <div className="actbody pick"><ActionBody a={cur} />{cur.id === 'war' && <><b>O que há para ganhar</b><DepRow id={id} /></>}</div>}
     {c.patron && c.patron !== p && <p className="note">{c.bond === 'vassal' ? 'Vassalo' : 'Estado associado'} de {name(c.patron)}. Supere a influência dele em 10 para trazê-lo ao seu lado.</p>}
     {c.patron === p && <p className="note">{c.bond === 'vassal' ? 'Seu vassalo: paga 12% da receita.' : 'Seu Estado associado: soma votos e receita.'}</p>}
+    <NationHint id={id} />
     <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'act'} onClick={() => setTab('act')}>Mais ações</button><button role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Dossiê</button></div>
     {tab === 'act' ? <ul className="acts">{fight && <li><p>Em guerra, só a paz abre outras ações.</p></li>}{acts.filter((a) => !QUICK.some((q) => q[0] === a.id)).map((a) => <ActionRow key={a.id} a={a} open={open === a.id} toggle={() => toggle(a.id)} />)}</ul> : <>
       <Profile id={id} g={g} /><h3>Riquezas naturais</h3><DepRow id={id} /><h3>Por que a relação é {sgn(r)}</h3><Factors f={D.relationFactors(g, p, id)} />
@@ -96,5 +99,5 @@ export function CountryPanel({ id }: { id: CountryId }) {
 }
 export function StartCard({ id }: { id: CountryId }) {
   const { g } = useStore(), d = difficulty(g, id);
-  return <>{g.d.e[id] < 6 && <p className="note"><b>Modo sobrevivência.</b> Este país é pequeno demais para vencer pelos três caminhos nos testes. O desafio é durar e crescer.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
+  return <>{g.d.e[id] < 6 && <p className="note"><b>Modo sobrevivência.</b> Este país é pequeno demais para vencer pelos três caminhos nos testes. O desafio é durar e crescer.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><CanForm id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
 }

@@ -17,6 +17,13 @@ Impostos, comércio, retorno de investimentos e tributos pagam administração, 
 ## Militar
 Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. O inimigo se rende com 100% de ocupação, ou com 60% se sua exaustão passar de 75; então o vencedor escolhe o destino do país vendo saldo, estabilidade e ameaça de antes e depois. Adiar mantém a guerra. Conquistar gera ameaça; ameaça alta forma coalizões.
 
+## Nações formáveis
+Lista em `src/core/nations.ts`, regras em `src/politics/nations.ts`. **Província:** um território próprio muda de nome (Cisplatina, com o Uruguai) e sobe para 50% de integração. **Nação:** controlar o mínimo da lista, contando vassalos e associados; o país muda de nome, ganha estabilidade, integra melhor e passa a ter justificativa contra quem tem o que falta. Custa tesouro, influência e ameaça. A IA também funda. Inspiração histórica ou hipotética, sem posição política. A bandeira continua a do fundador.
+
+## Pressão sobre quem fica parado
+A partir do mês 24 (`src/ai/pressure.ts`): potências próximas exigem dinheiro de quem acumula e tem defesa fraca (pagar, recusar; calar é recusar; a guerra só pode vir ao menos dois meses depois), e parceiros comerciais sem influência, aliança ou investimento aceitam ofertas de rivais. Vassalos e quem acabou de sair de guerra são poupados. Rivais aceleram rumo à vitória a partir do mês 160, com avisos em 50% e 80%.
+A porcentagem militar mostrada conta só o crescimento desde o primeiro dia; a regra de vitória usa a parcela total.
+
 ## Recursos naturais
 Dez jazidas: petróleo, gás, carvão, ferro, cobre, lítio, terras raras, ouro, terras férteis e madeira. Riqueza de 1 a 3 por território (`src/core/deposits.ts`), valor de jogo inspirado em quem são os grandes produtores.
 - **Exploração:** nível 0 a 3. Cada nível custa, demora e rende por mês. O país tem de 1 a 3 equipes, conforme a economia.

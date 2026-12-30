@@ -7,14 +7,16 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 
 ## Em andamento (0.4, para iniciantes)
 - Feito: fim claro da guerra. A rendição abre a decisão, com o efeito exato de cada destino; o resultado fica no mapa até fechar; derrota e vassalagem têm aviso fixo; rendição pede confirmação.
-- Falta: ensino em três passos, foco nacional com recompensa, crise antes da guerra, aviso de coalizão, palavras simples, escala de letras.
+- Feito: porcentagem de vitória honesta, exigências, disputa por parceiros, rivais que vencem, nações e províncias formáveis (32).
+- Falta: bandeiras próprias das nações, ensino em três passos, foco nacional com recompensa, aviso de coalizão, palavras simples, escala de letras.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |
 |---|---|
 | Econômico | Brasil vence no mês 75 a 88; Estados Unidos no mês 73. Um robô mais agressivo fecha entre 67 e 72 |
-| Diplomático | Brasil no mês 156 a 189; Luxemburgo no mês 121 a 137 |
-| Militar | Estados Unidos no mês 77 a 111; Brasil no mês 124 a 180; Nigéria em nenhuma até o mês 200 |
+| Parado (só avança o mês) | Perde para um rival entre os meses 204 e 263 (Brasil e Ucrânia, 0.4) |
+| Diplomático | Brasil no mês 148 a 169 (0.4); Luxemburgo no mês 121 a 137 |
+| Militar | Estados Unidos no mês 77 a 111; Brasil no mês 125 a 174 (0.4); Nigéria em nenhuma até o mês 200 |
 
 Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depende da diplomacia; a vitória militar ou econômica com ele ainda não foi demonstrada.
 

@@ -60,6 +60,7 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   const sw = sanctionWeight(g, c); if (sw > 0.02) f.push({ n: 'Sanções sofridas', v: -Math.round(sw * 15) });
   let occ = 0; for (const t of g.d.own[c]) occ += g.d.et[t] * (1 - g.s.t[t].integ / 100);
   if (occ > 0) f.push({ n: 'Territórios ocupados', v: -Math.round(clamp((occ / Math.max(1, g.d.e[c])) * 30, 1, 26)) });
+  if (s.nationAt !== undefined && g.s.month - s.nationAt < B.PRIDE_MONTHS) f.push({ n: 'Orgulho da nova nação', v: B.PRIDE });
   if (s.insolv) f.push({ n: 'Austeridade', v: -15 });
   else if (s.treasury < 0) f.push({ n: 'Dívida pública', v: -Math.round(clamp(4 - (s.treasury / Math.max(3, ledger(g, c).revenue)) * 2, 4, 20)) });
   if (s.bond === 'vassal') f.push({ n: 'Vassalagem', v: -5 });
@@ -184,7 +185,8 @@ export function absorb(g: Game, a: CountryId, b: CountryId, integ: number) {
   const o = C[a]; if (o) for (const t of g.d.own[b]) if (t === a) s.t[t].integ = 100;
   s.c[a].treasury += Math.max(0, B0.treasury) * 0.5;
   for (const q of ['arm', 'air', 'bat', 'nav'] as const) { s.c[a].army[q] += B0.army[q] * (integ >= 50 ? 0.7 : 0.15); B0.army[q] = 0; }
-  B0.alive = false; B0.patron = null; B0.bond = null; B0.queue = []; B0.treasury = 0;
+  for (const t of g.d.own[b]) if (s.t[t].prov) delete s.t[t].prov; // o novo dono dá o nome que quiser
+  delete B0.nation; delete B0.nationAt; B0.alive = false; B0.patron = null; B0.bond = null; B0.queue = []; B0.treasury = 0;
   s.treaties = s.treaties.filter((t) => t.a !== b && t.b !== b);
   for (const m of [s.sanctions, s.infl, s.inflCd, s.invest]) for (const k in m) if (k.startsWith(b + '>') || k.slice(4, 7) === b) delete m[k];
   for (const w of s.wars) { w.attAllies = w.attAllies.filter((x) => x !== b); w.defAllies = w.defAllies.filter((x) => x !== b); }

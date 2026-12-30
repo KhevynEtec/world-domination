@@ -8,7 +8,7 @@ import type { CountryId, CountryState, GameState, Profile } from './types';
 import { BASE_REL, C, COUNTRIES, IDS, START_ALLIES, TERRITORIES, pairIx } from './world';
 import { EQS } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** Perfil por indicadores (percentis), nunca por juízo sobre o país real. */
 function assignProfiles(g: Game) {

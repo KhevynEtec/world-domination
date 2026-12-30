@@ -7,6 +7,7 @@ import { name } from '../core/world';
 import { type OutcomeKind, type Stand, foeOf, pace, preview, refusal, stand, surrenderPreview, won, wonWars } from '../military/ending';
 import { TERM_DESC, TERM_NAME, type Term, canTerm, captives, leaveWar, outlook, proposePeace, sideForces, surrender, surrenderTerm, termVerdict, threatShield } from '../military/war';
 import { Factors, Flag, Icon, Steps, nf, sgn } from './bits';
+import { NationHint } from './nations';
 import { DepRow } from './ResourcesPanel';
 import { store, useStore } from './store';
 
@@ -37,7 +38,7 @@ export function FatePanel() {
     <div className="seg" role="group" aria-label={`Destino ${de(foe)}`}>{list.map(({ t }) => <button key={t} aria-pressed={cur.t === t} onClick={() => setPick(t)}>{SHORT[t]}</button>)}</div>
     <p>{PLAIN[cur.t]}</p>
     {cur.to && <><small>Agora, em guerra, e depois da paz:</small><Shift a={stand(g, p)} b={cur.to} /></>}
-    {cur.t === 'annex' && <DepRow id={foe} />}<small>Se deixar para depois, a guerra continua e a exaustão sobe.</small>
+    {cur.t === 'annex' && <DepRow id={foe} />}<NationHint id={foe} /><small>Se deixar para depois, a guerra continua e a exaustão sobe.</small>
     <div className="dock">{cur.to ? <button className="primary" onClick={() => signPeace(w.id, cur.t)}>{DO[cur.t]}</button> : <p className="why">{cur.no}.</p>}</div></div>;
 }
 

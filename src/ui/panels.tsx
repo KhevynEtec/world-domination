@@ -3,10 +3,11 @@ import { B, EQ, RES_NAMES } from '../core/balance';
 import { alliesOf, clientsOf, dateOf, key, rel, treaty, warsOf } from '../core/game';
 import { EQS, type Eq, type EventKind, type Offer } from '../core/types';
 import { C, name } from '../core/world';
-import { progress } from '../core/victory';
+import { progress, race } from '../core/victory';
 import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
 import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
-import { canDeclare, declareWar, joinWar } from '../military/war';
+import { answerDemand } from '../ai/pressure';
+import { canDeclare, declareWar, forecast, joinWar, outlook } from '../military/war';
 import { won } from '../military/ending';
 import * as D from '../politics/politics';
 import { answerDilemma } from '../politics/internal';
@@ -18,7 +19,7 @@ import { Bar, Flag, Icon, Stat, Steps, Who, cr, nf, sgn } from './bits';
 import { FateButton, WarCard } from './war';
 import { EQ_ICON } from './icons';
 import { fronts, monthEvents, score, store, useStore } from './store';
-import { de } from '../core/text';
+import { de, o as art } from '../core/text';
 
 // ---------- economia ----------
 export function EconomyPanel() {
@@ -88,11 +89,11 @@ export function VictoryPanel() {
   const paths = [
     { n: 'Econômica', v: P.eco.pct, t: `Sua economia somada à dos países dependentes: ${pct(P.eco.share)} do mundo (meta ${pct(P.eco.goal)}). Dependentes: ${P.eco.deps} de ${P.eco.depGoal}.`, h: P.eco.months ? `Mantida há ${P.eco.months} de ${B.V_ECO_MONTHS} meses.` : `Alcance as duas metas e mantenha por ${B.V_ECO_MONTHS} meses (a partir de ${dateOf(B.V_ECO_MIN_MONTH)}). Comércio e investimento criam dependência.` },
     { n: 'Diplomática', v: P.dip.pct, t: `Mandato ${nf(P.dip.mandate)} de ${B.V_MANDATE}. Votos com você: ${pct(P.dip.share)} (referência ${pct(P.dip.ref)}).`, h: P.dip.gain > 0 ? `Cresce ${nf(P.dip.gain, 1)} por mês: faltam cerca de ${Math.ceil((B.V_MANDATE - P.dip.mandate) / P.dip.gain)} meses.` : 'O mandato só cresce com votos acima de 60% da referência. Conquiste Estados associados e aliados.' },
-    { n: 'Militar', v: P.mil.pct, t: `Poder econômico sob seu controle: ${pct(P.mil.share)} do mundo (meta ${pct(P.mil.goal)}). Vassalos contam 75%.`, h: P.mil.months ? `Mantida há ${P.mil.months} de ${B.V_MIL_MONTHS} meses.` : `Conquiste e mantenha por ${B.V_MIL_MONTHS} meses.` },
+    { n: 'Militar', v: P.mil.up, t: `Poder econômico sob seu controle: ${pct(P.mil.share)} do mundo (meta ${pct(P.mil.goal)}). Vassalos contam 75%. A porcentagem ao lado conta só o que você cresceu.`, h: P.mil.months ? `Mantida há ${P.mil.months} de ${B.V_MIL_MONTHS} meses.` : `Conquiste e mantenha por ${B.V_MIL_MONTHS} meses.` },
   ];
-  const rivals = g.d.rank.slice(0, 12).filter((c) => c !== g.s.player && g.s.c[c].mandate > 5).sort((a, b) => g.s.c[b].mandate - g.s.c[a].mandate).slice(0, 3);
+  const rivals = race(g).slice(0, 3), WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' };
   return <><p className="lead">Três caminhos. Basta completar um.</p>{paths.map((x) => <article className="path" key={x.n}><h3>{x.n}<b>{nf(x.v * 100)}%</b></h3><Bar v={x.v} label={x.n} /><p>{x.t}</p><p className="fine">{x.h}</p></article>)}
-    {rivals.length > 0 && <><h3>Rivais na corrida diplomática</h3><ul className="rows">{rivals.map((c) => <li key={c}><button className="rowbtn" onClick={() => store.select(c)}><Who id={c} /><b>{nf(g.s.c[c].mandate)}/{B.V_MANDATE}</b></button></li>)}</ul></>}</>;
+    {rivals.length > 0 && <><h3>Rivais mais perto de vencer</h3><ul className="rows">{rivals.map(({ c, v, path }) => <li key={c}><button className="rowbtn" onClick={() => store.select(c)}><Who id={c} /><b>{nf(v * 100)}% · {WAY[path]}</b></button></li>)}</ul><p className="fine">Eles aceleram a partir de {dateOf(B.AI_RUSH_FROM)}. Sanções, guerra e disputa por influência os atrasam.</p></>}</>;
 }
 
 // ---------- histórico e relatório ----------
@@ -114,11 +115,12 @@ function OfferCard({ o }: { o: Offer }) {
   const { g } = useStore(), p = g.s.player;
   if (o.t === 'dilemma') { const d = DILEMMAS[o.d!], rev = ledger(g, p).revenue; return <article className="offer"><h3>{d.title}</h3><p>{d.text} <span className="fine">Sem resposta: estabilidade −4, influência −2.</span></p><div className="choices">{d.opts.map((x, i) => <button key={i} className="choice" onClick={() => store.act((y) => { answerDilemma(y, o.d!, i); y.s.offers = y.s.offers.filter((z) => z.id !== o.id); }, x.label)}><b>{x.label}</b><small>{effText(x.eff, rev)}</small></button>)}</div></article>; }
   if (o.t === 'call') { const w = g.s.wars.find((x) => x.id === o.war); if (!w) return null; const done = (y: boolean) => store.act((x) => { joinWar(x, p, w.id, y); x.s.offers = x.s.offers.filter((z) => z.id !== o.id); }, y ? 'Você entrou na guerra' : 'Pedido recusado'); return <article className="offer war"><header><Flag id={o.from} w={36} /><h3>{name(o.from)} pede socorro</h3></header><p>Ataque {de(w.att)}. {(['nap', 'ally', 'trade'] as const).some((t) => treaty(g, t, p, w.att)) ? `Entrar rompe seus tratados com ${name(w.att)}. ` : ''}Honrar a aliança: relação +20 e guerra. Recusar ou não responder: relação −25 e confiança −12.</p><div className="choices"><button className="choice" onClick={() => done(true)}><b>Entrar na guerra</b></button><button className="choice" onClick={() => done(false)}><b>Recusar</b></button></div></article>; }
+  if (o.t === 'demand') { const n = o.n ?? 0, short = g.s.c[p].treasury < n, f = forecast(g, o.from, p), say = (y: boolean) => store.act((x) => answerDemand(x, o, y), y ? 'Pagamento feito' : 'Exigência recusada'); return <article className="offer war"><header><Flag id={o.from} w={36} /><h3>{name(o.from)} exige {cr(n)} Cr</h3></header><p>Tesouro cheio e defesa fraca chamam atenção. Se atacasse hoje, o quadro para {art(o.from)} seria: {outlook(f.ratio).label.toLowerCase()}. Baterias, alianças e pacto de não agressão afastam a ameaça.</p><div className="choices"><button className="choice" disabled={short} onClick={() => say(true)}><b>Pagar</b><small>{short ? 'tesouro insuficiente' : `−${cr(n)} Cr, estabilidade −3, relação +12`}</small></button><button className="choice" onClick={() => say(false)}><b>Recusar</b><small>relação −30, estabilidade +2; pode haver guerra em 2 a 10 meses</small></button></div><p className="fine">Sem resposta em 3 meses, vale como recusa.</p></article>; }
   const T: Record<string, [string, string]> = { trade: ['propõe um acordo comercial', `Renderia ${sgn(tradeValue(g, p, o.from), 1)} Cr por mês.`], nap: ['propõe não agressão', 'Nenhum dos dois pode declarar guerra por 36 meses.'], ally: ['propõe uma aliança defensiva', 'Vocês se defendem em caso de ataque.'], reparation: ['exige reparações para parar', '15% da sua receita por 24 meses. A guerra termina.'], white: ['pede paz', 'A guerra termina sem vencedores e abre trégua de 24 meses.'] };
   const full = o.t === 'trade' && g.d.trade[p].length >= slots(g, p), say = (y: boolean) => store.act((x) => answerOffer(x, o, y), y ? 'Proposta aceita' : 'Proposta recusada');
   return <article className={'offer slim' + (o.t === 'white' || o.t === 'reparation' ? ' hot' : '')}><Flag id={o.from} w={36} /><div><h3>{name(o.from)} {T[o.t][0]}</h3><small>{full ? 'Seu limite de acordos está cheio: rompa um antes.' : T[o.t][1]}</small></div><button className="icon no" aria-label={`Recusar: ${name(o.from)}`} onClick={() => say(false)}><Icon n="x" /></button><button className="icon yes" disabled={full} aria-label={`Aceitar: ${name(o.from)}`} onClick={() => say(true)}><Icon n="ok" /></button></article>;
 }
-const RANK: Record<string, number> = { white: 0, vassal: 0, reparation: 0, call: 1, dilemma: 2, ally: 3, nap: 4, trade: 5 };
+const RANK: Record<string, number> = { white: 0, vassal: 0, reparation: 0, demand: 1, call: 1, dilemma: 2, ally: 3, nap: 4, trade: 5 };
 export function ReportPanel() {
   const { g, ui } = useStore(), p = g.s.player, ev = monthEvents(g).sort((a, b) => score(g, b) - score(g, a)), top = ev.filter((e) => score(g, e) >= 30).slice(0, 6), L = ledger(g, p), wars = warsOf(g, p), r = ui.recap;
   return <>{wars.map((w) => { const f = r?.fronts.find((x) => x.id === w.id); if (!f) return null; const now = fronts(g).find((x) => x.id === w.id)!.to, d = now - f.from; return <div key={w.id}>{won(w, p) && <FateButton w={w} />}<button className="front" onClick={() => store.open('mil')}><Flag id={p} w={36} /><span><b>{now >= 0 ? `Você ocupa ${nf(now)}% ${de(f.foe)}` : `${name(f.foe)} ocupa ${nf(-now)}% do seu país`}</b><i className={'fbar' + (now < 0 ? ' lose' : '')} aria-hidden="true"><i style={{ width: Math.abs(now) + '%', ['--from' as string]: Math.min(100, Math.abs(f.from)) + '%' }} /></i><small>{Math.abs(d) < 0.5 ? 'frente parada' : `${sgn(d)}% neste mês`}. Exaustão: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[f.foe].exh)}.</small></span><Flag id={f.foe} w={36} /></button></div>; })}
@@ -135,8 +137,8 @@ const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 const ALIAS: Record<string, string> = { USA: 'eua estados unidos america', GBR: 'inglaterra gra bretanha uk', NLD: 'holanda', CZE: 'republica tcheca', MMR: 'birmania', KOR: 'coreia', PRK: 'coreia', ARE: 'emirados dubai', CIV: 'marfim', SWZ: 'suazilandia', TLS: 'timor', BLR: 'bielorrussia', RUS: 'russia', COD: 'republica democratica do congo zaire', CHN: 'china' };
 export function CountryList({ onPick }: { onPick: (id: string) => void }) {
   const { g, ui } = useStore(), [q, setQ] = useState(''), [sort, setSort] = useState<'nome' | 'eco' | 'rel'>('nome'), [cont, setCont] = useState(''), p = g.s.player, playing = ui.phase === 'play';
-  const ids = g.d.alive.filter((id) => (!q || norm(C[id].name + ' ' + (ALIAS[id] ?? '') + ' ' + C[id].capital).includes(norm(q.trim()))) && (!cont || (cont === 'Am' ? C[id].cont.includes('America') : C[id].cont === cont)))
-    .sort((a, b) => (sort === 'eco' ? g.d.e[b] - g.d.e[a] : sort === 'rel' ? rel(g, p, b) - rel(g, p, a) : C[a].name.localeCompare(C[b].name, 'pt-BR')));
+  const ids = g.d.alive.filter((id) => (!q || norm(name(id) + ' ' + C[id].name + ' ' + (ALIAS[id] ?? '') + ' ' + C[id].capital).includes(norm(q.trim()))) && (!cont || (cont === 'Am' ? C[id].cont.includes('America') : C[id].cont === cont)))
+    .sort((a, b) => (sort === 'eco' ? g.d.e[b] - g.d.e[a] : sort === 'rel' ? rel(g, p, b) - rel(g, p, a) : name(a).localeCompare(name(b), 'pt-BR')));
   return <><label className="field search"><span className="vh">Buscar país</span><input id="busca-pais" type="search" placeholder="Buscar país ou capital" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" enterKeyHint="search" /></label>
     <div className="filters"><label className="field"><span className="vh">Continente</span><select id="f-cont" value={cont} onChange={(e) => setCont(e.target.value)}><option value="">Todos</option><option value="Am">Américas</option><option value="Europe">Europa</option><option value="Africa">África</option><option value="Asia">Ásia</option><option value="Oceania">Oceania</option></select></label><label className="field"><span className="vh">Ordem</span><select id="f-ord" value={sort} onChange={(e) => setSort(e.target.value as 'nome')}><option value="nome">Ordem alfabética</option><option value="eco">Maior economia</option>{playing && <option value="rel">Melhor relação</option>}</select></label></div>
     <ul className="rows clist">{ids.map((id) => <li key={id}><button className="rowbtn" aria-current={ui.sel === id || undefined} onClick={() => onPick(id)}><Who id={id} w={32} /><b>{playing ? (id === p ? 'você' : treaty(g, 'ally', p, id) ? 'aliado' : g.s.c[id].patron === p ? 'associado' : sgn(rel(g, p, id))) : `${g.d.rank.indexOf(id) + 1}ª economia`}</b></button></li>)}</ul>{!ids.length && <p>Nenhum país com esse nome.</p>}</>;

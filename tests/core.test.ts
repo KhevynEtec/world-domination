@@ -8,6 +8,12 @@ import { answerOffer } from '../src/ai/ai';
 import { canExploit, exploit, exploitMonths, level, sites } from '../src/economy/resources';
 import { canDeclare, declareWar, joinWar, proposePeace, surrender, termVerdict } from '../src/military/war';
 import { mark, outcomes, pace, preview, refusal, stand, surrenderPreview, won } from '../src/military/ending';
+import { NATION, NATIONS } from '../src/core/nations';
+import { name } from '../src/core/world';
+import { de } from '../src/core/text';
+import { canForm, form } from '../src/politics/nations';
+import { answerDemand } from '../src/ai/pressure';
+import { progress } from '../src/core/victory';
 import * as D from '../src/politics/politics';
 import { armyCap, armyValue, power } from '../src/military/power';
 import { parse, serialize } from '../src/save/save';
@@ -103,3 +109,21 @@ describe('fim da guerra', () => {
   });
   it('guerra em curso não gera resultado e o ritmo tem sinal', () => { const { g, w } = fight(40); expect(outcomes(g, mark(g))).toEqual([]); w.delta = 10; expect(pace(w, 'BRA')).toBe(6); expect(pace(w, 'PRY')).toBe(-6); w.delta = 0; expect(pace(w, 'BRA')).toBeNull(); });
 });
+
+describe('nações e pressão', () => {
+  it('toda nação usa territórios que existem, uma vez cada, e pode ser alcançada', () => { for (const q of NATIONS) { expect(new Set(q.need).size).toBe(q.need.length); expect(q.min).toBeLessThanOrEqual(q.need.length); for (const t of [...q.need, ...q.by]) expect(IDS.includes(t), `${q.id} ${t}`).toBe(true); if (q.kind === 'nation') for (const c of q.by) expect(q.need).toContain(c); } expect(Object.keys(NATION).length).toBe(NATIONS.length); });
+  it('Brasil com o Uruguai cria a Cisplatina', () => { const g = newGame('BRA', 1), q = NATION.cisplatina, x = g.s.c.BRA; x.treasury = 500; x.pi = 40; expect(canForm(g, 'BRA', q)).toMatch(/Uruguai/); D.absorb(g, 'BRA', 'URY', 0); expect(form(g, 'BRA', q)).toBeNull(); expect(name('URY')).toBe('Cisplatina'); expect(g.s.t.URY.integ).toBe(50); expect(form(g, 'BRA', q)).toBe('Já formada'); });
+  it('Rússia com oito repúblicas funda a União Soviética, salva e continua', () => {
+    const g = newGame('RUS', 1), q = NATION.urss, x = g.s.c.RUS; x.treasury = 1e4; x.pi = 40; x.stab = 80; for (const t of ['BLR', 'KAZ', 'UZB', 'TKM', 'KGZ', 'TJK', 'GEO']) D.absorb(g, 'RUS', t, 0); expect(canForm(g, 'RUS', q)).toMatch(/mais 1/);
+    D.setPatron(g, 'ARM', 'RUS', 'vassal'); x.treasury = 1e4; expect(form(g, 'RUS', q)).toBeNull(); expect(de('RUS')).toBe('da União Soviética'); if (!canDeclare(g, 'RUS', 'LTU')) { declareWar(g, 'RUS', 'LTU'); expect(g.s.wars[0].why).not.toBe('Sem justificativa'); }
+    const s = parse(serialize(g.s)), h = { s, d: derive(s) }; expect(name('RUS')).toBe('União Soviética'); run(h, 6); expect(allFinite(h.s)).toEqual([]); newGame('BRA', 1); expect(name('RUS')).toBe('Rússia');
+  });
+  it('exigência: pagar custa, recusar marca a relação, calar é recusar', () => {
+    const mk = () => { const g = newGame('PRY', 1); g.s.c.PRY.treasury = 200; const o = { id: 9000, t: 'demand' as const, from: 'BRA', until: 1, n: 60 }; g.s.offers.push(o); return { g, o }; };
+    const a = mk(); expect(answerDemand(a.g, a.o, true)).toBeNull(); expect(a.g.s.c.PRY.treasury).toBe(140); expect(a.g.s.offers.length).toBe(0);
+    const b = mk(), r = rel(b.g, 'PRY', 'BRA'); answerDemand(b.g, b.o, false); expect(rel(b.g, 'PRY', 'BRA')).toBe(r - 30); expect(b.g.s.c.PRY.treasury).toBe(200);
+    const c = mk(); run(c.g, 2); expect(c.g.s.motives.some((m) => m.why === 'Exigência recusada')).toBe(true);
+  });
+  it('avanço militar começa em zero para todos', () => { for (const c of ['USA', 'BRA', 'VAT', 'RUS']) expect(progress(newGame(c, 1), c).mil.up).toBeLessThan(0.02); });
+});
+

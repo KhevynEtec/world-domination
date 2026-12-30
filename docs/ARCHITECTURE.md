@@ -2,9 +2,9 @@
 ```
 src/core      tipos, estado, criação de partida, ciclo do mês, vitória, sorteio, textos
 src/economy   receitas, despesas, comércio, investimento, indústria, compras
-src/politics  relações, estabilidade, influência, tratados, sanções, revoltas, dilemas
+src/politics  relações, estabilidade, influência, tratados, sanções, revoltas, dilemas, nações
 src/military  força, guerras, frentes, termos de paz, desfecho (`ending.ts`: decisão, previsão e resultado)
-src/ai        decisões dos países e catálogo de dilemas
+src/ai        decisões dos países, pressão sobre o jogador e catálogo de dilemas
 src/save      LocalStorage, versão, migração, importação
 src/map       câmera, geometria, desenho (não conhece regras)
 src/ui        React, store e bridge.ts (simulação -> modelo do mapa)
