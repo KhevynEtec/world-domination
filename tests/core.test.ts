@@ -163,3 +163,12 @@ describe('aviso de coalizão', () => {
   it('atacar sem parar não protege, e o mundo avisa 3 meses antes', () => { const g = hated(95); declareWar(g, 'ARG', 'URY'); expect(attacked(g, 'ARG')).toBe(false); expect(risk(g, 'ARG').heads.length).toBeGreaterThan(0); advance(g); expect(g.s.c.ARG.alarm).toBeDefined(); expect(g.s.events.some((e) => e.txt.startsWith('Potências discutem'))).toBe(true); const a = g.s.c.ARG.alarm!; while (g.s.month < a + 40 && !attacked(g, 'ARG')) { g.s.c.ARG.threat = 95; advance(g); } expect(attacked(g, 'ARG')).toBe(true); expect(g.s.month).toBeGreaterThanOrEqual(a + 3); });
   it('prever o destino não altera a partida, e anexar assusta mais que vassalagem', () => { const g = newGame('BRA', 1); declareWar(g, 'BRA', 'PRY'); const w = g.s.wars[0]; w.bar = 100; w.capit = 1; g.d = derive(g.s); const a0 = serialize(g.s), a = risk(peaceGame(g, w, 'BRA', 'annex'), 'BRA'), v = risk(peaceGame(g, w, 'BRA', 'vassal'), 'BRA'); expect(a.threat).toBeGreaterThan(v.threat); expect(serialize(g.s)).toBe(a0); });
 });
+
+describe('novato', () => {
+  it('proposta recusada ou ignorada não volta logo', () => {
+    const g = newGame('BRA', 7919), seen: Record<string, number[]> = {}, ids = new Set<number>();
+    while (g.s.month < 23) { advance(g); for (const o of g.s.offers) if (['trade', 'nap', 'ally'].includes(o.t) && !ids.has(o.id)) { ids.add(o.id); (seen[o.t + o.from] ??= []).push(g.s.month); } for (const o of [...g.s.offers]) if (o.t === 'ally') answerOffer(g, o, false); }
+    expect(ids.size).toBeGreaterThan(0); for (const k in seen) { expect(seen[k].filter((_, i) => i && seen[k][i] - seen[k][i - 1] < 12)).toEqual([]); if (k.startsWith('ally')) expect(seen[k].length).toBe(1); }
+  });
+  it('sem caminho escolhido a dica pede a escolha; com caixa parado, manda usar', () => { const g = newGame('USA', 1); g.s.month = 3; g.s.treaties = g.s.treaties.filter((x) => x.t !== 'trade'); g.d = derive(g.s); g.s.c.USA.pi = 0; expect(advice(g).txt).toBe('Escolha como vencer'); g.s.goal = 'economica'; g.s.c.USA.treasury = 9e4; expect(advice(g).txt).toMatch(/parados: invista/); });
+});

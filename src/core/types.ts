@@ -68,6 +68,7 @@ export interface GameState {
   wars: War[]; events: GameEvent[]; offers: Offer[]; nextId: number;
   hist: [e: number, stab: number, treasury: number][]; result: Result | null; endless: boolean;
   focus?: { id: string; at: number; base: number }; focusWait?: number; focusDone?: Record<string, number>; // foco nacional: em curso, mês do próximo, último cumprimento
+  quiet?: Record<string, number>; // 'tipo>AAA' -> mês até o qual AAA não repete a proposta
   goal?: Path; teach?: number; // caminho que orienta as sugestões; passo do ensino em curso (1 a 3)
 }
 export interface Factor { n: string; v: number }

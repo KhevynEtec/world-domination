@@ -129,6 +129,7 @@ export function buy(g: Game, c: CountryId, q: Eq, n: number): string | null {
 }
 
 // ---------- ações ----------
+export const POOR = 'Tesouro insuficiente';
 export function canInvest(g: Game, a: CountryId, b: CountryId): string | null {
   const l = g.s.invest[key(a, b)] ?? 0;
   if (l >= 3) return 'Nível máximo atingido';
@@ -136,9 +137,9 @@ export function canInvest(g: Game, a: CountryId, b: CountryId): string | null {
   if (sanctioned(g, a, b)) return 'Há sanção em vigor';
   if (rel(g, a, b) < -20) return 'Relação ruim demais (mínimo −20)';
   if (g.s.c[a].insolv > 0) return 'Contas em crise';
-  if (g.s.c[a].treasury < investCost(g, a, b, l)) return 'Tesouro insuficiente';
   const cd = (g.s.inflCd[key(a, b) + '#'] ?? 0) - g.s.month; if (cd > 0) return `Obras em andamento: próximo nível em ${cd} ${cd > 1 ? 'meses' : 'mês'}`;
   if (portfolio(g, a) + investCost(g, a, b, l) > portfolioCap(g, a)) return 'Sua economia não sustenta mais investimentos no exterior';
+  if (g.s.c[a].treasury < investCost(g, a, b, l)) return POOR;
   return null;
 }
 export function invest(g: Game, a: CountryId, b: CountryId): string | null {

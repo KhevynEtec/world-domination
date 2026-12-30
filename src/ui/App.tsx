@@ -118,7 +118,7 @@ function Strip() {
     {!g.s.teach && <FocusChip />}
   </div>;
 }
-const goTo = (x: Go) => { if ('panel' in x) store.open(x.panel); else { store.select(x.country, x.act ?? null); focus(x.country); } };
+const goTo = (x: Go) => { if ('panel' in x) store.open(x.panel); else { store.visit(x.country, x.act ?? null); } };
 /** Resumo curto do mês: não interrompe, e o toque leva ao relatório. */
 function RecapBar() {
   const { g, ui } = useStore(), r = ui.recap; if (!r || ui.panel || ui.busy || ui.after.length) return null; const e = monthEvents(g).sort((a, b) => score(g, b) - score(g, a))[0];
@@ -136,7 +136,7 @@ export function App() {
   useEffect(() => { const f = () => { if (document.visibilityState === 'hidden' && store.ui.phase === 'play') autosave(store.g.s, true); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => { if (ui.phase === 'play') setLive(`${dateOf(g.s.month)}. Tesouro ${cr(g.s.c[g.s.player].treasury)} créditos.${g.s.offers.length ? ` ${g.s.offers.length} decisões pendentes.` : ''}`); }, [g.s.month, ui.phase]);
   useEffect(() => { const f = (e: Event) => focus((e as CustomEvent<string>).detail); addEventListener('wd-focus', f); return () => removeEventListener('wd-focus', f); }, []);
-  const close = () => store.set({ panel: null, sel: null, ambiguous: null });
+  const close = () => store.close();
   const body = p === 'eco' ? <EconomyPanel /> : p === 'res' ? <ResourcesPanel /> : p === 'mil' ? <MilitaryPanel /> : p === 'dip' ? <DiplomacyPanel /> : p === 'hist' ? <HistoryPanel /> : p === 'win' ? <VictoryPanel /> : p === 'menu' ? <><div className="row"><button className="ghost" onClick={() => store.open('win')}><Icon n="win" s={18} /> Vitória</button><button className="ghost" onClick={() => store.open('nations')}><Icon n="layers" s={18} /> Nações</button><button className="ghost" onClick={() => store.open('focus')}><Icon n="home" s={18} /> Foco nacional</button><button className="ghost" onClick={() => store.open('hist')}><Icon n="hist" s={18} /> Histórico</button><button className="ghost" onClick={() => store.teach()}><Icon n="next" s={18} /> Primeiros passos</button></div><MenuPanel /></> : p === 'fate' ? <FatePanel /> : p === 'nations' ? <NationsPanel /> : p === 'focus' ? <FocusPanel go={goTo} /> : p === 'report' ? <ReportPanel /> : p === 'lens' ? <LensPanel /> : p === 'list' ? <CountryList onPick={(id) => { store.select(id); focus(id); }} /> : p === 'country' && ui.sel ? <CountryPanel id={ui.sel} /> : null;
   return <div className={'app ' + ui.phase + (g.s.teach === 2 && !p ? ' teach2' : '') + (p || (ui.phase === 'start' && ui.sel) ? ' haspanel' : '')}>
     <MapHost onState={setSt} />

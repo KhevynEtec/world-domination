@@ -18,6 +18,7 @@ const W: Record<Profile, { eco: number; seg: number; inf: number }> = {
 function offer(g: Game, t: OfferType, from: CountryId, war?: number) {
   const s = g.s;
   if ((t === 'trade' || t === 'nap' || t === 'ally') && blocked(g, t, s.player, from)) return; // não propõe o que não poderia valer
+  if ((s.quiet?.[`${t}>${from}`] ?? 0) > s.month && t !== 'white' && t !== 'reparation') return; // já ouviu não: não insiste
   if (s.offers.some((o) => o.from === from && o.t === t) || (t !== 'white' && t !== 'reparation' && s.offers.filter((o) => o.t === 'trade' || o.t === 'nap' || o.t === 'ally').length >= 3)) return; // pedido de paz nunca espera na fila
   const o: Offer = { id: s.nextId++, t, from, until: s.month + 3 }; if (war !== undefined) o.war = war;
   s.offers.push(o);
@@ -191,10 +192,12 @@ function considerWar(g: Game, c: CountryId) {
   if (best && bu > 16 && rand(s) < 0.5) { refresh(g); declareWar(g, c, best); }
 }
 
+/** O país para de repetir a proposta por um tempo. */
+export function hush(g: Game, o: Offer, months: number) { if (o.t === 'trade' || o.t === 'nap' || o.t === 'ally') (g.s.quiet ??= {})[`${o.t}>${o.from}`] = g.s.month + months; }
 /** Jogador responde a uma proposta. */
 export function answerOffer(g: Game, o: Offer, yes: boolean): string | null {
   const s = g.s, p = s.player; s.offers = s.offers.filter((x) => x.id !== o.id);
-  if (!yes) return null;
+  if (!yes) { hush(g, o, B.QUIET_NO); return null; }
   if (o.t === 'trade' && g.d.trade[p].length >= slots(g, p)) return `Limite de ${slots(g, p)} acordos comerciais: encerre um antes`;
   if (o.t === 'trade' || o.t === 'nap' || o.t === 'ally') {
     const no = blocked(g, o.t, p, o.from); if (no) return no; // o mundo pode ter mudado desde a proposta

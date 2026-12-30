@@ -76,6 +76,9 @@ Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, red
 ## IA
 Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, motivo e risco; o sorteio só desempata ou atrasa.
 
+## Dicas no alto da tela
+`advice()` em `src/ui/guide.ts`, nesta ordem: contas no vermelho, estabilidade baixa, comércio disponível, escolher um caminho, dinheiro parado (mais de 5 meses de receita), influência cheia, próximo passo do caminho, jazida. No caminho econômico, vem primeiro quem está mais perto de 25% de dependência e, no empate, a maior economia; se faltar até 3 meses de saldo, a dica manda juntar. Proposta recusada só volta depois de 24 meses; ignorada, 12.
+
 ## Palavras e letras
 O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do código não mudam.
 

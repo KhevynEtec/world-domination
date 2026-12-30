@@ -64,7 +64,12 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     ok('nações: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
   const css = fs.readFileSync(path.join(__dirname, '../src/ui/style.css'), 'utf8'), stray = css.match(/font-size:(?!var\(--f[1-6]\))[^;}]*/g); ok('letras: só os seis tamanhos da escala', !stray, String(stray));
-  const T = [coal(), nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
+  const hint = async () => { // a dica leva ao país, o botão cabe na tela, e fechar traz o mapa de volta
+    const p = await open(390, 664, true); await p.evaluate(() => { __store.start('BRA'); __store.endTeach(); __store.act((g) => { g.s.month = 1; g.s.offers = []; g.s.goal = 'economica'; g.s.treaties = g.s.treaties.filter((t) => t.t !== 'trade' || t.a !== 'BRA'); g.s.c.BRA.pi = 0; }); });
+    await p.waitForTimeout(900); const at = () => p.evaluate(() => __map.screenOf('BRA').map(Math.round)), a0 = await at(); await p.locator('.chipb', { hasText: 'Invista' }).click(); await p.waitForTimeout(800); const b = await p.locator('.actbody .primary').first().boundingBox(); ok('dica: botão de investir à vista', b && b.y + b.height <= 600, JSON.stringify(b)); await layout(p, 'dica');
+    await p.getByRole('button', { name: 'Fechar painel' }).click(); await p.locator('.next').click(); await p.waitForTimeout(1500); const a1 = await at(); ok('dica: mapa volta para casa', Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 40, `${a0} ${a1}`); ok('dica: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
+  };
+  const T = [hint(), coal(), nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
   for (const r of await Promise.allSettled(T)) if (r.status === 'rejected') ok('fluxo', false, String(r.reason).slice(0, 400));
   await b.close(); console.log(fails ? `${fails} falhas` : 'tudo certo'); process.exit(fails ? 1 : 0);
 })();

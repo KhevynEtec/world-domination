@@ -38,8 +38,13 @@ class Store {
   show(id: CountryId) { focusMap(id); }
   /** Abre a decisão sobre o país vencido, com ele à vista no mapa. */
   fate() { const g = this.g, w = wonWars(g, g.s.player)[0]; if (!w) return; this.open('fate', null); focusMap(w.att === g.s.player ? w.def : w.att); }
-  open(panel: Panel, sel?: CountryId | null) { Object.assign(this.ui, { panel, size: 1, act: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
-  select(id: CountryId | null, act: string | null = null) { this.ui.sel = id; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
+  /** Leva a um país por sugestão; ao fechar, o mapa volta para casa. */
+  visit(id: CountryId, act: string | null) { this.select(id, act); this.away = true; focusMap(id); }
+  close() { this.home(); this.set({ panel: null, sel: null, ambiguous: null }); }
+  private away = false;
+  private home() { if (this.away) { this.away = false; focusMap(this.g.s.player); } }
+  open(panel: Panel, sel?: CountryId | null) { if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
+  select(id: CountryId | null, act: string | null = null) { if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
   start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'estrategia' }); this.emit(true); }
   private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless }); this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }

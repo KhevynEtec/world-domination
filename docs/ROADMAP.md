@@ -12,7 +12,8 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito: aviso de coalizão (no mapa, em Forças, antes da guerra e antes da anexação).
 - Feito: vocabulário simples e único, seis tamanhos de letra.
 - Feito: coalizões atacam quem conquista sem parar; confirmação antes de apagar ou substituir partida salva.
-- Falta: teste em celular de verdade.
+- Feito: partida simulada de novato (15 meses seguindo só as dicas). Propostas recusadas não insistem, dicas sem ordem alfabética, aviso de dinheiro e influência parados, mapa volta para casa ao fechar.
+- Falta: teste em celular de verdade. Detalhe conhecido: emenda visível por menos de 1/3 de segundo em deslizes longos do mapa.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |
