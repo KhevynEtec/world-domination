@@ -126,3 +126,6 @@ small { color:var(--t2); font-size:.875rem } p { max-width:62ch } .good { color:
 .teach2 .next { outline:3px solid var(--tx); outline-offset:-5px }
 .seg3 { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 1rem; padding:0; border:0 } .seg3 legend { margin-bottom:.4rem; padding:0 } .seg3 button { flex:1; min-height:44px; border:1px solid var(--bd); border-radius:8px } .seg3 [aria-pressed=true] { background:var(--tx); color:#16222f; font-weight:650 }
 @media (orientation:landscape) and (max-height:520px) { .teach { max-height:calc(100dvh - 76px) } .teach.s3 { width:min(600px,calc(100vw - 100px)) } .goals { grid-template-columns:repeat(3,1fr) } .goals button { height:100%; align-items:flex-start; gap:.4rem } }
+/* foco nacional */
+.focus.on { display:grid; gap:.55rem; padding:.9rem; margin-bottom:1.2rem; background:var(--el); border:1px solid var(--amb); border-radius:12px } .focus.on h3,.focus.on p { margin:0 } .focus .ghost { margin:0; border-color:var(--bd) } .split { display:flex; justify-content:space-between; gap:1rem }
+.foci li { display:flex; align-items:center; gap:.8rem; padding:.75rem 0; border-bottom:1px solid var(--ln) } .foci div { flex:1; min-width:0 } .foci p { margin:.1rem 0 0; line-height:1.3; font-size:.95rem } .foci b { display:flex; align-items:center; gap:.45rem } .foci svg { flex:none; color:var(--amb) } .foci .primary { flex:none }

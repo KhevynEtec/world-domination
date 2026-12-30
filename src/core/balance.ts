@@ -21,6 +21,7 @@ export const B = {
   // pressão sobre quem fica parado (nunca antes de PRESS_FROM)
   PRESS_FROM: 24, PRESS_GAP: 30, PRESS_HOARD: 8, PRESS_CASH: 0.3, PRESS_FORCE: 1.3, POACH: 0.06, POACH_SAFE: 15,
   PRIDE: 6, PRIDE_MONTHS: 48, // estabilidade ao fundar uma nação
+  FOCUS_GAP: 3, FOCUS_AGAIN: 24, // meses entre focos e até repetir o mesmo
   // vitórias
   V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 160, AI_RUSH_TO: 310, AI_GOAL: 2.4, DEP: 0.25,
 };

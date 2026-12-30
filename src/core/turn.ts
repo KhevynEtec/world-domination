@@ -10,6 +10,7 @@ import { type Game, event, refresh } from './game';
 import { race, victoryStep } from './victory';
 import { de } from './text';
 import { nationStep } from '../politics/nations';
+import { focusStep } from '../politics/focus';
 import { internalStep } from '../politics/internal';
 
 const WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' };
@@ -38,6 +39,7 @@ export function advance(g: Game): Game {
   refresh(g);
   victoryStep(g);
   raceNews(g);
+  focusStep(g);
   for (const o of s.offers) if (o.t === 'dilemma' && o.until < s.month) { const p = s.c[s.player]; p.stab = Math.max(0, p.stab - 4); p.pi = Math.max(0, p.pi - 2); event(g, 'politica', [s.player], `${DILEMMAS[o.d!].title}: governo não respondeu`, 30); } // omissão também custa
   for (const o of s.offers) if (o.t === 'demand' && o.until < s.month) answerDemand(g, o, false);
   for (const o of s.offers) if (o.t === 'call' && o.until < s.month) joinWar(g, s.player, o.war!, false); // calar é recusar

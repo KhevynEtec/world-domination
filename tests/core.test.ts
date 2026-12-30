@@ -16,6 +16,8 @@ import { canForm, form } from '../src/politics/nations';
 import { answerDemand } from '../src/ai/pressure';
 import { progress } from '../src/core/victory';
 import { advice, firstIncome, goalHint, incomes, startTeach, teachMonth } from '../src/ui/guide';
+import { FOCI, FOCUS, canFocus, done, dropFocus, setFocus } from '../src/politics/focus';
+import { focusGo } from '../src/ui/guide';
 import * as D from '../src/politics/politics';
 import { armyCap, armyValue, power } from '../src/military/power';
 import { parse, serialize } from '../src/save/save';
@@ -137,4 +139,17 @@ describe('ensino e caminho', () => {
     for (const c of ['BRA', 'LUX', 'NGA']) { const g = newGame(c, 1); g.s.c[c].treasury = 5000; for (const p of ['economica', 'diplomatica', 'militar'] as const) expect(goalHint(g, p), c + p).not.toBeNull(); }
     const a = newGame('BRA', 3), b = newGame('BRA', 3); b.s.goal = 'militar'; b.s.teach = 1; run(a, 5); run(b, 5); delete b.s.goal; delete b.s.teach; expect(serialize(b.s)).toBe(serialize(a.s)); expect(advice(a).txt.length).toBeGreaterThan(5);
   });
+});
+
+describe('foco nacional', () => {
+  const inv = (g: Game, n: number) => { g.s.invest['BRA>URY'] = (g.s.invest['BRA>URY'] ?? 0) + n; };
+  it('conta só o que foi feito depois da escolha, paga uma vez e espera', () => {
+    const g = newGame('BRA', 1); inv(g, 1); g.d = derive(g.s); expect(setFocus(g, FOCUS.capital)).toBeNull(); expect(done(g)).toBe(0); expect(canFocus(g, FOCUS.mercados)).toMatch(/atual/);
+    inv(g, 2); expect(done(g)).toBe(2); run(g, 1); expect(g.s.focus).toBeDefined(); g.s.invest['BRA>PRY'] = 1; g.d = derive(g.s);
+    const h = parse(serialize(g.s)); run(g, 1); expect(g.s.focus).toBeUndefined(); expect(g.s.events.filter((e) => e.txt.startsWith('Foco cumprido')).length).toBe(1);
+    const k = { s: h, d: derive(h) }; delete h.focus; run(k, 1); expect(g.s.c.BRA.pi).toBeCloseTo(Math.min(40, k.s.c.BRA.pi + 8), 4); expect(g.s.c.BRA.stab).toBeGreaterThan(k.s.c.BRA.stab);
+    expect(canFocus(g, FOCUS.capital)).toMatch(/Já cumprido/); expect(canFocus(g, FOCUS.alianca)).toMatch(/3 meses/); g.s.month += 24; expect(canFocus(g, FOCUS.capital)).toBeNull();
+  });
+  it('prazo vencido e desistência não pagam nem punem', () => { const g = newGame('BRA', 1); setFocus(g, FOCUS.alianca); g.s.focus!.at = -17; const st = g.s.c.BRA.treasury; run(g, 1); expect(g.s.focus).toBeUndefined(); expect(g.s.focusDone).toBeUndefined(); expect(g.s.c.BRA.treasury).toBeLessThan(st + 100); g.s.month += 3; expect(setFocus(g, FOCUS.alianca)).toBeNull(); expect(dropFocus(g)).toBeNull(); expect(canFocus(g, FOCUS.alianca)).toMatch(/Novo foco/); });
+  it('todo foco disponível começa abaixo da meta e tem para onde ir', () => { for (const c of ['BRA', 'VAT', 'USA', 'UKR', 'NRU']) { const g = newGame(c, 1); let n = 0; for (const f of FOCI) if (!canFocus(g, f)) { n++; setFocus(g, f); expect(done(g), c + f.id).toBeLessThan(f.need); expect(focusGo(g)).toBeTruthy(); delete g.s.focus; } expect(n, c).toBeGreaterThan(2); } });
 });

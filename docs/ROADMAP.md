@@ -8,7 +8,8 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 ## Em andamento (0.4, para iniciantes)
 - Feito: fim claro da guerra. A rendição abre a decisão, com o efeito exato de cada destino; o resultado fica no mapa até fechar; derrota e vassalagem têm aviso fixo; rendição pede confirmação.
 - Feito: porcentagem de vitória honesta, exigências, disputa por parceiros, rivais que vencem, nações e províncias formáveis (32) com bandeiras; ensino em três passos com "Por quê?" e caminho de vitória que guia as sugestões.
-- Falta: foco nacional com recompensa, aviso de coalizão, palavras simples, escala de letras.
+- Feito: foco nacional (8 objetivos com prazo e recompensa).
+- Falta: aviso de coalizão, palavras simples, escala de letras.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |

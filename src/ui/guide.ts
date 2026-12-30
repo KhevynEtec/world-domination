@@ -10,7 +10,7 @@ import { canDeclare, forecast, justification, outlook } from '../military/war';
 import * as D from '../politics/politics';
 import { nf, sgn } from './format';
 
-export type Go = { panel: 'eco' | 'res' | 'dip' | 'win' | 'mil' } | { country: CountryId; act?: string };
+export type Go = { panel: 'eco' | 'res' | 'dip' | 'win' | 'mil' | 'nations' } | { country: CountryId; act?: string };
 export interface Hint { txt: string; icon: string; go: Go }
 const top = (l: CountryId[], v: (c: CountryId) => number) => { let b: CountryId | undefined, bv = -Infinity; for (const c of l) { const x = v(c); if (x > bv) { bv = x; b = c; } } return b; };
 const others = (g: Game) => g.d.alive.filter((x) => x !== g.s.player);
@@ -26,6 +26,17 @@ export function goalHint(g: Game, goal: Path): Hint | null {
   if (goal === 'diplomatica') { const c = top(others(g).filter((x) => D.infl(g, p, x) < 50 && !D.canInfluence(g, p, x)), (x) => D.infl(g, p, x) + D.inflGain(g, p, x) + D.votes(g, x)); return c ? { txt: `Envie missão: ${name(c)}, ${nf(D.infl(g, p, c))} de 50`, icon: 'dip', go: { country: c, act: 'inf' } } : null; }
   const c = top([...g.d.adj[p].keys()].filter((x) => g.s.c[x]?.alive && !canDeclare(g, p, x) && justification(g, p, x) && outlook(forecast(g, p, x).ratio).lvl >= 4), (x) => g.d.e[x]);
   return c ? { txt: `Guerra possível: ${name(c)}. Veja os riscos`, icon: 'mil', go: { country: c, act: 'war' } } : { txt: 'Reforce suas forças', icon: 'mil', go: { panel: 'mil' } };
+}
+/** Leva direto ao que falta no foco em curso. */
+export function focusGo(g: Game): Go {
+  const p = g.s.player, id = g.s.focus?.id;
+  if (id === 'mercados') { const c = bestTrade(g); return c ? { country: c, act: 'trade' } : { panel: 'dip' }; }
+  if (id === 'capital') return goalHint(g, 'economica')?.go ?? { panel: 'eco' };
+  if (id === 'jazidas') return { panel: 'res' };
+  if (id === 'esfera') return goalHint(g, 'diplomatica')?.go ?? { panel: 'dip' };
+  if (id === 'alianca') { const c = top(others(g).filter((x) => !D.canPropose(g, 'ally', p, x)), (x) => D.verdict(g, 'ally', p, x).score); return c ? { country: c, act: 'ally' } : { panel: 'dip' }; }
+  if (id === 'territorio') return goalHint(g, 'militar')!.go;
+  return { panel: id === 'ordem' ? 'eco' : 'mil' };
 }
 export function advice(g: Game): Hint {
   const p = g.s.player, s = g.s.c[p];

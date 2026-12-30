@@ -5,9 +5,11 @@ import { canExploit, canProspect, exploit, exploitCost, perLevel, prospect, pros
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, proposePeace } from '../src/military/war';
 import { canInfluence, canIntegrate, canPropose, infl, inflCost, influence, integrate, propose, verdict, votes } from '../src/politics/politics';
 import { answerDilemma } from '../src/politics/internal';
+import { FOCI, canFocus, setFocus } from '../src/politics/focus';
 import { power } from '../src/military/power';
 export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'farm';
 function common(g: Game) {
+  if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
   for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, 0); g.s.offers = g.s.offers.filter((y) => y !== o); }
   if (g.d.trade[p].length < slots(g, p)) { const b = g.d.alive.filter((o) => o !== p && !canPropose(g, 'trade', p, o) && verdict(g, 'trade', p, o).score >= 0).sort((a, c) => tradeValue(g, p, c) - tradeValue(g, p, a))[0]; if (b) propose(g, 'trade', p, b); }
