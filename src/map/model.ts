@@ -6,6 +6,7 @@ export interface MapModel {
   owner: Record<string, string | null>; rel: Record<string, Rel>; name: Record<string, string>; cap: Record<string, [number, number]>; label: Record<string, [number, number]>;
   fill: Record<string, [color: string, alpha: number]>; // por dono, já resolvido para o modo
   flag: Record<string, string>; // bandeira trocada: país ou território -> nação
+  spots: Record<string, { p: string; c: string }[]>; // ícones de jazida por província, para ver de perto
   marks: Record<string, { p: string; c: string }[]>; // ícones de jazida por território
   ceded: Record<string, string>; // província -> novo dono, só as que mudaram
   prov: Record<string, { of: string; name: string; at: [number, number] }>; provSel: string | null; // províncias dos países grandes

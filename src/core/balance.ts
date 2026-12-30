@@ -26,7 +26,7 @@ export const B = {
   BID_FROM: 30, BID_LEAD: 0.4, BID_SAFE: 40, BID_AGAIN: 36, // disputa por parceiros: primeiro mês, progresso econômico que a provoca, influência que protege, meses de sossego depois de cobrir
   LEAD_SMALL: 15, DEP_INFL: 50, // porte que qualquer país consegue liderar; influência que ajuda a criar dependência
   // vitórias
-  V_MIL_SHARE: 0.118, V_MIL_MONTHS: 6, V_ECO_MONTHS: 24, V_ECO_DEPS: 14, V_ECO_DEPS_MIN: 8, V_ECO_MIN_MONTH: 84, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 160, AI_RUSH_TO: 310, AI_GOAL: 2.4, DEP: 0.25,
+  V_MIL_SHARE: 0.118, V_MIL_MONTHS: 6, V_ECO_MONTHS: 24, V_ECO_DEPS: 14, V_ECO_DEPS_MIN: 7, V_ECO_MIN_MONTH: 84, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 160, AI_RUSH_TO: 310, AI_GOAL: 2.4, DEP: 0.25,
 };
 /** O que cada dificuldade muda. Tudo o que está aqui aparece escrito para quem joga: nada de vantagem escondida.
  * income: receita do jogador. goal: metas de vitória do jogador. fear: soma ao limite de ameaça que provoca coalizão.

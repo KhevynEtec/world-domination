@@ -1,5 +1,7 @@
 // Províncias dos países grandes: ficha real (nome, capital, área). A ocupação na guerra usa a vizinhança (src/military/occupation.ts).
 import data from '../data/provinces.json';
+import type { Dep } from './deposits';
+import { HOST } from './hosts';
 import type { CountryId, GameState } from './types';
 export interface Province { id: string; of: string; name: string; cap: string; km2: number; eco: number; at: [number, number]; nb: string[]; out: string[]; sea?: 1; seat?: 1 } // nb: províncias vizinhas; out: territórios estrangeiros na divisa; seat: abriga a capital do país; eco: peso na economia do país, em milésimos (estimativa pela população das cidades)
 export const PROVINCES = data as unknown as Province[];
@@ -23,6 +25,7 @@ export function moveProvince(s: Terr, id: string, to: CountryId, loss = 0.85) {
   const st = s.t[id], h = s.t[PROV[id].of]; if (provOwner(s, id) === to) return;
   if (st) { st.owner = to; st.integ = 0; delete st.peace; if (h.owner === to) { if (to === PROV[id].of) st.integ = 100; merge(s, id); } return; }
   const gdp = h.gdp * provShare(s, id); h.gdp -= gdp; s.t[id] = { owner: to, gdp: gdp * loss, integ: 0 };
+  const ex: NonNullable<GameState['t'][string]['ex']> = {}; for (const d in h.ex) if (HOST[PROV[id].of]?.[d as Dep]?.includes(id)) ex[d as Dep] = h.ex[d as Dep]; if (Object.keys(ex).length) s.t[id].ex = ex; // as minas abertas vão junto
 }
 /** Une de novo o que ficou com o mesmo dono, depois de anexações e independências. */
 export function tidyProvinces(s: Terr) { for (const id in s.t) if (PROV[id] && s.t[id].owner === s.t[PROV[id].of].owner) { if (s.t[id].owner === PROV[id].of) s.t[id].integ = 100; merge(s, id); } }

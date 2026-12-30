@@ -184,11 +184,16 @@ export class PoliticalLayer {
   /** Jazidas sob o nome do país: até três ícones, só onde cabem. */
   private deposits(ctx: CanvasRenderingContext2D, v: View, m: MapModel, px: number, ids: string[]) {
     const S = v.scale, done: number[][] = [], R = 9 * px;
-    for (const id of ids.filter((i) => m.marks[i]?.length).sort((a, b) => (m.weight[b] ?? 0) - (m.weight[a] ?? 0))) {
+    const near = new Set(ids.filter((i) => this.showsProvinces(i, v.css) && this.geo.prov!.of[i].some((q) => m.spots[q]?.length)));
+    for (const t of near) for (const q of this.geo.prov!.of[t]) { const l = m.spots[q], b = this.geo.prov!.geo.main[q]; if (!l?.length || !b) continue; this.gems(ctx, l.slice(0, (b[2] - b[0]) * v.css > 46 ? 3 : 1), ((b[0] + b[2]) / 2 - v.x0) * S, ((b[1] + b[3]) / 2 - v.y0) * S, R * 0.9, px); }
+    for (const id of ids.filter((i) => m.marks[i]?.length && !near.has(i)).sort((a, b) => (m.weight[b] ?? 0) - (m.weight[a] ?? 0))) {
       const l = m.marks[id], b = this.geo.main[id], x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S + ((b[3] - b[1]) * v.css > 26 ? 19 * px : 0), hw = l.length * R * 1.1;
       if (m.selected !== id && ((b[2] - b[0]) * v.css < 13 || done.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < R * 2.1))) continue; done.push([x, y, hw]);
-      l.forEach((k, i) => { const cx = x + (i - (l.length - 1) / 2) * R * 2.15; ctx.fillStyle = 'rgba(8,16,26,.92)'; ctx.strokeStyle = k.c; ctx.lineWidth = 1.3 * px; ctx.beginPath(); ctx.arc(cx, y, R, 0, 7); ctx.fill(); ctx.stroke(); ctx.save(); ctx.translate(cx - R * 0.66, y - R * 0.66); ctx.scale((R * 1.32) / 24, (R * 1.32) / 24); ctx.fillStyle = k.c; ctx.fill((this.icons[k.p] ??= new Path2D(k.p)), 'evenodd'); ctx.restore(); });
+      this.gems(ctx, l, x, y, R, px);
     }
+  }
+  private gems(ctx: CanvasRenderingContext2D, l: { p: string; c: string }[], x: number, y: number, R: number, px: number) {
+      l.forEach((k, i) => { const cx = x + (i - (l.length - 1) / 2) * R * 2.15; ctx.fillStyle = 'rgba(8,16,26,.92)'; ctx.strokeStyle = k.c; ctx.lineWidth = 1.3 * px; ctx.beginPath(); ctx.arc(cx, y, R, 0, 7); ctx.fill(); ctx.stroke(); ctx.save(); ctx.translate(cx - R * 0.66, y - R * 0.66); ctx.scale((R * 1.32) / 24, (R * 1.32) / 24); ctx.fillStyle = k.c; ctx.fill((this.icons[k.p] ??= new Path2D(k.p)), 'evenodd'); ctx.restore(); });
   }
   /** Divisas aparecem quando o país ocupa boa parte da tela; recortadas pelo contorno dele. */
   showsProvinces(id: string, css: number) { const b = this.geo.main[id]; return !!this.geo.prov?.of[id] && (b[2] - b[0]) * css > 210; }

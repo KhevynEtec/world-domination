@@ -16,7 +16,7 @@ export const DEP: Record<Dep, DepDef> = {
   ter: { name: 'Terras férteis', value: 0.6, group: 1, color: '#8CCB5E', renew: true },
   mad: { name: 'Madeira', value: 0.35, group: null, color: '#4FA06A', renew: true, dirty: true },
 };
-const K: Record<string, Dep> = { P: 'pet', G: 'gas', C: 'car', F: 'fer', U: 'cob', L: 'lit', R: 'rar', O: 'our', T: 'ter', M: 'mad' };
+export const K: Record<string, Dep> = { P: 'pet', G: 'gas', C: 'car', F: 'fer', U: 'cob', L: 'lit', R: 'rar', O: 'our', T: 'ter', M: 'mad' };
 // 'x' depois do número: jazida conhecida, porém ainda sem exploração relevante.
 const RAW = `
 AFG U2xL2xR1xF1xO1|AGO P3G1F1O1T1M1|ALB P1U1M1|ARE P3G3|ARG P1G2L3U2xO1T3|ARM U1O1|AUS C3G3F3L3O3U2R2T2|AUT M2F1|AZE P2G3|BDI T1R1x

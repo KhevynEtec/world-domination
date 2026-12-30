@@ -1,9 +1,10 @@
-// Províncias: Natural Earth admin-1 50m (9 países grandes) -> public/data/provinces.json (formas) e src/data/provinces.json (ficha).
+// Províncias: Natural Earth admin-1 50m (9 países grandes) e 10m (outros 19, encaixados por fit-provinces.mjs) -> public/data/provinces.json (formas) e src/data/provinces.json (ficha).
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { topology } from 'topojson-server';
 import { neighbors } from 'topojson-client';
 import { geoArea, geoContains, geoBounds } from 'd3-geo';
+import { fineProvinces } from './fit-provinces.mjs';
 import { fixLon, project, wrap } from './projection.mjs';
 import { PROV_NAMES, PROV_MERGE, PROV_CAPS } from './curated.mjs';
 
@@ -19,6 +20,7 @@ for (const f of read('raw/ne_50m_admin_1_states_provinces.geojson').features) {
   const M = by['RU-MUR'], KR = by['RU-KR'], ms = (op, out) => { execFileSync('node_modules/.bin/mapshaper', ['raw/tmp/mur.json', op, 'raw/ne_10m_murmansk.geojson', '-explode', '-o', 'format=geojson', 'geojson-type=FeatureCollection', out], { stdio: ['ignore', 'ignore', 'inherit'] }); return read(out).features.flatMap((f) => polys(f.geometry)).map((p) => p.map((r) => [...r].reverse())); }; // d3 espera o sentido oposto
   file('raw/tmp/mur.json', M.ps); const lat = (p) => p[0].reduce((s, c) => s + c[1], 0) / p[0].length, rest = ms('-erase', 'raw/tmp/k.json');
   M.ps = [...ms('-clip', 'raw/tmp/m.json'), ...rest.filter((p) => lat(p) > 66.9)]; KR.ps = [...KR.ps, ...rest.filter((p) => lat(p) <= 66.9)]; }
+for (const e of fineProvinces()) by[e.id] = e;
 const list = Object.values(by).sort((a, b) => (a.of < b.of ? -1 : a.of > b.of ? 1 : a.name.localeCompare(b.name, 'pt')));
 const same = list.filter((a) => list.some((b) => a !== b && a.of === b.of && a.name === b.name)); if (same.length) throw new Error('nomes repetidos: ' + same.map((x) => x.id));
 

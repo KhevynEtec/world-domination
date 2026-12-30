@@ -35,7 +35,7 @@ export function validate(x: unknown): GameState {
   if (s.gov && (!['eco', 'soc', 'def', 'dip'].includes(s.gov.k) || !Number.isFinite(s.gov.until))) delete s.gov;
   if (s.later && !(Array.isArray(s.later) && s.later.every((x) => typeof x?.k === 'string' && Number.isFinite(x.m)))) delete s.later;
   if (s.missions && !obj(s.missions)) delete s.missions;
-  s.offers = s.offers.filter((o) => o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]);
+  if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]);
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
   if (bad) throw new Error('Partida danificada');

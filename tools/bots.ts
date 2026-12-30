@@ -1,3 +1,4 @@
+import { DILEMMAS } from '../src/ai/dilemmas';
 // Jogadores automáticos simples, um por caminho de vitória.
 import { type Game, clientsOf, key, rel, warsOf } from '../src/core/game';
 import { buy, canInvest, dependence, invest, investCost, ledger, maxBuy, slots, tradeValue } from '../src/economy/economy';
@@ -12,7 +13,7 @@ export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'farm';
 function common(g: Game) {
   if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
-  for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, 0); if (o.t === 'bid') { answerBid(g, o, x.treasury > (o.n ?? 0) * 1.5); continue; } g.s.offers = g.s.offers.filter((y) => y !== o); }
+  for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, pickOpt(g, o.d!)); if (o.t === 'bid') { answerBid(g, o, x.treasury > (o.n ?? 0) * 1.5); continue; } g.s.offers = g.s.offers.filter((y) => y !== o); }
   if (g.d.trade[p].length < slots(g, p)) { const b = g.d.alive.filter((o) => o !== p && !canPropose(g, 'trade', p, o) && verdict(g, 'trade', p, o).score >= 0).sort((a, c) => tradeValue(g, p, c) - tradeValue(g, p, a))[0]; if (b) propose(g, 'trade', p, b); }
   x.budget = { inv: 2, soc: x.stab < 55 ? 4 : 3, dip: 1, mil: 1 };
   if (ledger(g, p).net < 0) x.budget.inv = 0;
@@ -39,7 +40,7 @@ export const bots: Record<Bot, (g: Game) => void> = {
     const L = ledger(g, p), q = (['arm', 'air', 'arm', 'nav', 'bat'] as const)[g.s.month % 5]; const n = maxBuy(g, p, q);
     const spare = Math.floor((x.treasury - L.revenue * 2) / 20); if (n && spare > 0) buy(g, p, q, Math.min(n, spare));
     for (const w of war) if (w.att === p) { if (!canTerm(g, w, p, 'annex') && !proposePeace(g, w, p, x.threat > 14 ? 'vassal' : 'annex')) continue; if (w.capit === 1) { applyTerm(g, w, p, x.threat > 14 && !canTerm(g, w, p, 'vassal') ? 'vassal' : 'annex'); continue; } if (g.s.month - w.start > 15 && w.delta < 2) { if (proposePeace(g, w, p, 'reparation')) proposePeace(g, w, p, 'white'); } }
-    if (!warsOf(g, p).length && x.stab > 52 && x.threat < 24 && x.exh < 25 && x.treasury > L.revenue * 2) {
+    if (!warsOf(g, p).length && x.stab > 46 && x.threat < 24 && x.exh < 25 && x.treasury > L.revenue * 2) {
       const t = g.d.alive.filter((o) => o !== p && !canDeclare(g, p, o)).map((o) => [o, forecast(g, p, o)] as const).filter(([, f]) => f.ratio > 1.5).sort((a, b) => g.d.e[b[0]] * b[1].reach!.proj ** 3 - g.d.e[a[0]] * a[1].reach!.proj ** 3)[0];
       if (t) declareWar(g, p, t[0]);
     }
@@ -60,3 +61,6 @@ export const bots: Record<Bot, (g: Game) => void> = {
     while (warsOf(g, p).length < 3) { const t = g.d.alive.filter((o) => o !== p && !canDeclare(g, p, o)).map((o) => [o, forecast(g, p, o).ratio] as const).filter(([, r]) => r > 1.4).sort((a, b) => g.d.e[b[0]] - g.d.e[a[0]])[0]; if (!t || declareWar(g, p, t[0])) break; }
   },
 };
+
+/** Responde como quem lê as opções: estabilidade quando ela falta, depois economia e dinheiro. */
+function pickOpt(g: Game, d: number) { const low = g.s.c[g.s.player].stab < 60 ? 1 : 0.3, v = DILEMMAS[d].opts.map(({ eff: e }) => (e.stab ?? 0) * low + (e.cr ?? 0) + (e.gdp ?? 0) * 2 + (e.pi ?? 0) * 0.15 - (e.threat ?? 0) * 0.2 + (e.gov === 'soc' ? low * 4 : e.gov ? 2 : 0)); return v.indexOf(Math.max(...v)); }

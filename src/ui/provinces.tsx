@@ -6,6 +6,9 @@ import { de } from '../core/text';
 import type { CountryId, War } from '../core/types';
 import { C, name } from '../core/world';
 import { invaded, invader, canAim, occupation, setAim } from '../military/occupation';
+import { DEP } from '../core/deposits';
+import { depsAt } from '../economy/resources';
+import { DepIcon } from './ResourcesPanel';
 import { Icon, nf } from './bits';
 import { store, useStore } from './store';
 
@@ -15,7 +18,7 @@ export function ProvinceNote({ id }: { id: CountryId }) {
   const all = PROVS_OF[q.of].reduce((a, x) => a + x.km2, 0), pct = (q.km2 / all) * 100;
   const p = g.s.player, w = g.s.wars.find((x) => (x.att === q.of || x.def === q.of) && sideOf(x, p)), away = g.s.t[q.id], occ = w && invaded(w) === q.of ? occupation(g, w) : null, got = !!occ?.held.includes(q.id), by = w && invader(w);
   const can = w && !canAim(g, w, p, q.id), aimed = w?.aim?.[p] === q.id;
-  return <><div className="provnote"><p role="status"><b>{q.name}</b><small>Capital: {q.cap}. {size(q.km2)}, {pct < 0.1 ? 'menos de 0,1' : nf(pct, pct < 10 ? 1 : 0)}% do território{away ? ` ${de(q.of)}` : ''}</small>{q.seat && <small>Abriga a capital do país</small>}{away && <small>Era {de(q.of)}. Integração: {nf(away.integ)}%</small>}{got ? <small className={by === p ? 'good' : 'bad'}>{by === p ? 'Ocupada por você' : `Ocupada: ${name(by!)}`}</small> : occ?.siege.includes(q.id) ? <small className="warn">Cercada, sem suprimento</small> : occ?.next === q.id && occ.p > 0.02 ? <small className="warn">Em disputa: {nf(occ.p * 100)}%</small> : null}</p><button className="icon" aria-label={`Desmarcar ${q.name}`} onClick={() => store.set({ prov: null })}><Icon n="x" s={18} /></button></div>
+  return <><div className="provnote"><p role="status"><b>{q.name}</b><small>Capital: {q.cap}. {size(q.km2)}, {pct < 0.1 ? 'menos de 0,1' : nf(pct, pct < 10 ? 1 : 0)}% do território{away ? ` ${de(q.of)}` : ''}</small>{q.seat && <small>Abriga a capital do país</small>}{depsAt(g, q.id).length > 0 && <small className="pdeps">{depsAt(g, q.id).map((d) => <span key={d}><DepIcon d={d} s={16} />{DEP[d].name}</span>)}</small>}{away && <small>Era {de(q.of)}. Integração: {nf(away.integ)}%</small>}{got ? <small className={by === p ? 'good' : 'bad'}>{by === p ? 'Ocupada por você' : `Ocupada: ${name(by!)}`}</small> : occ?.siege.includes(q.id) ? <small className="warn">Cercada, sem suprimento</small> : occ?.next === q.id && occ.p > 0.02 ? <small className="warn">Em disputa: {nf(occ.p * 100)}%</small> : null}</p><button className="icon" aria-label={`Desmarcar ${q.name}`} onClick={() => store.set({ prov: null })}><Icon n="x" s={18} /></button></div>
     {can && w && <button className={aimed ? 'ghost' : 'primary'} aria-pressed={aimed} onClick={() => store.act((x) => setAim(x, w.id, p, aimed ? null : q.id), aimed ? 'Sem alvo: avança pela mais próxima' : `Alvo: ${q.name}`)}>{aimed ? 'Tirar o alvo' : 'Avançar para esta província'}</button>}</>;
 }
 /** Na ficha da guerra: o que já caiu, onde se luta e para onde ir. */

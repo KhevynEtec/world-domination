@@ -9,9 +9,9 @@ import { de } from './text';
 /** Metas proporcionais ao ponto de partida: país pequeno precisa de menos, mas sempre de muito mais do que tinha. */
 const size0 = (g: Game, c: CountryId) => g.s.c[c].e0 / 27000;
 const diffOf = (g: Game, c: CountryId) => (c === g.s.player ? DIFF[g.s.diff ?? 'normal'].goal : 1);
-export const ecoGoal = (g: Game, c: CountryId) => { const e0 = size0(g, c); return Math.min(0.14, 0.0012 + 0.0048 * Math.min(1, e0 / 0.003) + 3.2 * e0) * diffOf(g, c); };
+export const ecoGoal = (g: Game, c: CountryId) => { const e0 = size0(g, c); return Math.min(0.14, 0.0011 + 0.0049 * Math.min(1, e0 / 0.003) + 3.2 * e0) * diffOf(g, c); };
 export const depGoal = (g: Game, c: CountryId) => Math.round(B.V_ECO_DEPS_MIN + (B.V_ECO_DEPS - B.V_ECO_DEPS_MIN) * Math.min(1, size0(g, c) / 0.004));
-export const milGoal = (g: Game, c: CountryId) => Math.min(B.V_MIL_SHARE, 0.003 + 2.1 * size0(g, c)) * diffOf(g, c);
+export const milGoal = (g: Game, c: CountryId) => Math.min(B.V_MIL_SHARE, 0.003 + 1.9 * size0(g, c)) * diffOf(g, c);
 export function progress(g: Game, c: CountryId) {
   const s = g.s.c[c], E = g.d.e[c];
   const deps = dependents(g, c), depE = deps.reduce((x, d) => x + g.d.e[d], 0);
