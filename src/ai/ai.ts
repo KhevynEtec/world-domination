@@ -1,26 +1,30 @@
 // IA única: todos os módulos competem na mesma lista de ações, com pesos por perfil. Cada ação registra o motivo.
 import { canExploit, exploit, exploitCost, freeCrews, perLevel, prospect, prospectCost, sites } from '../economy/resources';
-import { PROFILE } from '../core/balance';
-import { type Game, alliesOf, atWar, clientsOf, event, key, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
+import { B, PROFILE } from '../core/balance';
+import { type Game, alliesOf, atWar, clientsOf, event, key, motive, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
+import { best } from '../core/victory';
 import { EQS, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
 import { C, IX, name } from '../core/world';
 import { canInvest, buy, deficit, invest, investCost, ledger, quote, slots, tradeValue, unitCost } from '../economy/economy';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, justification, leaveWar, termVerdict, type Term } from '../military/war';
 import { power } from '../military/power';
-import { canInfluence, canIntegrate, canPropose, canSanction, blocked, infl, inflCost, influence, integrate, liftSanction, propose, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
+import { canInfluence, canIntegrate, canPropose, canSanction, blocked, infl, inflCost, influence, integrate, liftSanction, propose, breakTreaty, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
 
 const W: Record<Profile, { eco: number; seg: number; inf: number }> = {
   exp: { eco: 0.8, seg: 1.3, inf: 0.7 }, eco: { eco: 1.5, seg: 0.8, inf: 0.8 }, dip: { eco: 0.9, seg: 0.8, inf: 1.6 }, def: { eco: 0.9, seg: 1.5, inf: 0.8 }, equ: { eco: 1, seg: 1, inf: 1 },
 };
 function offer(g: Game, t: OfferType, from: CountryId, war?: number) {
   const s = g.s;
-  if (s.offers.some((o) => o.from === from && o.t === t) || (t !== 'white' && s.offers.filter((o) => o.t === 'trade' || o.t === 'nap' || o.t === 'ally').length >= 3)) return; // pedido de paz nunca espera na fila
+  if ((t === 'trade' || t === 'nap' || t === 'ally') && blocked(g, t, s.player, from)) return; // não propõe o que não poderia valer
+  if (s.offers.some((o) => o.from === from && o.t === t) || (t !== 'white' && t !== 'reparation' && s.offers.filter((o) => o.t === 'trade' || o.t === 'nap' || o.t === 'ally').length >= 3)) return; // pedido de paz nunca espera na fila
   const o: Offer = { id: s.nextId++, t, from, until: s.month + 3 }; if (war !== undefined) o.war = war;
   s.offers.push(o);
 }
 
 export function aiStep(g: Game) {
+  LEAD = {}; for (const c of new Set([g.s.player, ...g.d.rank.slice(0, 6)])) if (g.s.c[c].alive) { const v = g.s.month > 24 ? best(g, c) : 0; if (v >= B.LEAD) LEAD[c] = v; }
+  if (g.s.month % 6 === 0) fear(g);
   const s = g.s, top = new Set(g.d.rank.slice(0, 20)), near = new Set(s.c[s.player].alive ? g.d.adj[s.player].keys() : []);
   const offensive = s.wars.length;
   for (const c of [...g.d.alive]) {
@@ -29,6 +33,7 @@ export function aiStep(g: Game) {
     if (warsOf(g, c).length) manageWars(g, c);
     if (!s.c[c].alive || !(top.has(c) || near.has(c) || (s.month + IX[c]) % 3 === 0)) continue;
     diplomacy(g, c, top.has(c));
+    if (top.has(c) && s.month >= 18 && (s.month + IX[c]) % 3 === 0) coalition(g, c);
     if (offensive < 8 && s.month >= 6 && (s.month + IX[c]) % 4 === 0) considerWar(g, c);
   }
 }
@@ -87,7 +92,7 @@ function manageWars(g: Game, c: CountryId) {
     if (!tired) continue;
     const t: Term = mine >= 25 ? 'reparation' : 'white';
     if (canTerm(g, w, c, t)) continue;
-    if (foe === s.player) offer(g, 'white', c, w.id); // ao jogador, a IA cansada oferece trégua
+    if (foe === s.player) offer(g, t === 'reparation' ? 'reparation' : 'white', c, w.id); // ao jogador, a IA cansada oferece trégua
     else if (termVerdict(g, w, c, t).score >= 0 || (PROFILE[s.c[foe].profile].tired <= s.c[foe].exh) || months > 40) applyTerm(g, w, c, t);
   }
 }
@@ -130,10 +135,10 @@ function diplomacy(g: Game, c: CountryId, major: boolean) {
     }
     // sanções a rivais ou agressores
     if (x.pi > 12) {
-      const foe = g.d.alive.find((o) => o !== c && !canSanction(g, c, o) && (rel(g, c, o) <= -75 || (s.c[o].threat > 50 && rel(g, c, o) < -35 && C[o].cont === C[c].cont)) && Object.keys(s.sanctions).filter((k) => k.startsWith(c)).length < 4 && s.c[c].patron !== o);
+      const foe = g.d.alive.find((o) => o !== c && !canSanction(g, c, o) && (rel(g, c, o) <= -75 || (feared(g, o) && rel(g, c, o) < -25) || (s.c[o].threat > 50 && rel(g, c, o) < -35 && C[o].cont === C[c].cont)) && Object.keys(s.sanctions).filter((k) => k.startsWith(c)).length < 4 && s.c[c].patron !== o);
       if (foe) acts.push({ u: w.seg * 14, run: () => void sanction(g, c, foe) });
     }
-    for (const k of Object.keys(s.sanctions)) if (k.startsWith(c + '>') && rel(g, c, k.slice(4)) > -45 && s.c[k.slice(4)].threat < 25) acts.push({ u: 12, run: () => void liftSanction(g, c, k.slice(4)) });
+    for (const k of Object.keys(s.sanctions)) if (k.startsWith(c + '>') && rel(g, c, k.slice(4)) > -45 && s.c[k.slice(4)].threat < 25 && !feared(g, k.slice(4))) acts.push({ u: 12, run: () => void liftSanction(g, c, k.slice(4)) });
     // investimento externo
     const L = ledger(g, c), free = x.treasury - 5 * L.revenue;
     if (free > 0) {
@@ -145,12 +150,36 @@ function diplomacy(g: Game, c: CountryId, major: boolean) {
   acts.sort((a, b) => b.u - a.u).slice(0, major ? 2 : 1).forEach((a) => a.run());
 }
 
+let LEAD: Record<CountryId, number> = {}; // quem está perto de vencer, recalculado a cada mês
+const feared = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || (LEAD[o] ?? 0) >= 0.9;
+/** Líder pacífico sofre pressão e sanções; só quem também agride provoca coalizão militar. */
+const hunted = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || ((LEAD[o] ?? 0) >= 0.9 && g.s.c[o].threat >= 20);
+/** Potências se afastam de quem assusta ou está perto de dominar o mundo. */
+function fear(g: Game) {
+  for (const o of g.d.alive) { const v = Math.max(g.s.c[o].threat >= 40 ? g.s.c[o].threat / 100 : 0, LEAD[o] ?? 0); if (!v) continue;
+    for (const c of g.d.rank.slice(0, 14)) if (c !== o && g.s.c[c].patron !== o && !treaty(g, 'ally', c, o)) motive(g, c, o, -Math.round(9 * v), 'Teme seu poder'); }
+}
+/** Coalizão ofensiva: potências sem laço com o alvo se juntam contra quem assusta. */
+function coalition(g: Game, c: CountryId) {
+  const s = g.s, x = s.c[c], P = PROFILE[x.profile]; if (warsOf(g, c).length || x.exh > 25 || x.stab < 45 || x.insolv || x.patron) return;
+  for (const o of Object.keys(s.c)) {
+    if (o === c || !s.c[o].alive || !hunted(g, o) || rel(g, c, o) > -30) continue;
+    if (warsOf(g, o).length || s.treaties.some((t) => t.t === 'truce' && (t.a === o || t.b === o) && t.start > s.month - B.COALITION_GAP && t.end! - t.start > 6)) continue; // um golpe por vez, com fôlego entre eles
+    if (treaty(g, 'nap', c, o)) { breakTreaty(g, 'nap', c, o); return; } // aviso: a guerra só pode vir depois da trégua
+    if (canDeclare(g, c, o)) continue;
+    const pals = g.d.rank.slice(0, 20).filter((y) => y !== c && y !== o && y !== s.player && !s.c[y].patron && s.c[y].stab >= 45 && !warsOf(g, y).length && rel(g, y, o) < -10 && rel(g, y, c) > -20 && !(['nap', 'ally', 'truce'] as const).some((t) => treaty(g, t, y, o))).sort((a, b) => power(g, b) - power(g, a)).slice(0, 2);
+    const f = forecast(g, c, o), ratio = (f.fa + pals.reduce((a, y) => a + power(g, y) * 0.35 * 0.6, 0)) / (f.fd + 0.5);
+    if (ratio < Math.min(1.8, P.minR) || rand(s) > 0.3) continue;
+    refresh(g); declareWar(g, c, o, 'Conter hegemonia', pals); return;
+  }
+}
 function considerWar(g: Game, c: CountryId) {
   const s = g.s, x = s.c[c], P = PROFILE[x.profile];
   if (warsOf(g, c).length || x.exh > 25 || x.stab < 42 || x.insolv || x.patron || P.minR > 5) return;
   if (x.treasury < 1.2 * ledger(g, c).revenue) return;
   let best: CountryId | null = null, bu = 0;
   for (const o of g.d.adj[c].keys()) {
+    if (x.profile === 'exp' && rel(g, c, o) < -25 && treaty(g, 'nap', c, o) && rand(s) < 0.15 && power(g, c) > power(g, o) * 1.5) { breakTreaty(g, 'nap', c, o); continue; }
     if (canDeclare(g, c, o)) continue;
     const why = justification(g, c, o), r = rel(g, c, o);
     if (!why && (x.profile !== 'exp' || r > 25 || x.threat > 20)) continue;
@@ -172,6 +201,6 @@ export function answerOffer(g: Game, o: Offer, yes: boolean): string | null {
     if (o.t === 'ally' && alliesOf(g, o.from).length >= 5) return `${name(o.from)} já tem aliados demais`;
     if (o.t === 'trade' && g.d.trade[o.from].length >= slots(g, o.from)) return `${name(o.from)} já fechou outros acordos`;
     sign(g, o.t, o.from, p); event(g, 'tratado', [o.from, p], `${{ trade: 'Acordo comercial', nap: 'Não agressão', ally: 'Aliança defensiva' }[o.t]}: ${name(o.from)} e ${name(p)}`, 30);
-  } else if (o.t === 'white') { const w = s.wars.find((x) => x.id === o.war); if (w) applyTerm(g, w, o.from, 'white'); }
+  } else if (o.t === 'white' || o.t === 'reparation') { const w = s.wars.find((x) => x.id === o.war); if (w) applyTerm(g, w, o.from, o.t); }
   return null;
 }

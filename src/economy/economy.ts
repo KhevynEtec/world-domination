@@ -66,7 +66,7 @@ export function sanctionWeight(g: Game, c: CountryId): number { // 0..1: parte d
 const taxOf = (g: Game, c: CountryId) => {
   const s = g.s.c[c], st = s.stab;
   return (B.BASE + B.TAX * g.d.e[c] * (0.5 + (0.6 * st) / 100)) * (st < 20 ? 0.75 : st < 40 ? 0.9 : st >= 70 ? 1.05 : 1)
-    * (1 - 0.06 * deficit(g, c, 0)) * (1 - 0.2 * sanctionWeight(g, c)) * (1 - warDamage(g, c));
+    * (1 - 0.06 * deficit(g, c, 0)) * (1 - 0.25 * sanctionWeight(g, c)) * (1 - warDamage(g, c));
 };
 /** Parte da economia parada por ocupação inimiga em andamento. */
 export function warDamage(g: Game, c: CountryId) {
@@ -137,13 +137,14 @@ export function canInvest(g: Game, a: CountryId, b: CountryId): string | null {
   if (rel(g, a, b) < -20) return 'Relação ruim demais (mínimo −20)';
   if (g.s.c[a].insolv > 0) return 'País em austeridade';
   if (g.s.c[a].treasury < investCost(g, a, b, l)) return 'Tesouro insuficiente';
+  const cd = (g.s.inflCd[key(a, b) + '#'] ?? 0) - g.s.month; if (cd > 0) return `Obras em andamento: próximo nível em ${cd} ${cd > 1 ? 'meses' : 'mês'}`;
   if (portfolio(g, a) + investCost(g, a, b, l) > portfolioCap(g, a)) return 'Sua economia não sustenta mais investimentos no exterior';
   return null;
 }
 export function invest(g: Game, a: CountryId, b: CountryId): string | null {
   const err = canInvest(g, a, b); if (err) return err;
   const k = key(a, b), l = g.s.invest[k] ?? 0, cost = investCost(g, a, b, l);
-  g.s.c[a].treasury -= cost; g.s.c[b].treasury += cost * 0.15; g.s.invest[k] = l + 1;
+  g.s.c[a].treasury -= cost; g.s.c[b].treasury += cost * 0.15; g.s.invest[k] = l + 1; g.s.inflCd[k + '#'] = g.s.month + B.INVEST_GAP;
   g.s.c[b].stab = Math.min(100, g.s.c[b].stab + 2);
   motive(g, a, b, 6, 'Investimento externo');
   event(g, 'economia', [a, b], `Investimento ${de(a)} ${em(b)} chega ao nível ${l + 1}`, 12);

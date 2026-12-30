@@ -10,7 +10,7 @@ export const ecoGoal = (g: Game, c: CountryId) => { const e0 = g.s.c[c].e0 / 270
 export function progress(g: Game, c: CountryId) {
   const s = g.s.c[c], E = g.d.e[c];
   const deps = dependents(g, c), depE = deps.reduce((x, d) => x + g.d.e[d], 0);
-  const cl = clientsOf(g, c), milE = E + cl.filter((x) => g.s.c[x].bond === 'vassal').reduce((x, d) => x + g.d.e[d] * 0.75, 0);
+  const cl = clientsOf(g, c), soft = g.d.own[c].reduce((x, t) => x + (g.s.t[t].peace ? g.d.et[t] : 0), 0), milE = E - soft + cl.filter((x) => g.s.c[x].bond === 'vassal').reduce((x, d) => x + g.d.e[d] * 0.75, 0);
   const eco = { share: (E + depE) / g.d.total, goal: ecoGoal(g, c), deps: deps.length, depGoal: B.V_ECO_DEPS, months: s.ecoMonths };
   const mil = { share: milE / g.d.total, goal: Math.min(B.V_MIL_SHARE, 0.02 + 1.5 * (s.e0 / 27000)), months: s.milMonths };
   const m = mandate(g, c);
@@ -28,7 +28,7 @@ export function victoryStep(g: Game) {
   for (const c of g.d.alive) if (!check.includes(c)) { g.s.c[c].ecoMonths = 0; g.s.c[c].milMonths = 0; } // 'manter' exige meses seguidos
   for (const c of check) {
     const s = g.s.c[c], p = progress(g, c);
-    s.ecoMonths = p.eco.share >= p.eco.goal * (c === g.s.player ? 1 : handicap) && p.eco.deps >= p.eco.depGoal && g.s.month >= B.V_ECO_MIN_MONTH ? s.ecoMonths + 1 : 0;
+    s.ecoMonths = p.eco.share >= p.eco.goal * (c === g.s.player ? 1 : handicap) && p.eco.deps >= p.eco.depGoal && g.s.month >= B.V_ECO_MIN_MONTH && s.bond !== 'vassal' ? s.ecoMonths + 1 : 0;
     s.milMonths = p.mil.share >= p.mil.goal * (c === g.s.player ? 1 : handicap) && g.d.own[c].length > 0 && p.mil.share > (s.e0 / 27000) * 1.6 ? s.milMonths + 1 : 0;
     s.mandate = clamp(s.mandate + p.dip.gain * (c === g.s.player || p.dip.gain < 0 ? 1 : rush(g.s.month)), 0, B.V_MANDATE); // rivais avançam devagar: há tempo de reagir
     if (g.s.result && (g.s.result.win || !g.s.endless || c !== g.s.player)) continue; // depois de um rival, o jogador ainda pode vencer
@@ -39,3 +39,5 @@ export function victoryStep(g: Game) {
     }
   }
 }
+/** Quanto falta para o país mais adiantado: serve à reação dos rivais. */
+export const best = (g: Game, c: CountryId) => { const p = progress(g, c); return Math.max(p.eco.pct, p.mil.pct, p.dip.pct); };

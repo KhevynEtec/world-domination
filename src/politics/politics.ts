@@ -142,6 +142,19 @@ export function influenceStep(g: Game) {
   for (const k in g.s.inflCd) if (g.s.inflCd[k] <= g.s.month) delete g.s.inflCd[k];
   for (const c of g.d.alive) { const s = g.s.c[c]; s.pi = Math.min(B.PI_MAX, s.pi + piIncome(g, c)); }
 }
+/** Saída política da vassalagem, sem guerra. */
+export const freedomCost = (g: Game, c: CountryId) => 6 * ledger(g, c).revenue;
+export function canFree(g: Game, c: CountryId): string | null {
+  const s = g.s.c[c]; if (s.bond !== 'vassal' || !s.patron) return 'Você não é vassalo';
+  if (g.s.month - s.bondSince < 24) return `Só depois de 24 meses (faltam ${24 - g.s.month + s.bondSince})`;
+  if (s.stab < 55) return 'Estabilidade mínima: 55'; if (s.pi < 20) return 'Exige 20 pontos de influência';
+  return s.treasury < freedomCost(g, c) ? `Exige ${Math.ceil(freedomCost(g, c))} Cr` : null;
+}
+export function buyFreedom(g: Game, c: CountryId): string | null {
+  const e = canFree(g, c); if (e) return e; const s = g.s.c[c], p = s.patron!, v = freedomCost(g, c);
+  s.treasury -= v; g.s.c[p].treasury += v; s.pi -= 20; s.patron = null; s.bond = null; delete g.s.infl[key(p, c)];
+  event(g, 'politica', [c, p], `Independência negociada ${de(c)} em relação ${ao(p)}`, 70); return null;
+}
 // integração pacífica
 export const integrateCost = (g: Game, b: CountryId) => Math.max(5, 1.5 * g.d.e[b]);
 export function canIntegrate(g: Game, a: CountryId, b: CountryId): string | null {
@@ -149,7 +162,8 @@ export function canIntegrate(g: Game, a: CountryId, b: CountryId): string | null
   if (t.patron !== a) return 'Precisa ser seu Estado associado ou vassalo';
   if (g.s.month - t.bondSince < B.INTEGRATE_MONTHS) return `Vínculo precisa de ${B.INTEGRATE_MONTHS} meses (faltam ${B.INTEGRATE_MONTHS - g.s.month + t.bondSince})`;
   if (infl(g, a, b) < B.INTEGRATE) return `Influência precisa chegar a ${B.INTEGRATE}`;
-  if (g.d.gdp[b] > g.d.gdp[a] * 0.25) return 'Economia grande demais para integrar (máx. 25% da sua)';
+  if (g.d.gdp[b] > g.d.gdp[a] * B.INTEGRATE_GDP) return `Economia grande demais para integrar (máx. ${B.INTEGRATE_GDP * 100}% da sua)`;
+  if (s.integAt !== undefined && g.s.month - s.integAt < B.INTEGRATE_GAP) return `Integração anterior ainda em curso (faltam ${B.INTEGRATE_GAP - g.s.month + s.integAt} meses)`;
   if (s.stab < 50) return 'Sua estabilidade precisa ser ao menos 50';
   if (warsOf(g, b).length) return 'O país está em guerra';
   if (s.treasury < integrateCost(g, b)) return 'Tesouro insuficiente';
@@ -158,21 +172,21 @@ export function canIntegrate(g: Game, a: CountryId, b: CountryId): string | null
 export function integrate(g: Game, a: CountryId, b: CountryId): string | null {
   const e = canIntegrate(g, a, b); if (e) return e;
   g.s.c[a].treasury -= integrateCost(g, b); g.s.c[a].stab -= 6;
-  absorb(g, a, b, 60);
-  g.s.c[a].threat += 4;
+  const big = g.d.e[b] / g.d.total; absorb(g, a, b, 60); g.s.c[a].integAt = g.s.month;
+  g.s.c[a].threat = Math.min(100, g.s.c[a].threat + 5 + clamp(big * 350, 0, 15));
   event(g, 'influencia', [a, b], `Integração pacífica ${de(b)} ${ao(a)}`, 70);
   return null;
 }
 /** Transfere todos os territórios de b para a (guerra ou integração). A identidade geográfica fica intacta. */
 export function absorb(g: Game, a: CountryId, b: CountryId, integ: number) {
   const s = g.s, B0 = s.c[b];
-  for (const t of g.d.own[b]) { s.t[t].owner = a; s.t[t].integ = Math.min(s.t[t].integ, integ); if (integ < 50) s.t[t].gdp *= 0.85; }
+  for (const t of g.d.own[b]) { s.t[t].owner = a; if (integ >= 50) s.t[t].peace = true; else delete s.t[t].peace; s.t[t].integ = Math.min(s.t[t].integ, integ); if (integ < 50) s.t[t].gdp *= 0.85; }
   const o = C[a]; if (o) for (const t of g.d.own[b]) if (t === a) s.t[t].integ = 100;
   s.c[a].treasury += Math.max(0, B0.treasury) * 0.5;
   for (const q of ['arm', 'air', 'bat', 'nav'] as const) { s.c[a].army[q] += B0.army[q] * (integ >= 50 ? 0.7 : 0.15); B0.army[q] = 0; }
   B0.alive = false; B0.patron = null; B0.bond = null; B0.queue = []; B0.treasury = 0;
   s.treaties = s.treaties.filter((t) => t.a !== b && t.b !== b);
-  for (const m of [s.sanctions, s.infl, s.inflCd, s.invest]) for (const k in m) if (k.startsWith(b + '>') || k.endsWith('>' + b)) delete m[k];
+  for (const m of [s.sanctions, s.infl, s.inflCd, s.invest]) for (const k in m) if (k.startsWith(b + '>') || k.slice(4, 7) === b) delete m[k];
   for (const w of s.wars) { w.attAllies = w.attAllies.filter((x) => x !== b); w.defAllies = w.defAllies.filter((x) => x !== b); }
   s.wars = s.wars.filter((w) => w.att !== b && w.def !== b);
   s.offers = s.offers.filter((x) => x.from !== b);
@@ -202,6 +216,7 @@ export function verdict(g: Game, t: 'trade' | 'nap' | 'ally', from: CountryId, t
     f.push({ n: 'Exigência', v: -10 });
   } else if (t === 'nap') {
     f.push({ n: his > mine ? 'Você é mais forte' : 'Você não é ameaça', v: Math.round(clamp(Math.log2((his + 1) / (mine + 1)) * 6, -12, 16)) });
+    if (g.d.adj[to].has(from) && r < 0) f.push({ n: 'Vizinho hostil', v: -10 });
     f.push({ n: 'Exigência', v: -4 });
   } else {
     const foes = enemiesOf(g, from).size;
@@ -222,6 +237,7 @@ export function canPropose(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b
 export function blocked(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: CountryId): string | null {
   if (treaty(g, t, a, b)) return 'Tratado já em vigor';
   if (t === 'nap' && treaty(g, 'ally', a, b)) return 'Vocês já são aliados';
+  if (t === 'nap' && g.s.treaties.filter((x) => x.t === 'nap' && (x.a === a || x.b === a)).length >= B.NAPS) return `Limite de ${B.NAPS} pactos de não agressão`;
   if (atWar(g, a, b)) return 'Países em guerra';
   if (key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions) return 'Há sanção em vigor';
   if (t === 'trade' && g.d.trade[a].length >= slots(g, a)) return `Limite de ${slots(g, a)} acordos comerciais`;
@@ -259,7 +275,7 @@ export function drop(g: Game, t: TreatyType, a: CountryId, b: CountryId) {
 export const BREAK: Record<string, [rel: number, trust: number]> = { trade: [-12, 3], nap: [-30, 15], ally: [-40, 20] };
 export function breakTreaty(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: CountryId): string | null {
   if (!treaty(g, t, a, b)) return 'Tratado inexistente';
-  drop(g, t, a, b);
+  drop(g, t, a, b); if (t !== 'trade' && !treaty(g, 'truce', a, b)) sign(g, 'truce', a, b, 3); // aviso prévio: ninguém rompe e ataca no mesmo mês
   motive(g, a, b, BREAK[t][0], 'Tratado rompido');
   g.s.c[a].trust = Math.max(0, g.s.c[a].trust - BREAK[t][1]);
   event(g, 'tratado', [a, b], `Ruptura ${de(a)} com ${o(b)}: ${TREATY_NAME[t].toLowerCase()}`, 25);
@@ -294,7 +310,7 @@ export function liftSanction(g: Game, a: CountryId, b: CountryId): string | null
 export const giftCost = (g: Game, b: CountryId) => Math.max(2, investCost(g, b, b, 0) * 0.35);
 export function canGift(g: Game, a: CountryId, b: CountryId): string | null {
   if (atWar(g, a, b)) return 'Países em guerra';
-  if (g.s.motives.some((m) => m.why === 'Ajuda externa' && ((m.a === a && m.b === b) || (m.a === b && m.b === a)) && m.v > 14)) return 'Ajuda recente; aguarde';
+  if (g.s.motives.some((m) => m.why === 'Ajuda externa' && ((m.a === a && m.b === b) || (m.a === b && m.b === a)) && m.v >= 7)) return 'Ajuda recente; aguarde';
   if (g.s.c[a].treasury < giftCost(g, b)) return 'Tesouro insuficiente';
   if (g.s.c[a].pi < GIFT_PI) return 'Pontos de influência insuficientes';
   return null;

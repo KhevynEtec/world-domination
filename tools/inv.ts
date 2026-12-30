@@ -1,8 +1,6 @@
-import { derive, type Game, atWar, treaty, rel, warsOf, clientsOf, alliesOf, sideOf, key } from '../src/core/game';
-import { newGame } from '../src/core/newgame';
-import { advance } from '../src/core/turn';
-import { IDS, TERRITORIES, C } from '../src/core/world';
-import { slots, canInvest, invest, buy, maxBuy } from '../src/economy/economy';
+import { derive, type Game, atWar, treaty, warsOf, clientsOf, sideOf, key } from '../src/core/game';
+import { IDS, TERRITORIES } from '../src/core/world';
+import { invest, buy, maxBuy } from '../src/economy/economy';
 import * as W from '../src/military/war';
 import * as D from '../src/politics/politics';
 import { answerOffer } from '../src/ai/ai';
@@ -31,7 +29,7 @@ export function check(g: Game, tag: string) {
   for (const w of s.wars) { const A = [w.att, ...w.attAllies], B = [w.def, ...w.defAllies]; for (const x of [...A, ...B]) { if (!s.c[x].alive) hit('morto em guerra', x); if (!w.orders[x]) hit('guerra sem ordem', x); }
     if (new Set([...A, ...B]).size !== A.length + B.length) hit('país repetido na guerra', [...A, '|', ...B].join()); const k = [w.att, w.def].sort().join(); if (lead.has(k)) hit('guerra duplicada', k); lead.add(k);
     for (const x of B) for (const y of B) if (x < y && atWar(g, x, y)) hit('codefensores inimigos entre si', `${x}-${y} def ${w.def}`); }
-  for (const m of ['sanctions', 'infl', 'inflCd', 'invest'] as const) for (const k in s[m]) if (!s.c[k.slice(0, 3)].alive || !s.c[k.slice(4)].alive) hit(m + ' com morto', k);
+  for (const m of ['sanctions', 'infl', 'inflCd', 'invest'] as const) for (const k in s[m]) if (!s.c[k.slice(0, 3)].alive || !s.c[k.slice(4, 7)].alive) hit(m + ' com morto', k);
   for (const o of s.offers) { if (o.war !== undefined && !s.wars.some((w) => w.id === o.war)) hit('oferta de guerra extinta', o.t); if (!s.c[o.from].alive) hit('oferta de morto', o.t); if (['trade','nap','ally'].includes(o.t)) { if (atWar(g, o.from, s.player)) hit('oferta válida em guerra', o.t + o.from); if (treaty(g, o.t as any, o.from, s.player)) hit('oferta de tratado já em vigor', o.t); if (o.t !== 'white' && (key(o.from, s.player) in s.sanctions || key(s.player, o.from) in s.sanctions)) hit('oferta com sanção', o.t + o.from); } }
   const d = derive(s); for (const id of IDS) if (Math.abs(d.e[id] - g.d.e[id]) > 1e-6 || d.own[id].length !== g.d.own[id].length || [...d.trade[id]].sort().join() !== [...g.d.trade[id]].sort().join()) hit('d velho ao fim do mês', id);
   if (!s.c[s.player].alive) hit('jogador morto', s.player);

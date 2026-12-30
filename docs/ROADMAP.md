@@ -3,16 +3,21 @@
 Seleção de país, mapa com 5 modos, economia, compras, guerras com frentes e paz, diplomacia, influência, sanções, política interna, IA para todos, três vitórias, histórico, salvamento, exportação por texto, celular em pé e deitado, computador, teclado.
 
 ## Pronto (0.3)
-Recursos naturais (exploração, prospecção, preços, camada no mapa), painel em três alturas, resumo do mês, sugestão do próximo passo, loja em cartões, correções da revisão independente.
+Recursos naturais (exploração, prospecção, preços, camada no mapa), painel em três alturas, resumo do mês, sugestão do próximo passo, loja em cartões, correções da revisão independente: integração pacífica limitada, coalizões contra agressores, reserva defensiva, pactos limitados, omissão com custo, independência negociada.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |
 |---|---|
-| Econômico | Brasil vence no mês 83 a 85 |
-| Diplomático | Brasil no mês 166 a 187; Luxemburgo no mês 142 a 161 |
-| Militar | Estados Unidos no mês 73 a 80; Brasil em 1 de 2 sementes (mês 181); Nigéria em nenhuma até o mês 200 |
+| Econômico | Brasil vence no mês 75 a 88; Estados Unidos no mês 73. Um robô mais agressivo fecha entre 67 e 72 |
+| Diplomático | Brasil no mês 156 a 189; Luxemburgo no mês 121 a 137 |
+| Militar | Estados Unidos no mês 77 a 111; Brasil no mês 124 a 180; Nigéria em nenhuma até o mês 200 |
 
 Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depende da diplomacia; a vitória militar ou econômica com ele ainda não foi demonstrada.
+
+## Limites conhecidos
+- Vitória econômica ainda é a mais rápida e quase sem oposição militar: rivais reagem com relação pior e sanções.
+- Vaticano e Nauru não vencem por nenhum caminho nos testes; a escolha de país avisa.
+- Anexar segue menos vantajoso que associar e integrar.
 
 ## A seguir
 1. Testar em celular real (Safari e Chrome): desempenho, gestos, leitura.

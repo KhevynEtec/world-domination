@@ -28,7 +28,7 @@ export type Arsenal = Record<Eq, number>;
 export type Profile = 'exp' | 'eco' | 'dip' | 'def' | 'equ';
 
 /** ex: níveis de exploração abertos na partida; found: jazidas descobertas. Omitidos quando vazios. */
-export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number; ex?: Rich; found?: Rich }
+export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number; ex?: Rich; found?: Rich; peace?: boolean } // peace: integrado sem guerra
 export interface Project { c: CountryId; t: TerritoryId; d: Dep | null; end: number } // d null: prospecção
 export interface Budget { inv: number; soc: number; dip: number; mil: number } // níveis 0..4 (mil: 0..2)
 export interface Delivery { eq: Eq; n: number; month: number }
@@ -37,7 +37,7 @@ export interface CountryState {
   army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
   exh: number; threat: number; trust: number; pi: number;
   patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
-  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number;
+  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number;
 }
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
 export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }
@@ -62,7 +62,7 @@ export interface GameState {
   rel: number[]; motives: Motive[]; treaties: Treaty[];
   sanctions: Record<string, number>; // 'A>B' -> mês de início
   infl: Record<string, number>; // 'A>B' -> 0..100
-  inflCd: Record<string, number>; // espera por alvo
+  inflCd: Record<string, number>; // espera por alvo: "AAA>BBB" missão, "AAA>BBB#" obras de investimento
   invest: Record<string, number>; // 'A>B' -> nível 1..3
   projects: Project[]; prices: number[]; // preço mundial por jazida, 1 = normal
   wars: War[]; events: GameEvent[]; offers: Offer[]; nextId: number;

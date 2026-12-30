@@ -63,25 +63,26 @@ export function likelyDefenders(g: Game, a: CountryId, b: CountryId): CountryId[
   }
   return list;
 }
-export function declareWar(g: Game, a: CountryId, b: CountryId): string | null {
+export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, partners: CountryId[] = []): string | null {
   const err = canDeclare(g, a, b); if (err) return err;
-  const s = g.s, why = justification(g, a, b), r = reach(g, a, b)!;
+  const s = g.s, why = cause ?? justification(g, a, b), r = reach(g, a, b)!;
   const defs = likelyDefenders(g, a, b);
   const w: War = {
-    id: s.nextId++, att: a, def: b, attAllies: [], defAllies: defs.filter((x) => x !== s.player), why: why ?? 'Sem justificativa', start: s.month + B.WAR_WARNING, kind: r.kind,
+    id: s.nextId++, att: a, def: b, attAllies: partners, defAllies: defs.filter((x) => x !== s.player), why: why ?? 'Sem justificativa', start: s.month + B.WAR_WARNING, kind: r.kind,
     q: Math.exp((rand(s) - 0.5) * 0.7), bar: 0, delta: 0, orders: {}, fa: 0, fd: 0, lossA: 0, lossD: 0, mark: 0, capit: 0,
   };
   const busy = (c: CountryId) => warsOf(g, c).length;
   w.orders[a] = { pct: busy(a) ? 40 : 70, stance: 'atacar' }; w.orders[b] = { pct: busy(b) ? 50 : 80, stance: 'conter' };
   for (const x of w.defAllies) w.orders[x] = { pct: 35, stance: 'conter' };
+  for (const x of partners) w.orders[x] = { pct: 35, stance: 'atacar' };
   if (s.c[a].patron === b) setPatron(g, a, null, null);
   s.wars.push(w);
-  for (const x of [b, ...w.defAllies]) sever(g, x, a);
+  for (const x of [b, ...w.defAllies]) for (const y of [a, ...partners]) sever(g, y === a ? x : y, y === a ? a : x);
   motive(g, a, b, -40, 'Guerra declarada');
   if (!why) {
     s.c[a].stab = Math.max(0, s.c[a].stab - 10); s.c[a].threat = Math.min(100, s.c[a].threat + 9); s.c[a].trust = Math.max(0, s.c[a].trust - 10);
   } else if (why === 'Hostilidade declarada') s.c[a].threat = Math.min(100, s.c[a].threat + 5);
-  event(g, 'guerra', [a, b, ...w.defAllies], `Guerra ${de(a)} contra ${o(b)} (${(why ?? 'sem justificativa').toLowerCase()})${w.defAllies.length ? '. Em defesa: ' + list(w.defAllies) : ''}`, 60 + Math.min(30, g.d.e[b] / 20));
+  event(g, 'guerra', [a, b, ...w.defAllies, ...partners], `Guerra ${de(a)}${partners.length ? ` com ${list(partners)}` : ''} contra ${o(b)} (${(why ?? 'sem justificativa').toLowerCase()})${w.defAllies.length ? '. Em defesa: ' + list(w.defAllies) : ''}`, 60 + Math.min(30, g.d.e[b] / 20));
   if (defs.includes(s.player)) s.offers.push({ id: s.nextId++, t: 'call', from: b, until: s.month + 2, war: w.id });
   return null;
 }
@@ -114,7 +115,8 @@ export function sideForces(g: Game, w: War) {
   const s = g.s; let fa = 0, fd = 0;
   const share = (c: CountryId) => {
     const mine = warsOf(g, c), tot = mine.reduce((x, y) => x + (y.orders[c]?.pct ?? 0), 0), p = w.orders[c]?.pct ?? 50;
-    return (p / 100) * Math.min(1, 100 / Math.max(1, tot));
+    const home = (c === w.att && w.bar < 0) || (c === w.def && w.bar >= 0); // em casa, parte da reserva também luta
+    return (p / 100) * Math.min(1, 100 / Math.max(1, tot)) + (home ? (Math.max(0, 100 - tot) / 100 / mine.length) * B.RESERVE_DEF : 0);
   };
   for (const c of [w.att, ...w.attAllies]) {
     const r = c === w.att ? reach(g, c, w.def) : { proj: 0.6 };
@@ -132,7 +134,7 @@ export function outlook(r: number): { label: string; lvl: number } {
 export function forecast(g: Game, a: CountryId, b: CountryId) {
   const r = reach(g, a, b), defs = likelyDefenders(g, a, b);
   const fa = attackPower(g, a, b, r?.kind === 'sea') * 0.7 * (r?.proj ?? 0) * (1 - (0.4 * g.s.c[a].exh) / 100);
-  let fd = defensePower(g, b) * 0.8 / (1 + warsOf(g, b).length * 0.5) * (1 - (0.4 * g.s.c[b].exh) / 100);
+  let fd = defensePower(g, b) * 0.9 / (1 + warsOf(g, b).length * 0.5) * (1 - (0.4 * g.s.c[b].exh) / 100);
   for (const c of defs) fd += helpForce(g, c, a, b, 0.35);
   return { ratio: fa / (fd + 0.5) / threatShield(g, a), fa, fd, defs, reach: r };
 }
@@ -215,6 +217,7 @@ export function revive(g: Game, c: CountryId, from: CountryId) {
   x.army = { arm: 0, air: 0, bat: 0, nav: 0 };
   const base = Math.sqrt(s.t[c].gdp) * 1.2; x.army.arm = base * 0.6; x.army.bat = base;
   for (const w of s.wars) { if (w.att === c || w.def === c) s.wars = s.wars.filter((y) => y !== w); }
+  delete s.t[c].peace;
   g.d.own[from] = g.d.own[from].filter((t) => t !== c); g.d.own[c] = [c]; g.d.alive.push(c); g.d.alive.sort();
   sign(g, 'truce', c, from, B.TRUCE);
 }

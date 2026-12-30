@@ -10,7 +10,7 @@ O ano aparece ao lado de cada PIB e população na ficha do país. Dados mais an
 
 **Estimativas de PIB:** Taiwan (2024), Coreia do Norte (2023), Somalilândia e Chipre do Norte (2013). **Valor de jogo:** Vaticano.
 **Calculado:** área, a partir da geometria simplificada; difere da oficial.
-**Valores de jogo, não medidas:** recursos, forças militares, estabilidade, relações, votos, perfis e dificuldade.
+**Valores de jogo, não medidas:** recursos, jazidas naturais (tipo e riqueza escolhidos à mão em `src/core/deposits.ts`), preços, forças militares, estabilidade, relações, votos, perfis e dificuldade.
 
 ## Fronteiras
 Simplificadas da base Natural Earth, que retrata o controle de fato. Não expressam posição política nem reconhecimento de soberania. Taiwan, Kosovo, Palestina, Somalilândia e Chipre do Norte são jogáveis por esse critério.

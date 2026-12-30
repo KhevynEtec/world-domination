@@ -30,6 +30,12 @@ Dez jazidas: petróleo, gás, carvão, ferro, cobre, lítio, terras raras, ouro,
 Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por isso:
 - **Reservas:** caixa acima de 12 meses de receita perde 4% do excedente por mês.
 - **Investimento externo:** tem teto ligado à economia própria e à dos associados.
+- **Obras no exterior:** 6 meses entre níveis de investimento no mesmo país.
+- **Integração sem guerra:** alvo de até 5% do seu PIB, 36 meses de vínculo, 18 meses entre uma e outra, ameaça proporcional ao tamanho. Não conta para a vitória militar.
+- **Coalizão:** quem chega a 55 de ameaça, ou está perto de vencer e também assusta, pode sofrer ataque conjunto de potências, com 24 meses de fôlego. Líder pacífico sofre desgaste e sanções.
+- **Reserva:** em solo próprio, metade da força não alocada também defende.
+- **Pactos e omissão:** até 4 pactos de não agressão; romper dá 3 meses de aviso. Dilema sem resposta custa estabilidade e influência.
+- **Vassalo:** não vence pela economia; após 24 meses pode negociar a independência.
 - **Arsenal:** tem teto ligado à base inicial do país, ao seu crescimento e a territórios integrados. O que passar do teto quase não soma força.
 - **Dívida:** derruba a estabilidade de 4 a 20 pontos. Acima de 3 meses de receita, proíbe declarar guerra e faz a tropa debandar; aos 9, leva à insolvência.
 - **Ocupação:** país pequeno demora até 5 vezes mais para integrar um grande e sofre mais instabilidade.

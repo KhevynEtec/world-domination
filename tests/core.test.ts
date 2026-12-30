@@ -75,3 +75,19 @@ describe('recursos naturais', () => {
   it('explorar custa, demora e passa a render', () => { const g = newGame('BRA', 1); g.s.c.BRA.treasury = 500; const x = sites(g, 'BRA').find((y) => y.lvl < 3)!, m = exploitMonths(x); expect(exploit(g, 'BRA', x.t, x.d)).toBeNull(); expect(g.s.c.BRA.treasury).toBeLessThan(500); expect(canExploit(g, 'BRA', x.t, x.d)).toMatch(/andamento/); for (let i = 0; i < m; i++) advance(g); expect(level(g, x.t, x.d)).toBe(x.lvl + 1); });
   it('a jazida muda de dono com o território', () => { const g = newGame('BRA', 1), n = sites(g, 'BRA').length; D.absorb(g, 'BRA', 'BOL', 60); expect(sites(g, 'BRA').length).toBeGreaterThan(n); expect(sites(g, 'BOL').length).toBe(0); });
 });
+describe('brechas achadas pelo revisor independente', () => {
+  const tie = (g: Game, b: string, m = 60) => { const x = g.s.c[b]; D.setPatron(g, b, 'USA', 'assoc'); g.s.infl[`USA>${b}`] = 100; g.s.month = m; x.bondSince = 0; g.s.c.USA.treasury = 1e5; g.s.c.USA.pi = 40; };
+  it('integração sem guerra não engole potência e tem intervalo', () => {
+    const g = newGame('USA', 1); tie(g, 'JPN'); expect(D.canIntegrate(g, 'USA', 'JPN')).toMatch(/grande demais/);
+    tie(g, 'PAN'); tie(g, 'CRI'); expect(D.integrate(g, 'USA', 'PAN')).toBeNull(); expect(g.s.t.PAN.peace).toBe(true); expect(D.canIntegrate(g, 'USA', 'CRI')).toMatch(/em curso/);
+  });
+  it('ajuda não se repete no mesmo mês', () => { const g = newGame('BRA', 1); g.s.c.BRA.treasury = 1e4; expect(D.gift(g, 'BRA', 'BOL')).toBeNull(); expect(D.canGift(g, 'BRA', 'BOL')).toMatch(/recente/); });
+  it('investir de novo no mesmo país exige esperar as obras', () => { const g = newGame('USA', 1); g.s.c.USA.treasury = 1e5; expect(invest(g, 'USA', 'MEX')).toBeNull(); expect(canInvest(g, 'USA', 'MEX')).toMatch(/Obras/); g.s.month += 6; expect(canInvest(g, 'USA', 'MEX')).toBeNull(); });
+  it('pactos têm limite e romper dá aviso antes da guerra', () => {
+    const g = newGame('BRA', 1); g.s.c.BRA.pi = 40; for (const c of ['ARG', 'URY', 'PRY', 'BOL']) D.sign(g, 'nap', c, 'BRA'); expect(D.canPropose(g, 'nap', 'BRA', 'PER')).toMatch(/Limite/);
+    expect(D.breakTreaty(g, 'nap', 'BRA', 'BOL')).toBeNull(); expect(canDeclare(g, 'BRA', 'BOL')).not.toBeNull();
+  });
+  it('dilema ignorado tem custo', () => { const g = newGame('BRA', 1), run1 = (d: boolean) => { const h = newGame('BRA', 1); if (d) h.s.offers.push({ id: 9001, t: 'dilemma', from: 'BRA', until: h.s.month, d: 0 }); advance(h); advance(h); return h.s.c.BRA.stab; }; expect(g.s.month).toBe(0); expect(run1(true)).toBeLessThan(run1(false) - 2); });
+  it('agressor temido enfrenta guerra ou sanções', () => { const g = newGame('BRA', 1); let hits = 0; const seen = new Set<number>(); for (let i = 0; i < 90; i++) { g.s.c.BRA.threat = 100; advance(g); for (const w of g.s.wars) if (w.def === 'BRA' && !seen.has(w.id)) { seen.add(w.id); hits++; } } expect(hits + Object.keys(g.s.sanctions).filter((k) => k.endsWith('>BRA')).length).toBeGreaterThan(0); });
+  it('vassalo pode negociar a independência', () => { const g = newGame('BRA', 1), x = g.s.c.BRA; D.setPatron(g, 'BRA', 'USA', 'vassal'); expect(D.canFree(g, 'BRA')).toMatch(/24 meses/); g.s.month += 30; x.stab = 70; x.pi = 30; x.treasury = 1e4; expect(D.buyFreedom(g, 'BRA')).toBeNull(); expect(x.patron).toBeNull(); });
+});

@@ -72,7 +72,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
     acts.push({ id: 'inf', title: 'Missão de influência', cost: `${D.inflCost(g, id)} pontos de influência`, chip: { t: '+' + nf(D.inflGain(g, p, id)), ok: true }, info: `Sua influência: ${nf(i)}. Com 50 e boa relação, vira Estado associado e soma ${D.votes(g, id)} votos ao seu mandato.`, err: D.canInfluence(g, p, id), cta: 'Enviar missão', go: () => store.act((x) => D.influence(x, p, id), 'Influência ampliada') });
     const lvl = g.s.invest[key(p, id)] ?? 0;
     acts.push({ id: 'inv', title: lvl ? `Investir mais (nível ${lvl} de 3)` : 'Investir no país', cost: `${cr(investCost(g, p, id, Math.min(lvl, 2)))} Cr`, info: `Rende todo mês, aumenta influência e cria dependência. Hoje ${nf(dep * 100)}% da economia ${art(id) === name(id) ? 'de ' + name(id) : 'd' + art(id)} depende de você; com 25% o país conta para a vitória econômica.`, err: canInvest(g, p, id), cta: 'Investir', go: () => store.act((x) => invest(x, p, id), 'Investimento feito') });
-    acts.push({ id: 'gift', title: 'Enviar ajuda', cost: `${cr(D.giftCost(g, id))} Cr e ${D.GIFT_PI} ponto`, info: 'Relação +14, que se desfaz com o tempo.', err: D.canGift(g, p, id), cta: 'Enviar ajuda', go: () => store.act((x) => D.gift(x, p, id), 'Ajuda enviada') });
+    acts.push({ id: 'gift', title: 'Enviar ajuda', cost: `${cr(D.giftCost(g, id))} Cr e ${D.GIFT_PI} ponto`, info: 'Relação +14, que se desfaz com o tempo. Uma ajuda por vez.', err: D.canGift(g, p, id), cta: 'Enviar ajuda', go: () => store.act((x) => D.gift(x, p, id), 'Ajuda enviada') });
     treatyAct('nap', 'Pacto de não agressão', 'Impede guerra entre os dois por 36 meses.');
     treatyAct('ally', 'Aliança defensiva', 'Se um for atacado, o outro é chamado a defender. Aliados somam meio voto ao seu mandato.');
     if (c.patron === p) acts.push({ id: 'int', title: 'Integrar pacificamente', cost: `${cr(D.integrateCost(g, id))} Cr`, info: 'O país passa a fazer parte do seu, sem guerra.', err: D.canIntegrate(g, p, id), cta: 'Integrar', go: () => { if (store.act((x) => D.integrate(x, p, id), 'Integração concluída')) store.select(null); } });
@@ -96,5 +96,5 @@ export function CountryPanel({ id }: { id: CountryId }) {
 }
 export function StartCard({ id }: { id: CountryId }) {
   const { g } = useStore(), d = difficulty(g, id);
-  return <><div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
+  return <>{g.d.e[id] < 6 && <p className="note"><b>Modo sobrevivência.</b> Este país é pequeno demais para vencer pelos três caminhos nos testes. O desafio é durar e crescer.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
 }
