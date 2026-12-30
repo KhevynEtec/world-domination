@@ -1,5 +1,5 @@
 // Todas as constantes de balanceamento. Ajuste aqui, sem mexer nas regras.
-import type { Eq, Profile } from './types';
+import type { Diff, Eq, Profile } from './types';
 export const B = {
   // economia (Cr = créditos de jogo, por mês)
   E_K: 10, BASE: 2, TAX: 0.14, ADMIN: 0.056, ADMIN_EXTRA: 0.02, TRADE: 0.01, TRADE_DECAY: 0.88,
@@ -7,7 +7,7 @@ export const B = {
   INVEST_COST: 0.45, INVEST_RETURN: 0.012, SLOTS: 3, SLOT_E: 150, SLOT_MAX: 8, IMPORT_EXTRA: 0.25,
   // freios contra acúmulo sem fim
   RESERVE_MONTHS: 12, RESERVE_LOSS: 0.04,          // caixa acima de N meses de receita perde valor
-  PORTFOLIO_BASE: 25, PORTFOLIO_E: 9, PORTFOLIO_SPHERE: 3, // teto de investimento externo: economia própria e de associados
+  PORTFOLIO_BASE: 95, PORTFOLIO_E: 10, PORTFOLIO_SPHERE: 3, // teto de investimento externo: economia própria e de associados
   ARMY_CAP: 2.2, ARMY_CONQ: 0.6, ARMY_OVER: 0.65,    // teto de arsenal; o que passa dele quase não soma força
   DEBT_WAR: 3, DEBT_DESERT: 0.02, INSOLV_MONTHS: 9, // dívida em meses de receita
   // recursos naturais
@@ -23,8 +23,18 @@ export const B = {
   PRIDE: 6, PRIDE_MONTHS: 48, // estabilidade ao fundar uma nação
   QUIET_NO: 24, QUIET_LATE: 12, IDLE_HINT: 5, // meses sem repetir proposta recusada ou ignorada; meses de receita parados que viram sugestão
   FOCUS_GAP: 3, FOCUS_AGAIN: 24, // meses entre focos e até repetir o mesmo
+  BID_FROM: 30, BID_LEAD: 0.4, BID_SAFE: 40, BID_AGAIN: 36, // disputa por parceiros: primeiro mês, progresso econômico que a provoca, influência que protege, meses de sossego depois de cobrir
+  LEAD_SMALL: 15, DEP_INFL: 50, // porte que qualquer país consegue liderar; influência que ajuda a criar dependência
   // vitórias
-  V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 160, AI_RUSH_TO: 310, AI_GOAL: 2.4, DEP: 0.25,
+  V_MIL_SHARE: 0.118, V_MIL_MONTHS: 6, V_ECO_MONTHS: 24, V_ECO_DEPS: 14, V_ECO_DEPS_MIN: 8, V_ECO_MIN_MONTH: 84, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 160, AI_RUSH_TO: 310, AI_GOAL: 2.4, DEP: 0.25,
+};
+/** O que cada dificuldade muda. Tudo o que está aqui aparece escrito para quem joga: nada de vantagem escondida.
+ * income: receita do jogador. goal: metas de vitória do jogador. fear: soma ao limite de ameaça que provoca coalizão.
+ * bid: meses mínimos entre disputas por parceiros. rush: velocidade dos rivais na corrida pela vitória. */
+export const DIFF: Record<Diff, { name: string; desc: string; income: number; goal: number; fear: number; bid: number; rush: number }> = {
+  facil: { name: 'Fácil', desc: 'Receita 15% maior e metas de vitória 15% menores. O mundo demora mais a se unir contra você.', income: 1.15, goal: 0.85, fear: 10, bid: 14, rush: 0.7 },
+  normal: { name: 'Normal', desc: 'Você e os rivais seguem as mesmas regras de receita.', income: 1, goal: 1, fear: 0, bid: 8, rush: 1 },
+  dificil: { name: 'Difícil', desc: 'Receita 10% menor e metas 10% maiores. Rivais disputam seus parceiros e se unem contra você mais cedo.', income: 0.9, goal: 1.1, fear: -8, bid: 5, rush: 1.3 },
 };
 export const RES_NAMES = ['Energia', 'Alimentos', 'Minerais', 'Tecnologia'] as const;
 export interface EqDef { id: Eq; name: string; cost: number; atk: number; def: number; keep: number; months: number; desc: string }

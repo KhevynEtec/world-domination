@@ -4,6 +4,7 @@ import { IDS, TERRITORIES } from '../src/core/world';
 import { invest, buy, maxBuy } from '../src/economy/economy';
 import * as W from '../src/military/war';
 import * as D from '../src/politics/politics';
+import { answerBid } from '../src/ai/pressure';
 import { answerOffer } from '../src/ai/ai';
 import { answerDilemma } from '../src/politics/internal';
 export const bad = new Map<string, { n: number; ex: string }>();
@@ -40,7 +41,7 @@ export function check(g: Game, tag: string) {
 export function player(g: Game, r: () => number, war: number) {
   const p = g.s.player, S = g.s, act = (f: () => any) => { const e = f(); g.d = derive(g.s); return e; }; if (!S.c[p].alive) return;
   const pick = () => g.d.alive[Math.floor(r() * g.d.alive.length)];
-  for (const o of [...S.offers]) if (r() < 0.6) act(() => { if (o.t === 'dilemma') { answerDilemma(g, o.d!, r() < 0.5 ? 0 : 1); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'call') { W.joinWar(g, p, o.war!, r() < 0.7); S.offers = S.offers.filter((z) => z.id !== o.id); } else answerOffer(g, o, r() < 0.8); });
+  for (const o of [...S.offers]) if (r() < 0.6) act(() => { if (o.t === 'dilemma') { answerDilemma(g, o.d!, r() < 0.5 ? 0 : 1); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'call') { W.joinWar(g, p, o.war!, r() < 0.7); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'bid') answerBid(g, o, r() < 0.5); else answerOffer(g, o, r() < 0.8); });
   for (const q of ['arm', 'air', 'bat', 'nav'] as const) { const n = maxBuy(g, p, q); if (n && r() < 0.7) act(() => buy(g, p, q, Math.ceil(n / 3))); }
   for (let i = 0; i < 12; i++) { const x = pick(); if (x === p || atWar(g, p, x)) continue; const k = r();
     act(() => k < .2 ? D.propose(g, 'trade', p, x) : k < .3 ? D.propose(g, 'nap', p, x) : k < .45 ? D.propose(g, 'ally', p, x) : k < .7 ? D.influence(g, p, x) : k < .8 ? invest(g, p, x) : k < .85 ? D.sanction(g, p, x) : k < .9 ? D.liftSanction(g, p, x) : D.gift(g, p, x)); }

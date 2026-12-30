@@ -1,3 +1,4 @@
+import { GameOptions } from './settings';
 import { type ReactNode, useState } from 'react';
 import { B, PROFILE, RES_NAMES } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, key, rel, sideOf, sizeOf, treaty } from '../core/game';
@@ -105,5 +106,5 @@ export function CountryPanel({ id }: { id: CountryId }) {
 }
 export function StartCard({ id }: { id: CountryId }) {
   const { g } = useStore(), d = difficulty(g, id);
-  return <><ProvinceNote id={id} />{g.d.e[id] < 6 && <p className="note"><b>Modo sobrevivência.</b> Este país é pequeno demais para vencer pelos três caminhos nos testes. O desafio é durar e crescer.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><CanForm id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
+  return <><GameOptions /><ProvinceNote id={id} />{g.d.e[id] < 6 && <p className="note"><b>País minúsculo.</b> As metas são menores para você, e o caminho viável é o comércio: poucos parceiros, muita influência em cada um. Pela força, é sobreviver.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><CanForm id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
 }

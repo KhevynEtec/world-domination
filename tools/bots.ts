@@ -6,12 +6,13 @@ import { applyTerm, canDeclare, canTerm, declareWar, forecast, proposePeace } fr
 import { canInfluence, canIntegrate, canPropose, infl, inflCost, influence, integrate, propose, verdict, votes } from '../src/politics/politics';
 import { answerDilemma } from '../src/politics/internal';
 import { FOCI, canFocus, setFocus } from '../src/politics/focus';
+import { answerBid } from '../src/ai/pressure';
 import { power } from '../src/military/power';
 export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'farm';
 function common(g: Game) {
   if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
-  for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, 0); g.s.offers = g.s.offers.filter((y) => y !== o); }
+  for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, 0); if (o.t === 'bid') { answerBid(g, o, x.treasury > (o.n ?? 0) * 1.5); continue; } g.s.offers = g.s.offers.filter((y) => y !== o); }
   if (g.d.trade[p].length < slots(g, p)) { const b = g.d.alive.filter((o) => o !== p && !canPropose(g, 'trade', p, o) && verdict(g, 'trade', p, o).score >= 0).sort((a, c) => tradeValue(g, p, c) - tradeValue(g, p, a))[0]; if (b) propose(g, 'trade', p, b); }
   x.budget = { inv: 2, soc: x.stab < 55 ? 4 : 3, dip: 1, mil: 1 };
   if (ledger(g, p).net < 0) x.budget.inv = 0;
@@ -26,7 +27,7 @@ export const bots: Record<Bot, (g: Game) => void> = {
       const c = g.d.alive.filter((o) => o !== p && dependence(g, o, p) < 0.26 && !canInvest(g, p, o) && investCost(g, p, o, g.s.invest[key(p, o)] ?? 0) < x.treasury - ledger(g, p).revenue).sort((a, b) => (dependence(g, b, p) - dependence(g, a, p)) * 3 || g.d.e[b] - g.d.e[a])[0];
       if (c) invest(g, p, c);
     }
-    const t = g.d.alive.filter((o) => o !== p && !canInfluence(g, p, o) && rel(g, p, o) < 20).slice(0, 1)[0]; if (t && x.pi > 20) influence(g, p, t);
+    const near = (o: string) => dependence(g, o, p) + (infl(g, p, o) >= 50 ? -1 : infl(g, p, o) / 200), t = g.d.alive.filter((o) => o !== p && !canInfluence(g, p, o) && infl(g, p, o) < 60 && dependence(g, o, p) > 0.09).sort((a, b) => near(b) - near(a))[0]; if (t && x.pi > 12) influence(g, p, t); // influência segura parceiros e soma dependência
   },
   dip(g) {
     common(g); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;

@@ -1,5 +1,5 @@
 // Coalizão contra quem assusta o mundo. A IA decide e a tela avisa com as mesmas funções: o aviso nunca promete outra regra.
-import { B, PROFILE } from '../core/balance';
+import { B, DIFF, PROFILE } from '../core/balance';
 import { type Game, event, rel, treaty, warsOf } from '../core/game';
 import { o as art } from '../core/text';
 import type { CountryId } from '../core/types';
@@ -28,7 +28,7 @@ export function alarms(g: Game, hunted: (o: CountryId) => boolean) {
   for (const o of g.d.alive) {
     const x = g.s.c[o];
     if (hunted(o)) { if (x.alarm === undefined) { x.alarm = g.s.month; if (o === g.s.player) event(g, 'politica', [o], `Potências discutem uma coalizão contra ${art(o)}`, 80); } }
-    else if (x.alarm !== undefined && x.threat < B.COALITION - 5) delete x.alarm;
+    else if (x.alarm !== undefined && x.threat < baseLimit(g, o) - 5) delete x.alarm;
   }
 }
 
@@ -36,13 +36,14 @@ export interface Risk {
   level: 'low' | 'mid' | 'high'; threat: number; limit: number; near: boolean; // near: o limite caiu porque a vitória está perto
   from: number; heads: CountryId[]; pals: CountryId[]; wary: CountryId[]; // from: mês em que o ataque passa a ser possível
 }
-/** Limite de ameaça que provoca coalizão: menor para quem está quase vencendo. */
-export const limitOf = (g: Game, p: CountryId) => (g.s.month > 24 && best(g, p) >= 0.9 ? B.COALITION_NEAR : B.COALITION);
+/** Limite de ameaça que provoca coalizão: menor para quem está quase vencendo, e muda com a dificuldade só para o jogador. */
+export const baseLimit = (g: Game, p: CountryId) => B.COALITION + (p === g.s.player ? DIFF[g.s.diff ?? 'normal'].fear : 0);
+export const limitOf = (g: Game, p: CountryId) => (g.s.month > 24 && best(g, p) >= 0.9 ? B.COALITION_NEAR : baseLimit(g, p));
 export function risk(g: Game, p: CountryId): Risk {
   const s = g.s, threat = s.c[p].threat, limit = limitOf(g, p), from = Math.max(s.month + 1, opens(g, p)), then = threat - B.THREAT_DECAY * (from - s.month - 1), top = g.d.rank.slice(0, 20).filter((c) => c !== p && s.c[c].alive);
   const heads: CountryId[] = [], pals = new Set<CountryId>();
   if (then >= limit) for (const c of top) if (fit(g, c) && rel(g, c, p) <= relMax(g, p) && !canDeclare(g, c, p)) { const x = plan(g, c, p); if (x.strong) { heads.push(c); x.pals.forEach((y) => pals.add(y)); } }
   const wary = top.filter((c) => rel(g, c, p) < -10 && !s.c[c].patron && free(g, c, p)).sort((a, b) => rel(g, a, p) - rel(g, b, p));
-  return { level: then >= limit ? 'high' : threat >= 40 || threat >= limit ? 'mid' : 'low', threat, limit, near: limit < B.COALITION, from, heads, pals: [...pals].filter((y) => !heads.includes(y)), wary: wary.slice(0, 5) };
+  return { level: then >= limit ? 'high' : threat >= 40 || threat >= limit ? 'mid' : 'low', threat, limit, near: limit < baseLimit(g, p), from, heads, pals: [...pals].filter((y) => !heads.includes(y)), wary: wary.slice(0, 5) };
 }
 export const calmIn = (r: Risk) => Math.max(1, Math.ceil((r.threat - r.limit) / B.THREAT_DECAY + 0.01));

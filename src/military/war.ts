@@ -222,7 +222,7 @@ export type Term = 'white' | 'reparation' | 'cede' | 'vassal' | 'annex' | 'liber
 export const TERM_NAME: Record<Term, string> = { white: 'Paz sem vencedores', reparation: 'Exigir indenização', cede: 'Ficar com províncias', vassal: 'Tornar vassalo', annex: 'Anexar', liberate: 'Libertar territórios' };
 export const TERM_DESC: Record<Term, string> = {
   white: 'Encerra a guerra; nada muda.', reparation: '15% da receita por 24 meses.', cede: 'Você escolhe quais ocupadas ficam com você ou com aliados. O resto volta.', vassal: 'O país continua existindo, paga 12% da receita e obedece.',
-  annex: 'Todos os territórios passam a você. Ocupar custa caro, gera revoltas e assusta o mundo.', liberate: 'Os países que ele conquistou voltam a ser independentes.',
+  annex: 'Tudo passa a você: terras, jazidas, metade do tesouro e parte das armas. Conta por inteiro para a vitória militar. Ocupar custa caro, gera revoltas e assusta o mundo.', liberate: 'Os países que ele conquistou voltam a ser independentes.',
 };
 const TERM_COST: Record<Term, number> = { white: 14, reparation: 38, cede: 32, vassal: 78, annex: 118, liberate: 45 };
 /** Países extintos cujos territórios natais estão com c. */
@@ -276,7 +276,7 @@ export function applyTerm(g: Game, w: War, by: CountryId, term: Term, sp?: Split
   if (term === 'cede') { cede(g, by, foe, pals, parts); X.stab = Math.min(100, X.stab + 4); }
   if (term === 'vassal') { setPatron(g, foe, by, 'vassal'); X.stab = Math.min(100, X.stab + 6); s.infl[key(by, foe)] = 60; s.c[foe].exh *= 0.5; fear(10); event(g, 'paz', [by, foe], `Rendição ${de(foe)}: país vira vassalo ${de(by)}`, 65); }
   if (term === 'liberate') { for (const c of captives(g, foe)) { revive(g, c, foe); motive(g, by, c, 50, 'Libertador'); event(g, 'paz', [by, c, foe], `Independência ${de(c)} restaurada pela vitória ${de(by)}`, 60); } X.threat = Math.max(0, X.threat - 20); }
-  if (term === 'annex') { const e = g.d.e[foe]; absorb(g, by, foe, 0); fear(13 + clamp((e / g.d.total) * 350, 0, 22)); event(g, 'guerra', [by, foe], `Anexação ${de(foe)} ${ao(by)}`, 85); }
+  if (term === 'annex') { const e = g.d.e[foe]; absorb(g, by, foe, 0); fear(11 + clamp((e / g.d.total) * 350, 0, 20)); event(g, 'guerra', [by, foe], `Anexação ${de(foe)} ${ao(by)}`, 85); }
   X.exh *= 0.75;
 }
 export function proposePeace(g: Game, w: War, by: CountryId, term: Term, sp?: Split): string | null {

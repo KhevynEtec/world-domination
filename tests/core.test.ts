@@ -16,7 +16,7 @@ import { flagOf, name } from '../src/core/world';
 import flagIx from '../src/data/flags.json';
 import { de } from '../src/core/text';
 import { canForm, form } from '../src/politics/nations';
-import { answerDemand } from '../src/ai/pressure';
+import { answerBid, answerDemand, exposed } from '../src/ai/pressure';
 import { progress } from '../src/core/victory';
 import { advice, firstIncome, goalHint, incomes, startTeach, teachMonth } from '../src/ui/guide';
 import { FOCI, FOCUS, canFocus, done, dropFocus, setFocus } from '../src/politics/focus';
@@ -103,6 +103,18 @@ describe('brechas achadas pelo revisor independente', () => {
     const g = newGame('BRA', 1); g.s.c.BRA.pi = 40; for (const c of ['ARG', 'URY', 'PRY', 'BOL']) D.sign(g, 'nap', c, 'BRA'); expect(D.canPropose(g, 'nap', 'BRA', 'PER')).toMatch(/Limite/);
     expect(D.breakTreaty(g, 'nap', 'BRA', 'BOL')).toBeNull(); expect(canDeclare(g, 'BRA', 'BOL')).not.toBeNull();
   });
+  it('rival disputa parceiro de quem cresce no comércio, e influência ou pagamento seguram', () => {
+    const mk = () => { const g = newGame('BRA', 1); g.s.invest['BRA>ARG'] = 3; g.d = derive(g.s); return g; }, o = { id: 9100, t: 'bid' as const, from: 'USA', on: 'ARG', until: 2, n: 20 };
+    const a = mk(); a.s.offers.push(o); a.s.c.BRA.treasury = 100; expect(answerBid(a, o, true)).toBeNull(); expect(a.s.invest['BRA>ARG']).toBe(3); expect(a.s.c.BRA.treasury).toBe(80); expect(exposed(a)).not.toContain('ARG');
+    const b = mk(); b.s.offers.push(o); expect(answerBid(b, o, false)).toBeNull(); expect(b.s.invest['BRA>ARG']).toBe(2); expect(b.s.invest['USA>ARG']).toBe(1);
+    const c = mk(); expect(exposed(c)).toContain('ARG'); c.s.infl['BRA>ARG'] = 40; expect(exposed(c)).not.toContain('ARG');
+  });
+  it('dificuldade muda receita e metas do jogador, e só dele', () => {
+    const f = newGame('BRA', 1, 'facil'), n = newGame('BRA', 1), d = newGame('BRA', 1, 'dificil');
+    expect(ledger(f, 'BRA').tax).toBeGreaterThan(ledger(n, 'BRA').tax); expect(ledger(d, 'BRA').tax).toBeLessThan(ledger(n, 'BRA').tax); expect(ledger(f, 'ARG').tax).toBe(ledger(n, 'ARG').tax);
+    expect(progress(f, 'BRA').mil.goal).toBeLessThan(progress(n, 'BRA').mil.goal); expect(progress(d, 'USA').mil.goal).toBe(progress(n, 'USA').mil.goal); expect(parse(serialize(d.s)).diff).toBe('dificil');
+  });
+  it('metas acompanham o tamanho do país', () => { const v = progress(newGame('VAT', 1), 'VAT'), b = progress(newGame('BRA', 1), 'BRA'); expect(v.eco.depGoal).toBeLessThan(b.eco.depGoal); expect(v.eco.goal).toBeLessThan(b.eco.goal); });
   it('dilema ignorado tem custo', () => { const g = newGame('BRA', 1), run1 = (d: boolean) => { const h = newGame('BRA', 1); if (d) h.s.offers.push({ id: 9001, t: 'dilemma', from: 'BRA', until: h.s.month, d: 0 }); advance(h); advance(h); return h.s.c.BRA.stab; }; expect(g.s.month).toBe(0); expect(run1(true)).toBeLessThan(run1(false) - 2); });
   it('agressor temido enfrenta guerra ou sanções', () => { const g = newGame('BRA', 1); let hits = 0; const seen = new Set<number>(); for (let i = 0; i < 90; i++) { g.s.c.BRA.threat = 100; advance(g); for (const w of g.s.wars) if (w.def === 'BRA' && !seen.has(w.id)) { seen.add(w.id); hits++; } } expect(hits + Object.keys(g.s.sanctions).filter((k) => k.endsWith('>BRA')).length).toBeGreaterThan(0); });
   it('vassalo pode negociar a independência', () => { const g = newGame('BRA', 1), x = g.s.c.BRA; D.setPatron(g, 'BRA', 'USA', 'vassal'); expect(D.canFree(g, 'BRA')).toMatch(/24 meses/); g.s.month += 30; x.stab = 70; x.pi = 30; x.treasury = 1e4; expect(D.buyFreedom(g, 'BRA')).toBeNull(); expect(x.patron).toBeNull(); });

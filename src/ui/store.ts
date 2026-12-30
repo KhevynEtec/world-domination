@@ -14,14 +14,15 @@ import { autosave, loadSlot, parse } from '../save/save';
 import type { Path } from '../core/types';
 import { incomes, startTeach, teachMonth } from './guide';
 import type { Mode } from '../map/model';
+import { type Prefs, prefs, savePrefs } from './prefs';
 
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
-export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | null;
-export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null }
+export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | null;
+export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null; run: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
-  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'politico', toast: null, ambiguous: null, busy: false, seenResult: false, replay: null };
+  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'politico', toast: null, ambiguous: null, busy: false, seenResult: false, replay: null, run: false };
   v = 0; mapV = 0; private subs = new Set<() => void>(); private timer = 0;
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snap = () => this.v;
@@ -58,42 +59,70 @@ class Store {
   close() { this.home(); this.set({ panel: null, sel: null, prov: null, ambiguous: null }); }
   /** Destaca uma província do país aberto e leva o mapa até ela. */
   province(id: string) { this.set({ prov: id, size: Math.min(1, this.ui.size) as 0 | 1 }); focusMap(id); }
+  // ---------- tempo corrido ----------
+  /** Parte do mês já passada (0 a 1). Fora do React: só o relógio na tela lê, várias vezes por segundo. */
+  part = 0; private last = 0; private saved = 0;
+  get live() { return prefs.clock === 'corrido' && this.ui.phase === 'play'; }
+  /** Por que o relógio espera, ou null se pode andar. Pausa automática acaba sozinha quando o motivo some. */
+  hold(): string | null {
+    const g = this.g, u = this.ui, p = g.s.player;
+    if (!g.s.c[p].alive || (g.s.result && !u.seenResult)) return 'Fim de jogo';
+    if (g.s.teach && g.s.teach !== 2) return 'Primeiros passos';
+    if (u.after.length) return 'Fim de guerra';
+    if (u.panel === 'fate') return 'Decida a rendição';
+    if (u.panel === 'report') return 'Relatório aberto';
+    if (u.panel && prefs.pPanel) return 'Painel aberto';
+    return null;
+  }
+  play(on = !this.ui.run) { this.ui.run = on; this.last = 0; if (!on && this.g.s.month > this.saved) this.keep(); this.emit(); }
+  pref(p: Partial<Prefs>) { Object.assign(prefs, p); savePrefs(); if (p.clock) { this.part = 0; this.ui.run = p.clock === 'corrido' && !!this.g.s.month && this.ui.run; } this.emit(); }
+  private keep() { this.saved = this.g.s.month; const e = autosave(this.g.s); if (e) this.toast(e, true); }
+  /** Chamado a cada quadro da tela pelo relógio. */
+  tick(now: number) {
+    const dt = this.last ? Math.min(250, now - this.last) : 0; this.last = now; // aba escondida ou travada não acumula meses
+    if (!this.live || !this.ui.run || this.ui.busy || document.hidden || this.hold()) return;
+    this.part += (dt * prefs.speed) / MONTH_MS;
+    if (this.part >= 1) { this.part = 0; this.next(); }
+  }
   private away = false;
   private home() { if (this.away) { this.away = false; focusMap(this.g.s.player); } }
   open(panel: Panel, sel?: CountryId | null) { if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
   select(id: CountryId | null, act: string | null = null, prov: string | null = null) { if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.prov = prov; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
-  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'politico' }); this.emit(true); }
-  private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless }); this.emit(true); }
+  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0, prefs.diff); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'politico', run: false }); this.part = 0; this.saved = 0; this.emit(true); }
+  private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless, run: false }); this.part = 0; this.saved = s.month; this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }
   importText(txt: string) { try { this.adopt(parse(txt)); this.toast('Partida importada'); return true; } catch (e) { this.toast(e instanceof SyntaxError ? 'Texto inválido' : (e as Error).message, true); return false; } }
-  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
+  quit() { Object.assign(this.ui, { phase: 'start', run: false, panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
   next() {
-    if (this.ui.busy) return; const g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
-    if (had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }
-    const foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to])), took = ground(g), lvl = dominion(g, p).level;
-    this.ui.busy = true; this.ui.toast = null; this.ui.flash = null; this.ui.after = []; this.emit();
-    setTimeout(() => {
+    if (this.ui.busy) return; const live = this.live, g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
+    if (!live && had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }
+    const seen = new Set(g.s.offers.map((o) => o.id)), foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to])), took = ground(g), lvl = dominion(g, p).level;
+    if (!live) { this.ui.busy = true; this.ui.toast = null; this.ui.flash = null; } this.ui.after = []; if (!live) this.emit();
+    const go = () => {
       if (this.g !== g || this.ui.phase !== 'play') return; // trocou de partida no meio
       try { advance(g); } catch (e) { console.error(e); this.ui.busy = false; this.toast('Erro ao encerrar o mês. Recarregue: o último mês está salvo', true); return; }
-      this.ui.busy = false; this.ui.seenResult = g.s.endless; teachMonth(g); this.ui.fresh = false; const err = autosave(g.s); this.ui.ambiguous = null;
+      this.ui.busy = false; this.ui.seenResult = g.s.endless; teachMonth(g); this.ui.fresh = false; this.ui.ambiguous = null; let err: string | null = null;
+      if (!live || (g.s.month - this.saved) * MONTH_MS >= 8000 * prefs.speed) { this.saved = g.s.month; err = autosave(g.s); } // no tempo corrido, grava a cada 8 segundos
       const now = fronts(g).map((f) => ({ ...f, from: was.get(f.id) ?? 0 }));
       this.ui.recap = { cash: g.s.c[p].treasury - cash, fronts: now };
       if (this.ui.sel && !g.s.c[this.ui.sel]?.alive) this.ui.sel = null;
       // só interrompe por decisão que não pode esperar; o resto vira contador no resumo
       const end = outcomes(g, before), fresh = wonWars(g, p).some((w) => !had.has(w.id));
-      const urgent = g.s.offers.some((o) => URGENT.has(o.t)) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p)); // avanço de província vira faixa, não interrompe
+      const urgent = g.s.offers.some((o) => URGENT.has(o.t) && (!live || !seen.has(o.id))) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p) && (!live || prefs.pWar)) || (live && prefs.pOffer && g.s.offers.some((o) => !seen.has(o.id))); // avanço de província vira faixa, não interrompe
       if (end.length) this.ended(end); else if (fresh) { const w = wonWars(g, p).find((x) => !had.has(x.id))!; this.fate(); this.flash(p, w.att === p ? w.def : w.att, 'Vitória!'); } else if (urgent) { this.ui.panel = 'report'; this.ui.size = 1; } else if (this.ui.panel === 'report' || this.ui.panel === 'fate' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
       if (!end.length && !this.ui.flash) this.marched(took);
       const up = g.s.c[p].alive ? dominion(g, p).level : 0; if (up > lvl && !end.length && !this.ui.flash) this.flash(p, p, `Domínio ${LEVELS[up].toLowerCase()}`);
       if (foc && g.s.focusDone?.[foc] === g.s.month && !end.length && !this.ui.flash) this.flash(p, p, 'Foco cumprido!');
       if (err) this.toast(err, true); this.emit(true);
-    }, 30);
+    };
+    if (live) go(); else setTimeout(go, 30);
   }
 }
+export const MONTH_MS = 8000; // um mês em velocidade 1x
 const TAUGHT = 'wd-ensino', taught = () => { try { return !!localStorage.getItem(TAUGHT); } catch { return false; } };
 /** Pede ao mapa que enquadre um país; quem tem o mapa é a tela. */
 const focusMap = (id: CountryId) => setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60);
-export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma']);
+export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma', 'bid']);
 /** Avanço do jogador em cada guerra: positivo quando ele ocupa. */
 const few = (ids: string[]) => PROV[ids[0]].name + (ids.length > 1 ? ` e mais ${ids.length - 1}` : '');
 const ground = (g: Game) => new Map(warsOf(g, g.s.player).map((w) => [w.id, heldOf(g, w)]));

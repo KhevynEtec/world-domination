@@ -4,6 +4,7 @@ import type { Path } from '../core/types';
 import { O, plural } from '../core/text';
 import { Icon, cr, sgn } from './bits';
 import { STEPS, firstIncome } from './guide';
+import { prefs } from './prefs';
 import { store, useStore } from './store';
 
 export const GOALS: [Path, string, string, string][] = [
@@ -18,7 +19,7 @@ export function Teach({ go }: { go: (x: { panel: 'res' } | { country: string; ac
   const S: Record<number, { t: string; p: ReactNode; w: string; b?: ReactNode }> = {
     1: { t: 'Ganhe dinheiro', p: first?.kind === 'trade' ? <>{O(first.c)} {plural(first.c) ? 'aceitam' : 'aceita'} comércio hoje: <b className="good">{sgn(first.v, 1)} Cr</b> por mês.</> : first ? <>Explore {first.n} no seu território: <b className="good">{sgn(first.v, 1)} Cr</b> por mês.</> : 'Toque em um país no mapa para ver o que ele aceita.',
       w: 'O tesouro paga tudo: forças, investimentos e ajuda. Um acordo não custa dinheiro, só influência, e rende todo mês para os dois lados.', b: first && <button className="primary" onClick={() => go(first.kind === 'trade' ? { country: first.c, act: 'trade' } : { panel: 'res' })}>{first.kind === 'trade' ? 'Ver acordo' : 'Ver jazidas'}</button> },
-    2: { t: 'Passe o mês', p: <>Dê quantas ordens quiser. Depois toque em <b>Mês</b>.</>, w: 'Nada acontece enquanto você pensa. Ao passar o mês, os outros países também agem, o dinheiro entra e as ordens avançam.', b: <button className="primary" onClick={() => store.next()}>Passar o mês</button> },
+    2: { t: prefs.clock === 'corrido' ? 'Solte o tempo' : 'Passe o mês', p: prefs.clock === 'corrido' ? <>Dê quantas ordens quiser. Depois toque em <b>Seguir</b> e os dias correm.</> : <>Dê quantas ordens quiser. Depois toque em <b>Mês</b>.</>, w: prefs.clock === 'corrido' ? 'Pause quando quiser: com o tempo parado, as ordens continuam valendo. Quando um mês termina, o dinheiro entra e os outros países agem.' : 'Nada acontece enquanto você pensa. Ao passar o mês, os outros países também agem, o dinheiro entra e as ordens avançam.', b: <button className="primary" onClick={() => (prefs.clock === 'corrido' ? store.play(true) : store.next())}>{prefs.clock === 'corrido' ? 'Seguir' : 'Passar o mês'}</button> },
     3: { t: 'Escolha como vencer', p: ui.recap ? <>Seu tesouro mudou <b className={ui.recap.cash < 0 ? 'bad' : 'good'}>{sgn(ui.recap.cash)} Cr</b> e está em {cr(g.s.c[g.s.player].treasury)}. E agora?</> : 'Há três caminhos, e basta completar um.', w: 'A escolha não proíbe nada: só muda a sugestão no alto da tela. Você troca quando quiser em Vitória. Os rivais também correm para vencer.' },
   };
   const s = S[n];

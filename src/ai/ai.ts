@@ -3,7 +3,7 @@ import { canExploit, exploit, exploitCost, freeCrews, perLevel, prospect, prospe
 import { B, EQ, PROFILE } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, event, key, motive, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
-import { alarms, attacked, fit, opens, plan, relMax } from './coalition';
+import { alarms, attacked, baseLimit, fit, opens, plan, relMax } from './coalition';
 import { best } from '../core/victory';
 import { EQS, type Eq, type Stance, type War, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
 import { C, IX, name } from '../core/world';
@@ -188,9 +188,9 @@ function diplomacy(g: Game, c: CountryId, major: boolean) {
 }
 
 let LEAD: Record<CountryId, number> = {}; // quem está perto de vencer, recalculado a cada mês
-const feared = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || (LEAD[o] ?? 0) >= 0.9;
+const feared = (g: Game, o: CountryId) => g.s.c[o].threat >= baseLimit(g, o) || (LEAD[o] ?? 0) >= 0.9;
 /** Líder pacífico sofre pressão e sanções; só quem também agride provoca coalizão militar. */
-const hunted = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || ((LEAD[o] ?? 0) >= 0.9 && g.s.c[o].threat >= B.COALITION_NEAR);
+const hunted = (g: Game, o: CountryId) => g.s.c[o].threat >= baseLimit(g, o) || ((LEAD[o] ?? 0) >= 0.9 && g.s.c[o].threat >= B.COALITION_NEAR);
 /** Potências se afastam de quem assusta ou está perto de dominar o mundo. */
 function fear(g: Game) {
   for (const o of g.d.alive) { const v = Math.max(g.s.c[o].threat >= 40 ? g.s.c[o].threat / 100 : 0, LEAD[o] ?? 0); if (!v) continue;

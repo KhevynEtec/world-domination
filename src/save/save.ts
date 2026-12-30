@@ -30,6 +30,7 @@ export function validate(x: unknown): GameState {
   if (s.focus && (!FOCUS[s.focus.id] || !Number.isFinite(s.focus.at) || !Number.isFinite(s.focus.base))) delete s.focus;
   if (s.focusDone && !obj(s.focusDone)) delete s.focusDone;
   if (s.moves && !(Array.isArray(s.moves) && s.moves.every((m) => Array.isArray(m) && Number.isFinite(m[0]) && typeof m[1] === 'string' && (m[1][0] === '@' ? C[m[1].slice(1)] : T[m[1]]) && (m[2] === null || C[m[2]])))) delete s.moves;
+  if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
   if (bad) throw new Error('Partida danificada');
   return s;

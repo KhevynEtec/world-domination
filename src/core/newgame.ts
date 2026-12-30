@@ -4,7 +4,7 @@ import { slots, tradeValue } from '../economy/economy';
 import { sign, stabilityTarget } from '../politics/politics';
 import { power } from '../military/power';
 import { startPrices } from '../economy/resources';
-import type { CountryId, CountryState, GameState, Profile } from './types';
+import type { CountryId, CountryState, Diff, GameState, Profile } from './types';
 import { BASE_REL, C, COUNTRIES, IDS, START_ALLIES, TERRITORIES, pairIx } from './world';
 import { EQS } from './types';
 
@@ -36,12 +36,13 @@ function openingTrade(g: Game) {
     if (best) sign(g, 'trade', a, best);
   }
 }
-export function newGame(player: CountryId, seed: number): Game {
+export function newGame(player: CountryId, seed: number, diff: Diff = 'normal'): Game {
   const c: Record<CountryId, CountryState> = {};
   const s: GameState = {
     v: SAVE_VERSION, seed, rng: seed | 0, month: 0, player, c, t: {}, rel: [...BASE_REL], motives: [], treaties: [], sanctions: {}, infl: {}, inflCd: {}, invest: {}, projects: [], prices: startPrices(),
     wars: [], events: [], offers: [], nextId: 1, hist: [], result: null, endless: false,
   };
+  if (diff !== 'normal') s.diff = diff;
   for (const t of TERRITORIES) s.t[t.id] = { owner: t.owner, gdp: t.gdp, integ: 100 };
   for (const id of IDS) c[id] = {
     alive: true, profile: 'equ', treasury: 0, stab: 55, army: { arm: 0, air: 0, bat: 0, nav: 0 }, queue: [], ind: 0, budget: { inv: 2, soc: 2, dip: 1, mil: 1 },

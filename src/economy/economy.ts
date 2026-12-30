@@ -1,5 +1,5 @@
 import { de, em } from '../core/text';
-import { B, EQ } from '../core/balance';
+import { B, DIFF, EQ } from '../core/balance';
 import { type Game, atWar, clientsOf, coastal, event, key, motive, popOf, rel, sanctioned, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import { EQS, type CountryId, type Eq } from '../core/types';
@@ -45,7 +45,7 @@ export function dependence(g: Game, b: CountryId, a: CountryId): number {
   const base = 2 + B.TAX * g.d.e[b];
   let d = (g.s.invest[key(a, b)] ?? 0) * 0.1;
   if (treaty(g, 'trade', a, b)) d += Math.min(0.2, tradeValue(g, a, b) / base);
-  if (g.s.c[b].patron === a) d += 0.1;
+  if (g.s.c[b].patron === a) d += 0.1; else if ((g.s.infl[key(a, b)] ?? 0) >= B.DEP_INFL) d += 0.05; // boa influência abre portas
   return Math.min(1, d);
 }
 export function dependents(g: Game, a: CountryId): CountryId[] {
@@ -83,7 +83,7 @@ export function ledger(g: Game, c: CountryId): Ledger {
   for (const t of g.s.treaties) if (t.t === 'reparation') { if (t.a === c) tribute += taxOf(g, t.b) * 0.15; if (t.b === c) tribute -= taxOf(g, c) * 0.15; }
   let occupation = 0;
   for (const t of g.d.own[c]) if (g.s.t[t].integ < 100) occupation += B.OCCUPATION * g.d.et[t] * (1 - g.s.t[t].integ / 100);
-  const tax = taxOf(g, c), trade = tradeIncome(g, c), returns = investReturn(g, c);
+  const k = c === g.s.player ? DIFF[g.s.diff ?? 'normal'].income : 1, tax = taxOf(g, c) * k, trade = tradeIncome(g, c), returns = investReturn(g, c);
   const extra = g.d.own[c].reduce((n, t) => n + (t === c ? 0 : C[t] ? 1 : PROV[t] ? 0.15 : 0), 0); // países conquistados; província pesa menos
   const admin = B.ADMIN * E * (1 + B.ADMIN_EXTRA * extra), up = upkeep(g, c);
   const invest = s.budget.inv * B.BUDGET_STEP * E, social = s.budget.soc * B.BUDGET_STEP * E, diplo = s.budget.dip * (0.4 + B.DIPLO_STEP * E);

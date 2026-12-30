@@ -134,7 +134,7 @@ export function influenceStep(g: Game) {
       setPatron(g, c, null, null);
     }
     const b = best[c];
-    if (!b || g.s.c[b[0]].patron || s.bond === 'vassal' || g.d.e[b[0]] < g.d.e[c] * 1.2) continue;
+    if (!b || g.s.c[b[0]].patron || s.bond === 'vassal' || g.d.e[c] > Math.max(g.d.e[b[0]] / 1.2, B.LEAD_SMALL)) continue; // país pequeno também pode liderar outros pequenos
     if (c === g.s.player) continue; // o jogador nunca vira associado contra a vontade
     if (!s.patron || (s.patron !== b[0] && b[1] >= infl(g, s.patron, c) + 10)) {
       const old = s.patron; setPatron(g, c, b[0], 'assoc');
@@ -183,10 +183,10 @@ export function integrate(g: Game, a: CountryId, b: CountryId): string | null {
 /** Transfere todos os territórios de b para a (guerra ou integração). A identidade geográfica fica intacta. */
 export function absorb(g: Game, a: CountryId, b: CountryId, integ: number) {
   const s = g.s, B0 = s.c[b];
-  for (const t of g.d.own[b]) { s.t[t].owner = a; if (integ >= 50) s.t[t].peace = true; else delete s.t[t].peace; s.t[t].integ = Math.min(s.t[t].integ, integ); if (integ < 50) s.t[t].gdp *= 0.85; }
+  for (const t of g.d.own[b]) { s.t[t].owner = a; if (integ >= 50) s.t[t].peace = true; else delete s.t[t].peace; s.t[t].integ = Math.min(s.t[t].integ, integ); if (integ < 50) s.t[t].gdp *= 0.92; }
   const o = C[a]; if (o) for (const t of g.d.own[b]) if (t === a) s.t[t].integ = 100;
   s.c[a].treasury += Math.max(0, B0.treasury) * 0.5;
-  for (const q of ['arm', 'air', 'bat', 'nav'] as const) { s.c[a].army[q] += B0.army[q] * (integ >= 50 ? 0.7 : 0.15); B0.army[q] = 0; }
+  for (const q of ['arm', 'air', 'bat', 'nav'] as const) { s.c[a].army[q] += B0.army[q] * (integ >= 50 ? 0.7 : 0.35); B0.army[q] = 0; }
   for (const t of g.d.own[b]) if (s.t[t].prov) delete s.t[t].prov; // o novo dono dá o nome que quiser
   delete B0.nation; delete B0.nationAt; B0.alive = false; B0.patron = null; B0.bond = null; B0.queue = []; B0.treasury = 0;
   s.treaties = s.treaties.filter((t) => t.a !== b && t.b !== b);
@@ -337,6 +337,6 @@ export function mandate(g: Game, c: CountryId) {
     else if (g.s.c[x].patron === c) sup += g.s.c[x].bond === 'vassal' ? v * 0.5 : v;
     else if (treaty(g, 'ally', c, x)) sup += v * 0.5;
   }
-  const share = sup / tot, ref = 0.025 + 0.0125 * (1 + Math.round(9 * Math.sqrt(C[c].gdp[0] / C.USA.gdp[0])));
+  const share = sup / tot, ref = (0.025 + 0.0125 * (1 + Math.round(9 * Math.sqrt(C[c].gdp[0] / C.USA.gdp[0])))) * (0.5 + 0.5 * Math.min(1, g.s.c[c].e0 / 80)); // país pequeno precisa de menos votos
   return { share, ref, gain: clamp((share / ref - 0.6) / 0.4, -1, 2), support: sup, total: tot };
 }
