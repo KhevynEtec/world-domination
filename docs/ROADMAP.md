@@ -5,11 +5,11 @@ Seleção de país, mapa com 5 modos, economia, compras, guerras com frentes e p
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |
 |---|---|
-| Econômico | Brasil vence por volta do mês 98 a 112 |
-| Diplomático | Luxemburgo vence por volta do mês 129 a 134 |
-| Militar | Brasil venceu em 1 de 2 sementes em até 220 meses |
+| Econômico | Brasil vence no mês 90 a 92; Luxemburgo não venceu em 230 meses |
+| Diplomático | Brasil no mês 173 a 177; Luxemburgo em 1 de 2 sementes (mês 133) |
+| Militar | Estados Unidos no mês 91 a 96; Brasil em 2 de 3 sementes; Nigéria em nenhuma |
 
-Poucas sementes por caso, e robôs não jogam como pessoas. O caminho militar é o mais difícil para potências médias; para países pequenos não foi demonstrado (a Nigéria não venceu nenhum teste).
+Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depende da diplomacia; a vitória militar ou econômica com ele ainda não foi demonstrada.
 
 ## A seguir
 1. Testar em celular real (Safari e Chrome): desempenho, gestos, leitura.

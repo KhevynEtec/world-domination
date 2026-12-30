@@ -14,7 +14,7 @@ const P: Record<string, string> = {
 export const Icon = ({ n, s = 22 }: { n: string; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill={n === 'next' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>;
 export const nf = (v: number, d = 0) => v.toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: d });
 export const sgn = (v: number, d = 0) => (Math.abs(v) < 0.5 / 10 ** d ? nf(0, d) : (v > 0 ? '+' : '−') + nf(Math.abs(v), d));
-export const cr = (v: number) => (v < 0 ? '−' : '') + (Math.abs(v) >= 1e4 ? nf(Math.abs(v) / 1e3, 1) + ' mil' : nf(Math.abs(v), Math.abs(v) < 10 ? 1 : 0));
+export const cr = (v: number) => (v < 0 ? '−' : '') + (Math.abs(v) >= 1e6 ? nf(Math.abs(v) / 1e6, 1) + ' mi' : Math.abs(v) >= 1e4 ? nf(Math.abs(v) / 1e3, 1) + ' mil' : nf(Math.abs(v), Math.abs(v) < 10 ? 1 : 0));
 export const usd = (bi: number) => (bi >= 1000 ? 'US$ ' + nf(bi / 1000, 2) + ' tri' : bi >= 1 ? 'US$ ' + nf(bi, bi < 10 ? 1 : 0) + ' bi' : 'US$ ' + nf(bi * 1000) + ' mi');
 export const people = (mi: number) => (mi >= 1000 ? nf(mi / 1000, 2) + ' bi' : mi >= 1 ? nf(mi, mi < 10 ? 1 : 0) + ' mi' : nf(mi * 1000, mi < 0.01 ? 1 : 0) + ' mil');
 export const Stat = ({ k, v, sub, tone }: { k: string; v: ReactNode; sub?: ReactNode; tone?: 'good' | 'bad' }) => <div className="stat"><dt>{k}</dt><dd className={tone}>{v}{sub && <small>{sub}</small>}</dd></div>;

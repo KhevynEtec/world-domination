@@ -4,7 +4,7 @@ import { advance } from '../src/core/turn';
 import { bots, type Bot } from './bots';
 import { C, name } from '../src/core/world';
 const [seeds = '1', months = '240', only = ''] = process.argv.slice(2);
-const cases: [string, Bot][] = [['BRA', 'none'], ['BRA', 'eco'], ['BRA', 'dip'], ['BRA', 'mil'], ['USA', 'eco'], ['USA', 'dip'], ['USA', 'mil'], ['LUX', 'eco'], ['LUX', 'dip'], ['BOL', 'eco'], ['NGA', 'mil'], ['JPN', 'eco']];
+const cases: [string, Bot][] = [['BRA', 'none'], ['BRA', 'eco'], ['BRA', 'dip'], ['BRA', 'mil'], ['USA', 'eco'], ['USA', 'dip'], ['USA', 'mil'], ['LUX', 'eco'], ['LUX', 'dip'], ['BOL', 'eco'], ['NGA', 'mil'], ['JPN', 'eco'], ['VAT', 'farm'], ['LUX', 'farm'], ['BRA', 'farm']];
 for (const [c, b] of cases) {
   if (only && !only.split(',').some((o) => o === b || o === c || o === c + b)) continue;
   for (let sd = 1; sd <= +seeds; sd++) {

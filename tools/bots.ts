@@ -5,7 +5,7 @@ import { applyTerm, canDeclare, canTerm, declareWar, forecast, proposePeace } fr
 import { canInfluence, canIntegrate, canPropose, infl, inflCost, influence, integrate, propose, verdict, votes } from '../src/politics/politics';
 import { answerDilemma } from '../src/politics/internal';
 import { power } from '../src/military/power';
-export type Bot = 'none' | 'eco' | 'dip' | 'mil';
+export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'farm';
 function common(g: Game) {
   const p = g.s.player, x = g.s.c[p];
   for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, 0); g.s.offers = g.s.offers.filter((y) => y !== o); }
@@ -40,5 +40,18 @@ export const bots: Record<Bot, (g: Game) => void> = {
     }
     const pact = g.d.rank.slice(0, 12).find((o) => o !== p && power(g, o) > power(g, p) && !canPropose(g, 'nap', p, o) && verdict(g, 'nap', p, o).score >= 0); if (pact) propose(g, 'nap', p, pact);
     const it = clientsOf(g, p).find((o) => !canIntegrate(g, p, o)); if (it) integrate(g, p, it);
+  },
+  /** Exploração relatada por jogador: esperar anos, investir em todo mundo, trocar tudo por exército e conquistar no vermelho. */
+  farm(g) {
+    common(g); const p = g.s.player, x = g.s.c[p], start = +(globalThis as { FARM_START?: number }).FARM_START! || 360;
+    if (g.s.month < start) {
+      x.budget = { inv: 0, soc: 4, dip: 0, mil: 0 };
+      for (let i = 0; i < 6; i++) { const c = g.d.alive.filter((o) => o !== p && !canInvest(g, p, o)).sort((a, b) => investCost(g, p, a, g.s.invest[key(p, a)] ?? 0) / g.d.e[a] - investCost(g, p, b, g.s.invest[key(p, b)] ?? 0) / g.d.e[b])[0]; if (!c) break; invest(g, p, c); }
+      return;
+    }
+    x.budget = { inv: 0, soc: 4, dip: 0, mil: 2 };
+    for (const [q, f] of [['arm', 0.5], ['nav', 0.6], ['air', 0.6], ['bat', 1]] as const) { const n = Math.floor(maxBuy(g, p, q) * f); if (n) buy(g, p, q, n); }
+    for (const w of warsOf(g, p)) if (w.att === p) { if (!canTerm(g, w, p, 'annex')) proposePeace(g, w, p, 'annex'); if (w.capit === 1) applyTerm(g, w, p, 'annex'); }
+    while (warsOf(g, p).length < 3) { const t = g.d.alive.filter((o) => o !== p && !canDeclare(g, p, o)).map((o) => [o, forecast(g, p, o).ratio] as const).filter(([, r]) => r > 1.4).sort((a, b) => g.d.e[b[0]] - g.d.e[a[0]])[0]; if (!t || declareWar(g, p, t[0])) break; }
   },
 };

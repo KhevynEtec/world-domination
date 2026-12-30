@@ -4,8 +4,8 @@ import { alliesOf, clientsOf, dateOf, key, rel, sideOf, treaty, warsOf } from '.
 import { EQS, type EventKind, type Offer, type War } from '../core/types';
 import { C, name } from '../core/world';
 import { progress } from '../core/victory';
-import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
-import { attackPower, defensePower, power } from '../military/power';
+import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
+import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
 import { TERM_DESC, TERM_NAME, type Term, canTerm, joinWar, leaveWar, outlook, proposePeace, sideForces, surrender, termVerdict, threatShield, declareWar, canDeclare } from '../military/war';
 import * as D from '../politics/politics';
 import { answerDilemma } from '../politics/internal';
@@ -20,7 +20,7 @@ import { de, o as art } from '../core/text';
 // ---------- economia ----------
 export function EconomyPanel() {
   const { g } = useStore(), p = g.s.player, s = g.s.c[p], L = ledger(g, p), b = s.budget, set = (k: 'inv' | 'soc' | 'dip', n: number) => store.act((x) => { x.s.c[p].budget[k] = n; }), step = (n: number) => `${cr(n)} Cr/mês`;
-  const rows: [string, number][] = [['Impostos', L.tax], ['Comércio', L.trade], ['Investimentos no exterior', L.returns], ['Tributos e reparações', L.tribute], ['Administração', -L.admin], ['Forças armadas', -L.upkeep], ['Investimento público', -L.invest], ['Gasto social', -L.social], ['Diplomacia', -L.diplo], ['Ocupação', -L.occupation], ['Juros da dívida', -L.interest]];
+  const rows: [string, number][] = [['Impostos', L.tax], ['Comércio', L.trade], ['Investimentos no exterior', L.returns], ['Tributos e reparações', L.tribute], ['Administração', -L.admin], ['Forças armadas', -L.upkeep], ['Investimento público', -L.invest], ['Gasto social', -L.social], ['Diplomacia', -L.diplo], ['Ocupação', -L.occupation], ['Juros da dívida', -L.interest], ['Reservas paradas', -L.idle]];
   const inv = Object.keys(g.s.invest).filter((k) => k.startsWith(p + '>')).map((k) => k.slice(4)).sort((x, y) => dependence(g, y, p) - dependence(g, x, p));
   return <>
     <dl className="stats three"><Stat k="Tesouro" v={`${cr(s.treasury)} Cr`} tone={s.treasury < 0 ? 'bad' : undefined} /><Stat k="Saldo mensal" v={`${sgn(L.net, 1)}`} tone={L.net < 0 ? 'bad' : 'good'} /><Stat k="Crescimento" v={`${nf(s.growth, 1)}%`} sub="ao ano" /></dl>
@@ -28,9 +28,10 @@ export function EconomyPanel() {
     <h3>Orçamento</h3>
     <Steps label="Investimento público" v={b.inv} max={4} set={(n) => set('inv', n)} desc={`${step(L.invest)} · acelera o PIB`} /><Steps label="Gasto social" v={b.soc} max={4} set={(n) => set('soc', n)} desc={`${step(L.social)} · +4 de estabilidade por nível`} /><Steps label="Corpo diplomático" v={b.dip} max={4} set={(n) => set('dip', n)} desc={`${step(L.diplo)} · +1 influência por nível`} />
     <h3>Extrato do mês</h3><ul className="factors money">{rows.filter((r) => Math.abs(r[1]) > 0.04).map(([n, v]) => <li key={n}><span>{n}</span><b className={v > 0 ? 'good' : 'bad'}>{sgn(v, 1)}</b></li>)}<li className="sum"><span>Saldo</span><b>{sgn(L.net, 1)}</b></li></ul>
+    {L.idle > 0.04 && <p className="note">Seu caixa passa de {B.RESERVE_MONTHS} meses de receita. O excedente perde {B.RESERVE_LOSS * 100}% por mês com inflação e desvios: use ou invista.</p>}
     <h3>Recursos</h3><ul className="rows">{RES_NAMES.map((n, i) => { const v = resource(g, p, i), base = C[p].res[i]; const sup = g.d.trade[p].filter((x) => C[x].res[i] > 0); return <li key={n}><span>{n}<small>{v < 0 ? ['Indústria e impostos reduzidos', 'Estabilidade reduzida', 'Equipamentos mais caros', 'Aviões e navios mais caros'][i] + '. Faça comércio com quem exporta.' : base < 0 ? `Coberto por ${sup.slice(0, 2).map(name).join(' e ')}` : v > 0 ? 'Excedente: atrai parceiros' : 'Equilibrado'}</small></span><b className={v < 0 ? 'bad' : v > 0 ? 'good' : ''}>{v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'}</b></li>; })}</ul>
     <h3>Acordos comerciais ({g.d.trade[p].length} de {slots(g, p)})</h3>{g.d.trade[p].length ? <ul className="rows">{[...g.d.trade[p]].sort((a, x) => tradeValue(g, p, x) - tradeValue(g, p, a)).map((x) => <li key={x}><button className="rowbtn" onClick={() => store.select(x)}><Who id={x} /><b>{sgn(tradeValue(g, p, x), 1)}</b></button></li>)}</ul> : <p>Nenhum. Toque em um país no mapa para propor.</p>}
-    {inv.length > 0 && <><h3>Investimentos ({sgn(investReturn(g, p), 1)} Cr/mês)</h3><ul className="rows">{inv.map((x) => <li key={x}><button className="rowbtn" onClick={() => store.select(x)}><Who id={x} /><b>nível {g.s.invest[key(p, x)]} · {nf(dependence(g, x, p) * 100)}%</b></button></li>)}</ul></>}
+    {inv.length > 0 && <><h3>Investimentos ({sgn(investReturn(g, p), 1)} Cr/mês)</h3><p className="fine">Capacidade: {cr(portfolio(g, p))} de {cr(portfolioCap(g, p))} Cr. Cresce com a sua economia.</p><ul className="rows">{inv.map((x) => <li key={x}><button className="rowbtn" onClick={() => store.select(x)}><Who id={x} /><b>nível {g.s.invest[key(p, x)]} · {nf(dependence(g, x, p) * 100)}%</b></button></li>)}</ul></>}
   </>;
 }
 
@@ -55,7 +56,7 @@ export function MilitaryPanel() {
     {wars.map((w) => <WarCard key={w.id} w={w} />)}
     <dl className="stats three"><Stat k="Ataque" v={nf(attackPower(g, p))} /><Stat k="Defesa" v={nf(defensePower(g, p))} /><Stat k="Ameaça" v={nf(s.threat)} tone={s.threat >= 40 ? 'bad' : undefined} sub={s.threat >= 40 ? 'coalizões possíveis' : 'mundo tranquilo'} /></dl>
     <Steps label="Prontidão" v={s.budget.mil} max={2} names={['Baixa', 'Normal', 'Alta']} set={(v) => store.act((x) => { x.s.c[p].budget.mil = v; })} desc={`Manutenção ${cr(ledger(g, p).upkeep)} Cr/mês · força ×${['0,80', '1,00', '1,15'][s.budget.mil]}`} />
-    <h3>Comprar equipamento</h3><p className="fine">Tesouro {cr(s.treasury)} Cr. Indústria {cr(s.ind)} de {cr(industryCap(g, p))} Cr (+{nf(industry(g, p), 1)}/mês). Acima disso, importa com 25% de acréscimo.</p>
+    <h3>Comprar equipamento</h3><p className="fine">Tesouro {cr(s.treasury)} Cr. Indústria {cr(s.ind)} de {cr(industryCap(g, p))} Cr (+{nf(industry(g, p), 1)}/mês). Acima disso, importa com 25% de acréscimo. Capacidade militar {cr(armyValue(g, p, true))} de {cr(armyCap(g, p))} Cr: cresce com a economia e com territórios integrados.</p>
     <ul className="shop">{EQS.map((q) => { const E = EQ[q], mx = maxBuy(g, p, q), k = Math.min(Math.max(1, n[q] ?? 1), Math.max(1, mx)), Q = quote(g, p, q, k), coming = s.queue.filter((d) => d.eq === q).reduce((a, d) => a + d.n, 0); return <li key={q}>
       <div className="eqh"><b>{E.name}</b><span>{nf(s.army[q], s.army[q] < 10 ? 1 : 0)}{coming ? <em> +{coming} a caminho</em> : null}</span></div><p>{E.desc}</p><p className="fine">Ataque {E.atk} · Defesa {E.def} · {cr(unitCost(g, p, q))} Cr · {E.months} {E.months > 1 ? 'meses' : 'mês'}</p>
       <div className="buy"><div className="seg small" role="group" aria-label={`Quantidade de ${E.name}`}>{[...new Set([1, 5, 20, mx])].filter((x) => x > 0 && x <= Math.max(1, mx)).slice(0, 4).map((x) => <button key={x} aria-pressed={k === x} onClick={() => setN({ ...n, [q]: x })}>{x === mx && x > 1 ? `Máx ${x}` : x}</button>)}</div><button className="primary" disabled={!!Q.error} onClick={() => store.act((x) => buy(x, p, q, k), `${k} ${E.name.toLowerCase()} em ${Q.months} meses`)}>{Q.error && !(k === 1 && mx === 0) ? 'Indisponível' : `Comprar por ${cr(Q.cost)}`}</button></div>{Q.error && <p className="why">{Q.error}</p>}{!Q.error && Q.imported > 0 && <p className="fine">{Q.imported} importados, chegam 2 meses depois.</p>}</li>; })}</ul>

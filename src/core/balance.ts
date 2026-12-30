@@ -3,15 +3,20 @@ import type { Eq, Profile } from './types';
 export const B = {
   // economia (Cr = créditos de jogo, por mês)
   E_K: 10, BASE: 2, TAX: 0.14, ADMIN: 0.056, ADMIN_EXTRA: 0.02, TRADE: 0.01, TRADE_DECAY: 0.88,
-  INTEREST: 0.004, BUDGET_STEP: 0.01, DIPLO_STEP: 0.004, OCCUPATION: 0.025, INDUSTRY: 0.05,
+  INTEREST: 0.008, BUDGET_STEP: 0.01, DIPLO_STEP: 0.004, OCCUPATION: 0.025, INDUSTRY: 0.05,
   INVEST_COST: 0.45, INVEST_RETURN: 0.012, SLOTS: 3, SLOT_E: 150, SLOT_MAX: 8, IMPORT_EXTRA: 0.25,
+  // freios contra acúmulo sem fim
+  RESERVE_MONTHS: 12, RESERVE_LOSS: 0.04,          // caixa acima de N meses de receita perde valor
+  PORTFOLIO_BASE: 25, PORTFOLIO_E: 9, PORTFOLIO_SPHERE: 3, // teto de investimento externo: economia própria e de associados
+  ARMY_CAP: 2.2, ARMY_CONQ: 0.6, ARMY_OVER: 0.65,    // teto de arsenal; o que passa dele quase não soma força
+  DEBT_WAR: 3, DEBT_DESERT: 0.02, INSOLV_MONTHS: 9, // dívida em meses de receita
   // militar
   ARS_K: 5, CASA: 1.25, BAR_K: 22, BAR_MAX: 25, FAR: 0.65, SEA: 0.85, MAX_ALLIES: 3, WAR_WARNING: 1, TRUCE: 24,
   THREAT_DECAY: 0.9, NAV_LIFT: 6,
   // diplomacia
   PI_MAX: 40, SPHERE: 25, ASSOC: 50, ASSOC_LOSE: 40, INTEGRATE: 80, INTEGRATE_MONTHS: 12,
   // vitórias
-  V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_MIL: 1.5, DEP: 0.25,
+  V_MIL_SHARE: 0.14, V_MIL_MONTHS: 6, V_ECO_MONTHS: 12, V_ECO_DEPS: 14, V_ECO_MIN_MONTH: 48, V_MANDATE: 80, AI_MANDATE: 0.3, AI_RUSH_FROM: 180, AI_RUSH_TO: 420, AI_GOAL: 2.4, DEP: 0.25,
 };
 export const RES_NAMES = ['Energia', 'Alimentos', 'Minerais', 'Tecnologia'] as const;
 export interface EqDef { id: Eq; name: string; cost: number; atk: number; def: number; keep: number; months: number; desc: string }

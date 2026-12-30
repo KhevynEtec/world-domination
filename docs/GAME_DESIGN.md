@@ -17,6 +17,17 @@ Impostos, comércio, retorno de investimentos e tributos pagam administração, 
 ## Militar
 Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. Conquistar gera ameaça; ameaça alta forma coalizões.
 
+## Freios contra acúmulo
+Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por isso:
+- **Reservas:** caixa acima de 12 meses de receita perde 4% do excedente por mês.
+- **Investimento externo:** tem teto ligado à economia própria e à dos associados.
+- **Arsenal:** tem teto ligado à base inicial do país, ao seu crescimento e a territórios integrados. O que passar do teto quase não soma força.
+- **Dívida:** derruba a estabilidade de 4 a 20 pontos. Acima de 3 meses de receita, proíbe declarar guerra e faz a tropa debandar; aos 9, leva à insolvência.
+- **Ocupação:** país pequeno demora até 5 vezes mais para integrar um grande e sofre mais instabilidade.
+- **Tempo:** a partir do 15º ano, os rivais aceleram rumo à vitória.
+
+`npx vite-node tools/farm.ts VAT 480` joga essa exploração e mostra se ela voltou a funcionar.
+
 ## Diplomacia
 Relação de -100 a 100 com fatores visíveis. Tratados: comércio, não agressão, aliança. Com 50 de influência e boa relação, um país vira Estado associado, que depois pode ser integrado sem guerra. Sanções, ajuda e quebra de tratado têm custo. Toda proposta mostra antes se seria aceita e por quê.
 

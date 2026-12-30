@@ -26,4 +26,4 @@ As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente op
 `TerritoryId` já é separado de `CountryId` e um país pode ter vários territórios. Para usar estados e províncias: gerar territórios menores em `tools/build-geo.mjs`, repartir PIB e população e trocar o avanço único da guerra por avanço por território.
 
 ## Desempenho medido (contêiner, sem GPU)
-Mês: mediana 81 ms, máximo 139 ms no navegador. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.
+Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de simulação na 0.2. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.

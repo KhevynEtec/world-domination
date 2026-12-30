@@ -6,6 +6,7 @@ import { IDS, TERRITORIES } from '../src/core/world';
 import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
 import { canDeclare, declareWar, proposePeace, termVerdict } from '../src/military/war';
 import * as D from '../src/politics/politics';
+import { armyCap, armyValue, power } from '../src/military/power';
 import { parse, serialize } from '../src/save/save';
 const run = (g: Game, n: number) => { for (let i = 0; i < n; i++) advance(g); return g; };
 const allFinite = (x: unknown, path = ''): string[] => typeof x === 'number' ? (Number.isFinite(x) ? [] : [path]) : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => allFinite(v, path + '.' + k)) : [];
@@ -46,4 +47,17 @@ describe('regras', () => {
     g.d = derive(g.s); expect(atWar(g, 'BRA', 'VEN')).toBe(false); if (g.s.c.VEN.alive) expect(canDeclare(g, 'BRA', 'VEN')).toBeTypeOf('string');
   });
   it('investimento cria dependência só com regra atendida', () => { const g = newGame('BRA', 1); g.s.c.BRA.treasury = 9999; const x = IDS.find((i) => i !== 'BRA' && !canInvest(g, 'BRA', i))!; expect(invest(g, 'BRA', x)).toBeNull(); expect(g.s.invest['BRA>' + x]).toBe(1); });
+});
+describe('brechas fechadas (relato de jogador)', () => {
+  it('Vaticano rico não compra exército de potência nem o mundo inteiro', () => {
+    const g = newGame('VAT', 1), x = g.s.c.VAT; x.treasury = 1e6;
+    for (let i = 0; i < 24; i++) { for (const q of ['arm', 'air', 'bat'] as const) { const n = maxBuy(g, 'VAT', q); if (n) buy(g, 'VAT', q, n); } for (const o of IDS) if (o !== 'VAT') while (!canInvest(g, 'VAT', o)) invest(g, 'VAT', o); advance(g); }
+    expect(armyValue(g, 'VAT', true)).toBeLessThanOrEqual(armyCap(g, 'VAT') + 1); expect(power(g, 'VAT')).toBeLessThan(power(g, 'ITA') / 20); expect(ledger(g, 'VAT').returns).toBeLessThan(3);
+  });
+  it('partida antiga com exército acima do teto perde a vantagem', () => { const g = newGame('VAT', 1); g.s.c.VAT.army.arm = 50000; expect(power(g, 'VAT')).toBeLessThan(power(g, 'USA')); });
+  it('caixa parado perde valor', () => { const g = newGame('VAT', 1); g.s.c.VAT.treasury = 1e6; for (let i = 0; i < 60; i++) advance(g); expect(g.s.c.VAT.treasury).toBeLessThan(1.2e5); });
+  it('dívida alta proíbe guerra, derruba a estabilidade e desfaz a tropa', () => {
+    const g = newGame('BRA', 1), x = g.s.c.BRA, calm = D.stabilityTarget(g, 'BRA'); expect(canDeclare(g, 'BRA', 'BOL')).toBeNull(); x.treasury = -6 * ledger(g, 'BRA').revenue;
+    expect(canDeclare(g, 'BRA', 'BOL')).toMatch(/Dívida/); expect(D.stabilityTarget(g, 'BRA')).toBeLessThan(calm - 10); const a = x.army.arm; advance(g); expect(x.army.arm).toBeLessThan(a * 0.985);
+  });
 });

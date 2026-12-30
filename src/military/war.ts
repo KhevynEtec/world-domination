@@ -5,6 +5,7 @@ import { clamp, rand } from '../core/rng';
 import { EQS, type CountryId, type Factor, type Verdict, type War } from '../core/types';
 import { C } from '../core/world';
 import { absorb, drop, setPatron, sign } from '../politics/politics';
+import { ledger } from '../economy/economy';
 import { attackPower, defensePower, power } from './power';
 
 // ---------- alcance ----------
@@ -38,6 +39,7 @@ export function canDeclare(g: Game, a: CountryId, b: CountryId): string | null {
   if (g.s.c[b].patron === a) return 'É seu Estado associado ou vassalo';
   if (g.s.c[a].bond === 'vassal' && g.s.c[a].patron !== b) return 'Vassalos só podem lutar por independência';
   if (g.s.c[a].stab < 40) return 'Estabilidade mínima: 40';
+  if (g.s.c[a].treasury < 0 && g.s.c[a].treasury < -B.DEBT_WAR * ledger(g, a).revenue) return `Dívida alta demais: acima de ${B.DEBT_WAR} meses de receita`;
   if (warsOf(g, a).length >= 3) return 'Limite de 3 guerras simultâneas';
   if (g.s.c[a].army.arm < 0.5) return 'Sem blindados para ocupar território';
   if (!reach(g, a, b)) return 'Fora de alcance: compre navios ou faça fronteira';

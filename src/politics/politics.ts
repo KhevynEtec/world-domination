@@ -1,6 +1,6 @@
 import { ao, de, em, o } from '../core/text';
 import { B, RES_NAMES } from '../core/balance';
-import { deficit, dependence, investCost, sanctionWeight, slots, tradeValue } from '../economy/economy';
+import { deficit, dependence, investCost, sanctionWeight, slots, tradeValue, ledger } from '../economy/economy';
 import { type Game, alliesOf, atWar, clientsOf, enemiesOf, event, key, motive, popOf, refresh, rel, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import type { CountryId, Factor, OfferType, Profile, Treaty, TreatyType, Verdict } from '../core/types';
@@ -57,9 +57,9 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   const food = deficit(g, c, 1); if (food) f.push({ n: 'Falta de alimentos', v: -4 * food });
   const sw = sanctionWeight(g, c); if (sw > 0.02) f.push({ n: 'Sanções sofridas', v: -Math.round(sw * 15) });
   let occ = 0; for (const t of g.d.own[c]) occ += g.d.et[t] * (1 - g.s.t[t].integ / 100);
-  if (occ > 0) f.push({ n: 'Territórios ocupados', v: -Math.round(clamp((occ / Math.max(1, g.d.e[c])) * 26, 1, 16)) });
+  if (occ > 0) f.push({ n: 'Territórios ocupados', v: -Math.round(clamp((occ / Math.max(1, g.d.e[c])) * 30, 1, 26)) });
   if (s.insolv) f.push({ n: 'Austeridade', v: -15 });
-  else if (s.treasury < 0) f.push({ n: 'Dívida pública', v: -4 });
+  else if (s.treasury < 0) f.push({ n: 'Dívida pública', v: -Math.round(clamp(4 - (s.treasury / Math.max(3, ledger(g, c).revenue)) * 2, 4, 20)) });
   if (s.bond === 'vassal') f.push({ n: 'Vassalagem', v: -5 });
   return f;
 }

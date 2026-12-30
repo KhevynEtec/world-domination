@@ -4,6 +4,7 @@ import { type Game, atWar, clientsOf, coastal, event, key, motive, popOf, rel, s
 import { clamp } from '../core/rng';
 import { EQS, type CountryId, type Eq } from '../core/types';
 import { C } from '../core/world';
+import { armyCap, armyValue } from '../military/power';
 
 // ---------- recursos ----------
 /** Nível final de um recurso: o próprio + territórios conquistados + parceiros comerciais com excedente. */
@@ -25,10 +26,17 @@ export function tradeIncome(g: Game, c: CountryId): number {
 // ---------- investimento externo e dependência ----------
 export const investCost = (g: Game, _a: CountryId, b: CountryId, lvl: number) => Math.max(2, B.INVEST_COST * g.d.e[b] * (1 + 0.5 * lvl));
 export function investReturn(g: Game, c: CountryId): number {
-  let r = 0;
-  for (const k in g.s.invest) { const [a, b] = k.split('>'); if (a === c && !atWar(g, a, b)) r += B.INVEST_RETURN * B.INVEST_COST * g.d.e[b] * (g.s.invest[k] + 0.25 * g.s.invest[k] * (g.s.invest[k] - 1)); }
-  return r;
+  let r = 0, v = 0; const pre = c + '>';
+  for (const k in g.s.invest) if (k.startsWith(pre)) { const b = k.slice(4), l = g.s.invest[k], x = B.INVEST_COST * g.d.e[b] * (l + 0.25 * l * (l - 1)); v += x; if (!atWar(g, c, b)) r += B.INVEST_RETURN * x; }
+  return r && r * Math.min(1, portfolioCap(g, c) / v); // acima do teto, o excedente não rende
 }
+/** Valor investido no exterior e quanto a economia do país sustenta. Associados e vassalos ampliam o teto. */
+export function portfolio(g: Game, a: CountryId): number {
+  let v = 0;
+  for (const k in g.s.invest) if (k.startsWith(a + '>')) { const l = g.s.invest[k]; v += B.INVEST_COST * g.d.e[k.slice(4)] * (l + 0.25 * l * (l - 1)); }
+  return v;
+}
+export const portfolioCap = (g: Game, a: CountryId) => B.PORTFOLIO_BASE + B.PORTFOLIO_E * g.d.e[a] + B.PORTFOLIO_SPHERE * clientsOf(g, a).reduce((s, c) => s + g.d.e[c], 0);
 /** Quanto a economia de b depende de a (0..1). */
 export function dependence(g: Game, b: CountryId, a: CountryId): number {
   const base = 2 + B.TAX * g.d.e[b];
@@ -44,7 +52,7 @@ export function dependents(g: Game, a: CountryId): CountryId[] {
 }
 
 // ---------- extrato mensal ----------
-export interface Ledger { tax: number; trade: number; returns: number; tribute: number; admin: number; upkeep: number; invest: number; social: number; diplo: number; occupation: number; interest: number; revenue: number; expense: number; net: number }
+export interface Ledger { tax: number; trade: number; returns: number; tribute: number; admin: number; upkeep: number; invest: number; social: number; diplo: number; occupation: number; interest: number; idle: number; revenue: number; expense: number; net: number }
 export const upkeep = (g: Game, c: CountryId) => {
   const s = g.s.c[c];
   return EQS.reduce((x, q) => x + s.army[q] * EQ[q].cost * EQ[q].keep, 0) * [0.6, 1, 1.4][s.budget.mil] * (warsOf(g, c).length ? 1.6 : 1);
@@ -78,8 +86,9 @@ export function ledger(g: Game, c: CountryId): Ledger {
   const invest = s.budget.inv * B.BUDGET_STEP * E, social = s.budget.soc * B.BUDGET_STEP * E, diplo = s.budget.dip * (0.4 + B.DIPLO_STEP * E);
   const debt = Math.max(0, -s.treasury), revenue = tax + trade + returns + Math.max(0, tribute);
   const interest = debt * B.INTEREST * (1 + debt / (12 * revenue));
-  const expense = admin + up + invest + social + diplo + occupation + interest + Math.max(0, -tribute);
-  return { tax, trade, returns, tribute, admin, upkeep: up, invest, social, diplo, occupation, interest, revenue, expense, net: revenue - expense };
+  const idle = B.RESERVE_LOSS * Math.max(0, s.treasury - B.RESERVE_MONTHS * revenue);
+  const expense = admin + up + invest + social + diplo + occupation + interest + idle + Math.max(0, -tribute);
+  return { tax, trade, returns, tribute, admin, upkeep: up, invest, social, diplo, occupation, interest, idle, revenue, expense, net: revenue - expense };
 }
 
 // ---------- compras ----------
@@ -95,6 +104,7 @@ export function quote(g: Game, c: CountryId, q: Eq, n: number): Quote {
   let error: string | null = null;
   if (s.insolv > 0) error = 'País em austeridade: compras suspensas';
   else if (n < 1) error = 'Escolha a quantidade';
+  else if (armyValue(g, c, true) + n * EQ[q].cost > armyCap(g, c)) error = 'Capacidade militar no limite: faltam pessoal e bases para mais equipamento';
   else if (q === 'nav' && !coastal(g, c)) error = 'País sem litoral';
   else if (imported && !partner) error = 'Indústria no limite e sem parceiro para importar';
   else if (cost > s.treasury) error = 'Tesouro insuficiente';
@@ -125,6 +135,7 @@ export function canInvest(g: Game, a: CountryId, b: CountryId): string | null {
   if (rel(g, a, b) < -20) return 'Relação ruim demais (mínimo −20)';
   if (g.s.c[a].insolv > 0) return 'País em austeridade';
   if (g.s.c[a].treasury < investCost(g, a, b, l)) return 'Tesouro insuficiente';
+  if (portfolio(g, a) + investCost(g, a, b, l) > portfolioCap(g, a)) return 'Sua economia não sustenta mais investimentos no exterior';
   return null;
 }
 export function invest(g: Game, a: CountryId, b: CountryId): string | null {
@@ -155,17 +166,20 @@ export function economyStep(g: Game) {
     s.ind = Math.min(industryCap(g, c), s.ind + industry(g, c));
     s.growth = growthRate(g, c);
     const f = 1 + s.growth / 1200;
+    let occ = 0; for (const t of g.d.own[c]) occ += g.d.et[t] * (1 - g.s.t[t].integ / 100);
+    const rule = clamp((g.d.e[c] - occ) / Math.max(1, occ), 0.2, 1); // país pequeno demora a absorver um grande
     for (const t of g.d.own[c]) {
       const st = g.s.t[t];
       st.gdp *= f;
-      if (st.integ < 100 && s.stab >= 35) st.integ = Math.min(100, st.integ + 2.2 * (s.stab / 60) * (1 + 0.15 * s.budget.soc));
+      if (st.integ < 100 && s.stab >= 35) st.integ = Math.min(100, st.integ + 2.2 * rule * (s.stab / 60) * (1 + 0.15 * s.budget.soc));
     }
     if (s.queue.length) {
       for (const d of s.queue) if (d.month <= g.s.month) s.army[d.eq] += d.n;
       s.queue = s.queue.filter((d) => d.month > g.s.month);
     }
+    if (s.treasury < 0 && s.treasury < -B.DEBT_WAR * L.revenue) for (const q of EQS) s.army[q] *= 1 - B.DEBT_DESERT; // sem pagamento, a tropa debanda
     if (s.insolv > 0) s.insolv--;
-    if (s.treasury < -12 * Math.max(3, L.revenue)) {
+    if (s.treasury < -B.INSOLV_MONTHS * Math.max(3, L.revenue)) {
       s.treasury = -3 * L.revenue; s.stab = Math.max(0, s.stab - 15); s.insolv = 18;
       for (const q of EQS) s.army[q] *= 0.8;
       s.budget = { inv: 0, soc: Math.min(1, s.budget.soc), dip: 0, mil: 0 };
