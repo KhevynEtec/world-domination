@@ -39,3 +39,6 @@ Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de si
 
 ## Províncias
 `src/core/provinces.ts` (ficha, por território) e `public/data/provinces.json` (formas, carregadas depois do mapa detalhado; sem elas o jogo segue). O mapa mostra as divisas quando o país passa de 210 px de largura e as recorta pelo contorno do país. A província tocada fica em `ui.prov`, fora da partida salva.
+
+## Guerra animada
+A onda do avanço (`wave`, `drawWave`) é desenhada numa tela à parte, de até 560 px, por 1,5 s e em até 3 guerras; o mapa parado só é refeito no fim. Com movimento reduzido, não há onda. As trincheiras entram na camada parada a partir do zoom `NEAR`, então não custam nada por quadro.

@@ -79,6 +79,18 @@ Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. E
 ## Guerra por província
 Vale para invasões aos 9 países divididos (`src/military/occupation.ts`). O avanço da guerra, de 0 a 100, continua decidindo tudo (paz, rendição, perda de receita); as províncias dizem onde ele está. Cada uma pesa a raiz da sua área. A primeira cai na fronteira ou, por mar, no litoral; as outras, encostadas nas ocupadas, das mais próximas de quem invade para as mais distantes. O líder pode mirar uma província, e a frente anda na direção dela. Recuo devolve primeiro a última tomada, com folga de 30% do peso dela. A queda da capital tira 8 de estabilidade e soma 10 de cansaço, uma vez por guerra. Tomar província vira faixa no mapa, sem abrir o relatório.
 
+## Cerco
+Regras em `siegeStep` (`src/military/occupation.ts`); números em `B.SIEGE_*` e `B.RING_EXH`, todos valores de jogo.
+- **Bolsão:** grupo de províncias sem caminho por terra até a capital, de até 35% do país. Cai em 2 meses, com até 12% das tropas do defensor. Se tem litoral, só fica cercado quando a marinha do invasor domina (1,5 vez a do defensor). Reabrir o caminho desfaz o cerco.
+- **Capital cercada:** todas as vizinhas dela ocupadas ou, em país sem divisão, 75% de avanço. O cansaço do país sobe mais 2 por mês.
+- **Ordem "Cercar":** 8% menos força no ataque e um quarto a menos de perdas; o avanço procura a província que isola mais território e depois fecha o anel da capital.
+
+## Comando de tropas da IA
+`command` (`src/ai/ai.ts`) usa só o que o jogador também vê. Reparte a tropa entre as frentes pela força do inimigo e pela invasão sofrida; guarda reserva se há vizinho hostil forte; ataca, segura ou cerca conforme o último combate e o cansaço; mira a capital quando é bem mais forte e, senão, regiões ricas ao alcance. Em guerra, compra contra o arsenal do inimigo. Em 54 guerras equilibradas simuladas, o atacante com este comando avançou cerca de 20 pontos, contra 12 com o anterior; na defesa, a diferença ficou dentro do erro da medição.
+
+## Escala de domínio
+`src/core/dominion.ts`: Local, Fronteira, Regional, Continental, Mundial. Conta o próprio país, os anexados e os que lhe obedecem. Mede alcance e não dá vitória. `s.moves` guarda só as trocas de dono e de patrono, e refaz o mapa de qualquer mês; numa partida salva antes da 0.8, tudo o que já tinha mudado aparece no primeiro mês jogado depois.
+
 ## Paz com divisão de províncias
 Com 20% de avanço ou rendição, o líder pode ficar com as províncias ocupadas (`src/military/cession.ts`): cada uma vai para ele, para um aliado que lutou ou volta ao país derrotado. A da capital sempre volta. "Dividir" dá metade da economia ao líder e o resto aos aliados. Quem recebe ganha ameaça conforme a economia tomada; aliado contemplado melhora a relação em 25, o esquecido piora em 12.
 A economia da província é uma **estimativa**: 90% pela população das cidades (Natural Earth), 10% pela área. Ela sai da economia do país de origem, então o total do mundo não aumenta; a guerra destrói 15%. Começa com 0% de integração. Jazidas, indústria militar e nível de recursos ficam com o país de origem. Uma revolta devolve a província; retomar a sua, em guerra com 20% de avanço, a reintegra na hora e serve de motivo de guerra. A IA pede até 35% da economia do vencido.

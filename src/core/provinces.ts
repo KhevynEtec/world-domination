@@ -26,3 +26,12 @@ export function moveProvince(s: Terr, id: string, to: CountryId, loss = 0.85) {
 }
 /** Une de novo o que ficou com o mesmo dono, depois de anexações e independências. */
 export function tidyProvinces(s: Terr) { for (const id in s.t) if (PROV[id] && s.t[id].owner === s.t[PROV[id].of].owner) { if (s.t[id].owner === PROV[id].of) s.t[id].integ = 100; merge(s, id); } }
+
+// ---------- cerco ----------
+/** Bolsões: grupos de províncias livres sem caminho por terra até a capital (ou até o maior grupo, se ela caiu). */
+export function pockets(free: string[]): string[][] {
+  const left = new Set(free), out: string[][] = [];
+  for (const id of free) if (left.delete(id)) { const q = [id]; for (let i = 0; i < q.length; i++) for (const n of PROV[q[i]].nb) if (left.delete(n)) q.push(n); out.push(q); }
+  const main = out.find((c) => c.some((x) => PROV[x].seat)) ?? out.reduce<string[]>((a, b) => (b.length > a.length ? b : a), []);
+  return out.filter((c) => c !== main);
+}

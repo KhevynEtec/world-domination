@@ -1,7 +1,7 @@
 // Ocupação por província nos países grandes. O avanço (w.bar) continua mandando; aqui ele vira território com nome.
 import { B } from '../core/balance';
 import { type Game, clientsOf, event } from '../core/game';
-import { PROV, PROVS_OF, type Province } from '../core/provinces';
+import { PROV, PROVS_OF, type Province, pockets } from '../core/provinces';
 import { clamp } from '../core/rng';
 import { de } from '../core/text';
 import type { CountryId, War } from '../core/types';
@@ -35,15 +35,25 @@ export function nextProvince(g: Game, w: War, held = heldOf(g, w)): Province | n
     if (!open.length) open = rest.filter((p) => p.sea);
   }
   if (!open.length) open = rest; // ilhas: desembarque na mais próxima
+  if (w.orders[by]?.stance === 'cercar' && held.length) { const c = tighten(open, rest, has); if (c) return c; }
   const aim = w.aim?.[by], d = aim && !has.has(aim) && PROV[aim]?.of === invaded(w) ? steps(aim) : null;
   const v = (p: Province) => (d ? (p.id === aim ? -1 : d.get(p.id) ?? 99) * 1e5 : 0) + far(p.at, from);
   return open.reduce((a, b) => (v(b) < v(a) || (v(b) === v(a) && b.id < a.id) ? b : a));
 }
-export interface Front { loser: CountryId; held: string[]; total: number; next: string | null; p: number } // p: quanto falta, 0 a 1, para a próxima cair
+/** Ordem de cercar: corta a província que isola mais território; sem corte possível, fecha o anel da capital e só então entra nela. */
+function tighten(open: Province[], rest: Province[], has: Set<string>): Province | null {
+  let best: Province | null = null, bv = 0; const total = rest.reduce((a, p) => a + size(p), 0), before = pockets(rest.map((p) => p.id)).flat().length;
+  for (const p of open) { if (p.seat) continue; const cut = pockets(rest.filter((x) => x !== p).map((x) => x.id)), n = cut.flat(); if (n.length <= before) continue; const v = n.reduce((a, x) => a + size(PROV[x]), 0); if (v < total * B.SIEGE_MAX && v / size(p) > bv) { bv = v / size(p); best = p; } }
+  if (best) return best;
+  const seat = rest.find((p) => p.seat); if (!seat) return null;
+  const ring = seat.nb.filter((n) => !has.has(n) && rest.some((p) => p.id === n)); if (!ring.length) return open.find((p) => p !== seat && !pockets(rest.map((x) => x.id)).flat().includes(p.id)) ?? seat;
+  const d = steps(seat.id), l = open.filter((p) => p !== seat); return l.length ? l.reduce((a, b) => ((d.get(b.id) ?? 99) < (d.get(a.id) ?? 99) || ((d.get(b.id) ?? 99) === (d.get(a.id) ?? 99) && size(b) < size(a)) ? b : a)) : null;
+}
+export interface Front { siege: string[]; ring: boolean; loser: CountryId; held: string[]; total: number; next: string | null; p: number } // p: quanto falta, 0 a 1, para a próxima cair
 export function occupation(g: Game, w: War): Front | null {
   const all = arena(g, w); if (!all) return null;
   const held = heldOf(g, w), n = nextProvince(g, w, held), sum = all.reduce((a, p) => a + size(p), 0), got = held.reduce((a, x) => a + size(PROV[x]), 0);
-  return { loser: invaded(w), held, total: all.length, next: n?.id ?? null, p: n ? clamp(((Math.abs(w.bar) / 100) * sum - got) / size(n), 0, 0.99) : 1 };
+  return { siege: Object.keys(w.siege ?? {}).filter((x) => all.some((p) => p.id === x) && !held.includes(x)), ring: !!w.ring, loser: invaded(w), held, total: all.length, next: n?.id ?? null, p: n ? clamp(((Math.abs(w.bar) / 100) * sum - got) / size(n), 0, 0.99) : 1 };
 }
 export function canAim(g: Game, w: War, by: CountryId, id: string): string | null {
   const q = PROV[id], foe = w.att === by ? w.def : w.def === by ? w.att : null;
@@ -72,4 +82,25 @@ export function occupy(g: Game, w: War): boolean {
   if (lost.length) event(g, 'guerra', [d, a], `Reação ${de(d)}: ${names(lost)} de volta`, 40);
   if (seat && !w.seat) { w.seat = true; s.c[d].stab = Math.max(0, s.c[d].stab - B.SEAT_STAB); s.c[d].exh = Math.min(100, s.c[d].exh + B.SEAT_EXH); event(g, 'guerra', [a, d], `Queda de ${C[d].capital}, capital ${de(d)}: estabilidade −${B.SEAT_STAB}, cansaço +${B.SEAT_EXH}`, 70); }
   return true;
+}
+
+/** Cerco: bolsão sem saída cai em dois meses, com as tropas dentro; capital cercada desgasta o país todo mês. */
+export function siegeStep(g: Game, w: War) {
+  const s = g.s, a = invader(w), d = invaded(w), all = arena(g, w), D = s.c[d], tire = () => { D.exh = Math.min(100, D.exh + B.RING_EXH); };
+  if (!all) { // país sem divisão: a capital é cercada quando três quartos do território caíram
+    delete w.siege; const on = Math.abs(w.bar) >= B.CAP_SIEGE && Math.abs(w.bar) < 100; if (on) { tire(); if (!w.ring) event(g, 'guerra', [a, d], `Cerco de ${C[d].capital}: o cansaço ${de(d)} sobe mais rápido`, 44); } if (on) w.ring = true; else delete w.ring; return;
+  }
+  const held = heldOf(g, w), has = new Set(held), free = all.filter((p) => !has.has(p.id)).map((p) => p.id), sum = all.reduce((x, p) => x + size(p), 0), was = w.siege ?? {}, now: Record<string, number> = {};
+  const fleet = s.c[a].army.nav > D.army.nav * 1.5 + 1; // com a marinha dominada, porto não abastece
+  if (held.length) for (const c of pockets(free)) {
+    const share = c.reduce((x, i) => x + size(PROV[i]), 0) / sum;
+    if (share > B.SIEGE_MAX || !c.some((i) => PROV[i].nb.some((n) => has.has(n))) || (!fleet && c.some((i) => PROV[i].sea))) continue;
+    const since = Math.min(...c.map((i) => was[i] ?? s.month));
+    if (s.month - since < B.SIEGE_MONTHS) { if (c.every((i) => !(i in was))) event(g, 'guerra', [a, d], `Cerco ${de(a)} a ${names(c)}: sem suprimento, cai em ${B.SIEGE_MONTHS} meses`, 44); for (const i of c) now[i] = since; continue; }
+    held.push(...c); w.bar = clamp(w.bar + Math.sign(w.bar) * share * 100, -100, 100); for (const q of ['arm', 'air', 'bat'] as const) D.army[q] *= 1 - Math.min(0.12, share);
+    event(g, 'guerra', [a, d], `Tropas cercadas se rendem em ${names(c)}`, 44);
+  }
+  w.held = held; if (Object.keys(now).length) w.siege = now; else delete w.siege;
+  const seat = all.find((p) => p.seat), on = !!seat && !held.includes(seat.id) && held.length > 0 && seat.nb.length > 0 && seat.nb.every((n) => held.includes(n) || g.s.t[n]);
+  if (on) { tire(); if (!w.ring) event(g, 'guerra', [a, d], `Cerco de ${C[d].capital}: o cansaço ${de(d)} sobe mais rápido`, 44); w.ring = true; } else delete w.ring;
 }

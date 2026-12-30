@@ -96,7 +96,7 @@ export function VictoryPanel() {
     { n: 'Militar', v: P.mil.up, t: `Poder econômico sob seu controle: ${pct(P.mil.share)} do mundo (meta ${pct(P.mil.goal)}). Vassalos contam 75%. A porcentagem ao lado conta só o que você cresceu.`, h: P.mil.months ? `Mantida há ${P.mil.months} de ${B.V_MIL_MONTHS} meses.` : `Conquiste e mantenha por ${B.V_MIL_MONTHS} meses.` },
   ];
   const rivals = race(g).slice(0, 3), WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' };
-  return <><p className="lead">Três caminhos. Basta completar um.</p><GoalPick />{paths.map((x) => <article className="path" key={x.n}><h3>{x.n}<b>{nf(x.v * 100)}%</b></h3><Bar v={x.v} label={x.n} /><p>{x.t}</p><p className="fine">{x.h}</p></article>)}
+  return <><p className="lead">Três caminhos. Basta completar um.</p><button className="ghost" onClick={() => store.open('dom')}>Ver minha escala de domínio</button><GoalPick />{paths.map((x) => <article className="path" key={x.n}><h3>{x.n}<b>{nf(x.v * 100)}%</b></h3><Bar v={x.v} label={x.n} /><p>{x.t}</p><p className="fine">{x.h}</p></article>)}
     {rivals.length > 0 && <><h3>Rivais mais perto de vencer</h3><ul className="rows">{rivals.map(({ c, v, path }) => <li key={c}><button className="rowbtn" onClick={() => store.select(c)}><Who id={c} /><b>{nf(v * 100)}% · {WAY[path]}</b></button></li>)}</ul><p className="fine">Eles aceleram a partir de {dateOf(B.AI_RUSH_FROM)}. Sanções, guerra e disputa por influência os atrasam.</p></>}</>;
 }
 
@@ -134,7 +134,7 @@ export function ReportPanel() {
 }
 
 // ---------- lentes, lista, menu ----------
-export const MODES: [Mode, string, string][] = [['estrategia', 'Estratégia', 'Você (★), associados (☆), aliados (▲) e inimigos (◆, listrado). Neutros sem cor.'], ['politico', 'Político', 'Cada país com sua cor, inclusive o que conquistou.'], ['relacoes', 'Relações', 'Verde-água: boa relação com você. Vermelho: tensa.'], ['influencia', 'Influência', 'Âmbar: sua influência. Outras cores: influência de rivais.'], ['economia', 'Economia', 'Mais claro: maior poder econômico.'], ['recursos', 'Recursos naturais', 'Principais jazidas de cada país. Mais forte: mais rico.']];
+export const MODES: [Mode, string, string][] = [['estrategia', 'Estratégia', 'Você (★), associados (☆), aliados (▲) e inimigos (◆, listrado). Neutros sem cor.'], ['dominio', 'Domínio', 'Você em âmbar. Vizinhos em verde-água são mais fracos, em vermelho mais fortes. Outras cores: quem já se expandiu.'], ['politico', 'Político', 'Cada país com sua cor, inclusive o que conquistou.'], ['relacoes', 'Relações', 'Verde-água: boa relação com você. Vermelho: tensa.'], ['influencia', 'Influência', 'Âmbar: sua influência. Outras cores: influência de rivais.'], ['economia', 'Economia', 'Mais claro: maior poder econômico.'], ['recursos', 'Recursos naturais', 'Principais jazidas de cada país. Mais forte: mais rico.']];
 export function LensPanel() { const { ui } = useStore(); return <div className="lenses" role="radiogroup" aria-label="Modo do mapa">{MODES.map(([m, n, d]) => <button key={m} role="radio" aria-checked={ui.mode === m} onClick={() => store.set({ mode: m, dep: null })}><i className={'sw ' + m} aria-hidden="true" /><span><b>{n}</b><small>{d}</small></span></button>)}</div>; }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

@@ -1,14 +1,15 @@
 // IA única: todos os módulos competem na mesma lista de ações, com pesos por perfil. Cada ação registra o motivo.
 import { canExploit, exploit, exploitCost, freeCrews, perLevel, prospect, prospectCost, sites } from '../economy/resources';
-import { B, PROFILE } from '../core/balance';
+import { B, EQ, PROFILE } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, event, key, motive, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
 import { alarms, attacked, fit, opens, plan, relMax } from './coalition';
 import { best } from '../core/victory';
-import { EQS, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
+import { EQS, type Eq, type Stance, type War, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
 import { C, IX, name } from '../core/world';
 import { canInvest, buy, deficit, invest, investCost, ledger, quote, slots, tradeValue, unitCost } from '../economy/economy';
 import { PROV } from '../core/provinces';
+import { arena, invaded, setAim } from '../military/occupation';
 import { claimable, modestSplit } from '../military/cession';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, justification, leaveWar, termVerdict, type Term } from '../military/war';
 import { power } from '../military/power';
@@ -62,13 +63,23 @@ function budget(g: Game, c: CountryId) {
     if (b.inv > 0) b.inv--; else if (b.dip > 0) b.dip--; else if (b.mil > 0 && !warsOf(g, c).length) b.mil--; else if (b.soc > 1) b.soc--; else break;
   }
 }
+/** Compra contra o inimigo de agora: baterias contra aviação, blindados para avançar, navios se a guerra é por mar. */
+function counter(g: Game, c: CountryId, mix: Record<Eq, number>) {
+  for (const w of warsOf(g, c)) {
+    if (w.att !== c && w.def !== c) continue; const a = w.att === c, foe = g.s.c[a ? w.def : w.att].army, mine = a ? w.bar : -w.bar;
+    const air = foe.air * EQ.air.cost, bat = foe.bat * EQ.bat.cost, arm = foe.arm * EQ.arm.cost;
+    if (!a && air > arm * 0.5) mix.bat += 0.2; if (a && bat > air) { mix.arm += 0.15; mix.air = Math.max(0.05, mix.air - 0.1); } if (mine < -20) mix.bat += 0.1; if (a && w.kind === 'sea' && C[c].coastal) mix.nav += 0.1;
+  }
+  const t = EQS.reduce((s, q) => s + mix[q], 0); for (const q of EQS) mix[q] /= t;
+}
 function arms(g: Game, c: CountryId) {
   const x = g.s.c[c]; if (x.insolv) return;
   const P = PROFILE[x.profile], L = ledger(g, c), war = warsOf(g, c).length > 0;
   const threat = Math.max(0, ...[...g.d.adj[c].keys()].filter((n) => rel(g, c, n) < 0).map((n) => power(g, n))) / (power(g, c) + 1);
   const keep = war ? 1 : 3 + (threat > 1.5 ? -1 : 1), free = x.treasury - keep * L.revenue;
   if (free <= 0 || (!war && L.net < 0)) return;
-  const want = free * (war ? 0.9 : P.mil) * (threat > 1.5 ? 1.3 : 1), mix = P.mix;
+  const want = free * (war ? 0.9 : P.mil) * (threat > 1.5 ? 1.3 : 1), mix = { ...P.mix };
+  if (war) counter(g, c, mix);
   if (!war && L.upkeep > L.revenue * 0.3) return; // não infla um exército que não sustenta
   let q = EQS[0], best = -9;
   for (const e of EQS) { if (e === 'nav' && !C[c].coastal) continue; const tot = EQS.reduce((a, k) => a + x.army[k] * unitCost(g, c, k), 0) + 1; const gap = mix[e] - (x.army[e] * unitCost(g, c, e)) / tot; if (gap > best) { best = gap; q = e; } }
@@ -77,14 +88,34 @@ function arms(g: Game, c: CountryId) {
   if (n >= 1 && !quote(g, c, q, n).error) buy(g, c, q, n);
 }
 
+/** Comando de uma frente: quanto de força, que postura e que alvo. Usa só o que o jogador também vê. */
+function command(g: Game, w: War, c: CountryId) {
+  const x = g.s.c[c], a = sideOf(w, c) === 'a', mine = a ? w.bar : -w.bar, foe = a ? w.def : w.att, E = g.s.c[foe], months = g.s.month - w.start;
+  // reparte a tropa pelas frentes: mais onde o inimigo é forte, e mais ainda onde ele está dentro de casa
+  const need = (y: War) => { const s = sideOf(y, c)!, f = s === 'a' ? y.def : y.att, b = s === 'a' ? y.bar : -y.bar; return y.att !== c && y.def !== c ? 0 : Math.sqrt(power(g, f) + 1) * (b < 0 ? 1.5 : b > 80 ? 0.6 : 1); }, L = warsOf(g, c), sum = L.reduce((t, y) => t + need(y), 0) || 1;
+  // reserva em casa só se há vizinho hostil capaz de aproveitar a ausência
+  const rear = Math.max(0, ...[...g.d.adj[c].keys()].filter((n) => rel(g, c, n) < -20 && !atWar(g, c, n) && !treaty(g, 'nap', c, n) && !treaty(g, 'truce', c, n)).map((n) => power(g, n))) / (power(g, c) + 1);
+  const pct = Math.max(10, Math.floor((a ? (rear > 0.8 ? 75 : 90) : rear > 0.8 ? 90 : 100) * (need(w) / sum)));
+  // força relativa medida no último combate, como se a tropa toda atacasse
+  const r = w.fa > 0 && w.fd > 0 ? (a ? w.fa / (w.fd * B.CASA) : (w.fd * B.CASA * 1.1) / w.fa) : 1;
+  const inside = mine > 5, worn = E.exh > 50 && E.exh > x.exh + 5;
+  let stance: Stance = 'atacar'; // defesa ativa: contra-atacar segura mais terreno, à custa de perdas
+  if (inside && r > 1.15 && (worn || x.exh > 45) && mine >= 40) stance = 'cercar'; // com folga, cercar poupa tropa e apressa a rendição
+  else if (a ? r < 0.7 && months > 2 : r < 0.6 || x.exh > 80) stance = 'conter'; // sem chance de avançar: poupa tropa e negocia
+  w.orders[c] = { pct, stance };
+  const l = arena(g, w); if (!inside || !l || invaded(w) !== foe || w.aim?.[c]) return;
+  const held = new Set(w.held ?? []), free = l.filter((p) => !held.has(p.id)), seat = free.find((p) => p.seat); if (!free.length) return;
+  const open = free.filter((p) => p.nb.some((n) => held.has(n))), rich = [...(open.length ? open : free)].sort((p, q) => q.eco / Math.sqrt(q.km2) - p.eco / Math.sqrt(p.km2) || (p.id < q.id ? -1 : 1))[0];
+  setAim(g, w.id, c, (seat && (r > 1.5 || open.includes(seat)) ? seat : rich).id); // forte vai à capital; os outros, às regiões ricas ao alcance
+}
 function manageWars(g: Game, c: CountryId) {
   const s = g.s, x = s.c[c], P = PROFILE[x.profile];
   for (const w of warsOf(g, c)) {
     if (!s.wars.includes(w)) continue;
     const side = sideOf(w, c)!, mine = side === 'a' ? w.bar : -w.bar, lead = c === w.att || c === w.def, months = s.month - w.start;
     if (!lead) { if (x.exh > 70 || (rel(g, c, w.def) < 0 && side === 'd')) leaveWar(g, w, c); continue; }
-    const foe = side === 'a' ? w.def : w.att, n = warsOf(g, c).length;
-    w.orders[c] = { pct: Math.floor((side === 'a' ? 75 : 85) / n), stance: side === 'a' ? (w.delta < -3 && months > 4 ? 'conter' : 'atacar') : w.delta < -4 ? 'atacar' : 'conter' };
+    const foe = side === 'a' ? w.def : w.att;
+    command(g, w, c);
     const surrendered = side === 'a' ? w.capit === 1 : w.capit === -1;
     if (surrendered || mine >= 85) { // vencedor escolhe os termos conforme o perfil
       const small = g.d.e[foe] < g.d.e[c] * 0.6, danger = x.threat > 45;

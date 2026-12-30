@@ -15,6 +15,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito: partida simulada de novato (15 meses seguindo só as dicas). Propostas recusadas não insistem, dicas sem ordem alfabética, aviso de dinheiro e influência parados, mapa volta para casa ao fechar.
 - Feito (0.4.8): aliados de defesa lutam nas suas guerras, com bandeira na frente e rota no mapa.
 - Províncias, em etapas: (1) feito na 0.5.0: divisas, nomes, capital e área de 9 países grandes, no mapa e na ficha, sem mudar regras; (2) feito na 0.6.0: a guerra conquista província por província, com alvo e queda da capital; (3) feito na 0.7.0: na paz, províncias divididas entre você, aliados e o país derrotado.
+- Feito (0.8.0): cerco, comando de tropas da IA, onda do avanço, trincheiras de perto e escala de domínio com reprise.
 - Falta: teste em celular de verdade. Detalhe conhecido: emenda visível por menos de 1/3 de segundo em deslizes longos do mapa.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
@@ -23,7 +24,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 | Econômico | Brasil vence no mês 75 a 88; Estados Unidos no mês 73. Um robô mais agressivo fecha entre 67 e 72 |
 | Parado (só avança o mês) | Perde para um rival entre os meses 204 e 263 (Brasil e Ucrânia, 0.4) |
 | Diplomático | Brasil no mês 148 a 169 (0.4); Luxemburgo no mês 121 a 137 |
-| Militar | Estados Unidos no mês 77 a 111; Brasil no mês 125 a 174 (0.4); Nigéria em nenhuma até o mês 200 |
+| Militar | Estados Unidos no mês 86 a 106; Brasil no mês 119 a 153 (0.8, 3 sementes); Nigéria em nenhuma até o mês 200 |
 
 Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depende da diplomacia; a vitória militar ou econômica com ele ainda não foi demonstrada.
 

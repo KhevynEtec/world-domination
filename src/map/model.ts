@@ -1,7 +1,7 @@
 // O que o mapa precisa saber do jogo. Montado pela ponte; o mapa nunca importa regras.
-export type Mode = 'estrategia' | 'politico' | 'relacoes' | 'influencia' | 'economia' | 'recursos';
+export type Mode = 'dominio' | 'estrategia' | 'politico' | 'relacoes' | 'influencia' | 'economia' | 'recursos';
 export type Rel = 'self' | 'client' | 'ally' | 'enemy' | 'neutral';
-export interface MapWar { id: number; a: string; d: string; land: boolean; bar: number; fa: number; fd: number; active: boolean; intensity: number; mine: boolean; helpers: string[]; with: Record<string, string[]>; occ: { loser: string; held: string[]; next: string | null; p: number } | null } // with: ajudantes de cada líder; occ: ocupação por província, se o país é dividido
+export interface MapWar { id: number; a: string; d: string; land: boolean; bar: number; fa: number; fd: number; active: boolean; intensity: number; mine: boolean; helpers: string[]; with: Record<string, string[]>; occ: { loser: string; held: string[]; next: string | null; p: number; siege: string[] } | null; ring: boolean } // with: ajudantes de cada líder; occ: ocupação por província, se o país é dividido; ring: capital cercada
 export interface MapModel {
   owner: Record<string, string | null>; rel: Record<string, Rel>; name: Record<string, string>; cap: Record<string, [number, number]>; label: Record<string, [number, number]>;
   fill: Record<string, [color: string, alpha: number]>; // por dono, já resolvido para o modo

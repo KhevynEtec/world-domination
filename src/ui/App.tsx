@@ -1,3 +1,4 @@
+import { DominionPanel } from './dominion';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { DEP } from '../core/deposits';
 import { DepIcon, ResourcesPanel } from './ResourcesPanel';
@@ -51,7 +52,7 @@ function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => voi
     })();
     return () => { dead = true; map?.destroy(); map = null; };
   }, []);
-  useEffect(() => { if (ready) map?.setModel(buildModel(g, ui.mode, ui.sel, ui.phase === 'play')); }, [ready, mapV, g]);
+  useEffect(() => { if (ready) map?.setModel(buildModel(g, ui.mode, ui.sel, ui.phase === 'play', ui.replay)); }, [ready, mapV, g]);
   useEffect(() => {
     if (!ready || !map) return; map.select(ui.sel, ui.prov); if (!ui.sel) return;
     const id = ui.sel, pr = ui.prov, t = setTimeout(() => { if (!map) return; const q = pad(), [x, y] = map.screenOf(id, pr); if (x < q.left + 20 || x > innerWidth - q.right - 20 || y < q.top + 20 || y > innerHeight - q.bottom - 20) { if (pr) map.focusProvince(pr, q); else map.focus(id, q); } }, 60); // não deixar o país atrás do painel
@@ -61,7 +62,7 @@ function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => voi
   return <div className="map" ref={el} tabIndex={0} role="application" aria-label="Mapa do mundo. Setas movem, mais e menos aproximam, Enter seleciona o país no centro. A lista de países oferece as mesmas ações." />;
 }
 
-const TITLE: Record<Exclude<Panel, null>, string> = { res: 'Recursos naturais', eco: 'Economia', mil: 'Forças armadas', dip: 'Diplomacia', hist: 'Histórico', win: 'Caminhos para a vitória', menu: 'Menu', country: '', list: 'Países', report: 'Relatório do mês', lens: 'Ver o mapa por', fate: 'Vitória', nations: 'Formar nações', focus: 'Foco nacional' };
+const TITLE: Record<Exclude<Panel, null>, string> = { dom: 'Domínio', res: 'Recursos naturais', eco: 'Economia', mil: 'Forças armadas', dip: 'Diplomacia', hist: 'Histórico', win: 'Caminhos para a vitória', menu: 'Menu', country: '', list: 'Países', report: 'Relatório do mês', lens: 'Ver o mapa por', fate: 'Vitória', nations: 'Formar nações', focus: 'Foco nacional' };
 const SIZE = ['peek', '', 'tall'];
 function Sheet({ title, flag, children, onClose, k, peek }: { title: string; flag?: string; children: ReactNode; onClose: () => void; k: string; peek?: boolean }) {
   const { ui } = useStore(), ref = useRef<HTMLElement>(null), y0 = useRef<number | null>(null), low = peek ? 0 : 1;
@@ -138,7 +139,7 @@ export function App() {
   useEffect(() => { if (ui.phase === 'play') setLive(`${dateOf(g.s.month)}. Tesouro ${cr(g.s.c[g.s.player].treasury)} créditos.${g.s.offers.length ? ` ${g.s.offers.length} decisões pendentes.` : ''}`); }, [g.s.month, ui.phase]);
   useEffect(() => { const f = (e: Event) => focus((e as CustomEvent<string>).detail); addEventListener('wd-focus', f); return () => removeEventListener('wd-focus', f); }, []);
   const close = () => store.close();
-  const body = p === 'eco' ? <EconomyPanel /> : p === 'res' ? <ResourcesPanel /> : p === 'mil' ? <MilitaryPanel /> : p === 'dip' ? <DiplomacyPanel /> : p === 'hist' ? <HistoryPanel /> : p === 'win' ? <VictoryPanel /> : p === 'menu' ? <><div className="row"><button className="ghost" onClick={() => store.open('win')}><Icon n="win" s={18} /> Vitória</button><button className="ghost" onClick={() => store.open('nations')}><Icon n="layers" s={18} /> Nações</button><button className="ghost" onClick={() => store.open('focus')}><Icon n="home" s={18} /> Foco nacional</button><button className="ghost" onClick={() => store.open('hist')}><Icon n="hist" s={18} /> Histórico</button><button className="ghost" onClick={() => store.teach()}><Icon n="next" s={18} /> Primeiros passos</button></div><MenuPanel /></> : p === 'fate' ? <FatePanel /> : p === 'nations' ? <NationsPanel /> : p === 'focus' ? <FocusPanel go={goTo} /> : p === 'report' ? <ReportPanel /> : p === 'lens' ? <LensPanel /> : p === 'list' ? <CountryList onPick={(id) => { store.select(id); focus(id); }} /> : p === 'country' && ui.sel ? <CountryPanel id={ui.sel} /> : null;
+  const body = p === 'eco' ? <EconomyPanel /> : p === 'res' ? <ResourcesPanel /> : p === 'mil' ? <MilitaryPanel /> : p === 'dip' ? <DiplomacyPanel /> : p === 'hist' ? <HistoryPanel /> : p === 'win' ? <VictoryPanel /> : p === 'dom' ? <DominionPanel /> : p === 'menu' ? <><div className="row"><button className="ghost" onClick={() => store.open('win')}><Icon n="win" s={18} /> Vitória</button><button className="ghost" onClick={() => store.open('dom')}><Icon n="home" s={18} /> Domínio</button><button className="ghost" onClick={() => store.open('nations')}><Icon n="layers" s={18} /> Nações</button><button className="ghost" onClick={() => store.open('focus')}><Icon n="next" s={18} /> Foco nacional</button><button className="ghost" onClick={() => store.open('hist')}><Icon n="hist" s={18} /> Histórico</button><button className="ghost" onClick={() => store.teach()}><Icon n="next" s={18} /> Primeiros passos</button></div><MenuPanel /></> : p === 'fate' ? <FatePanel /> : p === 'nations' ? <NationsPanel /> : p === 'focus' ? <FocusPanel go={goTo} /> : p === 'report' ? <ReportPanel /> : p === 'lens' ? <LensPanel /> : p === 'list' ? <CountryList onPick={(id) => { store.select(id); focus(id); }} /> : p === 'country' && ui.sel ? <CountryPanel id={ui.sel} /> : null;
   return <div className={'app ' + ui.phase + (g.s.teach === 2 && !p ? ' teach2' : '') + (p || (ui.phase === 'start' && ui.sel) ? ' haspanel' : '')}>
     <MapHost onState={setSt} />
     {st.p < 1 && <div className="load" role="status">{st.err ? <p>Não foi possível abrir o mapa. {st.err}. Recarregue a página.</p> : <><p>Abrindo o mapa</p><div className="bar amb"><i style={{ width: st.p * 100 + '%' }} /></div></>}</div>}

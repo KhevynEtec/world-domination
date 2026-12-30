@@ -7,7 +7,7 @@ import { C } from '../core/world';
 import { absorb, drop, infl, setPatron, sign, breakTreaty, dropOffers } from '../politics/politics';
 import { claims } from '../politics/nations';
 import { PROV, PROVS_OF, tidyProvinces } from '../core/provinces';
-import { occupy } from './occupation';
+import { occupy, siegeStep } from './occupation';
 import { type Split, allMine, badSplit, cede, claimable, cost, partners } from './cession';
 import { ledger } from '../economy/economy';
 import { attackPower, defensePower, power } from './power';
@@ -192,8 +192,8 @@ export function warStep(g: Game) {
     const { fa, fd } = sideForces(g, w), A = s.c[w.att], D = s.c[w.def];
     w.fa = fa; w.fd = fd;
     const oa = w.orders[w.att].stance, od = w.orders[w.def].stance, inv = w.bar < 0; // inv: luta no solo do atacante
-    const a = fa * (oa === 'atacar' ? 1 : 0.85) * (inv ? B.CASA : 1);
-    const d = fd * (inv ? 0.8 : B.CASA) * (od === 'atacar' ? 1.1 : 1) * threatShield(g, w.att);
+    const a = fa * (oa === 'atacar' ? 1 : oa === 'cercar' ? B.SIEGE_ATK : 0.85) * (inv ? B.CASA : 1);
+    const d = fd * (inv ? 0.8 : B.CASA) * (od === 'atacar' ? 1.1 : od === 'cercar' ? 1.05 : 1) * threatShield(g, w.att);
     const r = clamp((a / d) * w.q * (0.85 + 0.3 * rand(s)), 0.2, 5);
     let db = clamp(B.BAR_K * Math.log(r), -B.BAR_MAX, B.BAR_MAX);
     if (oa === 'conter') db = Math.min(db, 2);
@@ -201,11 +201,11 @@ export function warStep(g: Game) {
     w.delta = db; w.bar = clamp(w.bar + db, -100, 100);
     // perdas em fração da força engajada
     const m = 0.06 * Math.min(a, d);
-    const la = clamp((m * r ** -0.5) / fa, 0, 0.12) * (oa === 'conter' ? 0.6 : 1), ld = clamp((m * r ** 0.5) / fd, 0, 0.12) * (od === 'atacar' ? 1.25 : 1);
+    const la = clamp((m * r ** -0.5) / fa, 0, 0.12) * (oa === 'conter' ? 0.6 : oa === 'cercar' ? 0.75 : 1), ld = clamp((m * r ** 0.5) / fd, 0, 0.12) * (od === 'atacar' ? 1.25 : 1);
     w.lossA += la * fa; w.lossD += ld * fd;
     for (const c of [w.att, ...w.attAllies]) { applyLoss(g, c, Math.max(0, la - 0.015) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.att ? 2 + (w.kind === 'sea' ? 0.5 : 0) + (db <= 0 ? 1 : 0) + 30 * la : 1), 0, 100); }
     for (const c of [w.def, ...w.defAllies]) { applyLoss(g, c, Math.max(0, ld - 0.02) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.def ? 1 + 0.03 * Math.max(0, w.bar) + 25 * ld : 1), 0, 100); }
-    const named = occupy(g, w), lvl = Math.sign(w.bar) * Math.floor(Math.abs(w.bar) / 25);
+    const named = occupy(g, w); siegeStep(g, w); const lvl = Math.sign(w.bar) * Math.floor(Math.abs(w.bar) / 25);
     if (Math.abs(lvl) > Math.abs(w.mark)) {
       const inA = w.bar > 0 ? w.att : w.def, inB = w.bar > 0 ? w.def : w.att, n = Math.abs(lvl);
       if (n < 4 && !named) event(g, 'guerra', [inA, inB], n === 1 ? `Avanço ${de(inA)}: 25% ${de(inB)} ocupado` : n === 2 ? `Tropas ${de(inA)} ameaçam ${C[inB].capital}, capital ${de(inB)}` : `Defesa ${de(inB)} à beira do colapso`, 45);

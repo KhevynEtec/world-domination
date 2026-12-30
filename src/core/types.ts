@@ -42,13 +42,13 @@ export interface CountryState {
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
 export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }
 export interface Motive { a: CountryId; b: CountryId; v: number; why: string }
-export type Stance = 'atacar' | 'conter';
+export type Stance = 'atacar' | 'conter' | 'cercar';
 export interface Order { pct: number; stance: Stance }
 export interface War {
   id: number; att: CountryId; def: CountryId; attAllies: CountryId[]; defAllies: CountryId[];
   why: string; start: number; kind: 'land' | 'sea'; q: number; bar: number; delta: number;
   orders: Record<CountryId, Order>; fa: number; fd: number; lossA: number; lossD: number; mark: number; capit: 0 | 1 | -1;
-  held?: string[]; seat?: boolean; aim?: Record<CountryId, string>; // províncias ocupadas, em ordem; capital já caiu; província que cada líder mira
+  held?: string[]; seat?: boolean; aim?: Record<CountryId, string>; siege?: Record<string, number>; ring?: boolean; // províncias ocupadas, em ordem; capital já caiu; província que cada líder mira; bolsões cercados e desde quando; capital cercada
 }
 export type EventKind = 'guerra' | 'paz' | 'tratado' | 'economia' | 'politica' | 'influencia' | 'militar' | 'sistema';
 export interface GameEvent { m: number; k: EventKind; ids: CountryId[]; txt: string; w: number }
@@ -70,6 +70,7 @@ export interface GameState {
   hist: [e: number, stab: number, treasury: number][]; result: Result | null; endless: boolean;
   focus?: { id: string; at: number; base: number }; focusWait?: number; focusDone?: Record<string, number>; // foco nacional: em curso, mês do próximo, último cumprimento
   quiet?: Record<string, number>; // 'tipo>AAA' -> mês até o qual AAA não repete a proposta
+  moves?: [month: number, what: string, who: CountryId | null][]; // cada mudança de dono (território ou província) ou de patrono ('@AAA')
   goal?: Path; teach?: number; // caminho que orienta as sugestões; passo do ensino em curso (1 a 3)
 }
 export interface Factor { n: string; v: number }

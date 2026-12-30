@@ -1,4 +1,5 @@
 // Estado da interface + partida. React lê por versão; o mapa recebe um modelo pronto.
+import { LEVELS, dominion } from '../core/dominion';
 import { useSyncExternalStore } from 'react';
 import { type Outcome, mark, outcomes, wonWars } from '../military/ending';
 import { derive, enemiesOf, sideOf, warsOf, type Game } from '../core/game';
@@ -16,16 +17,16 @@ import type { Mode } from '../map/model';
 
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
-export type Panel = 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | null;
-export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean }
+export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | null;
+export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
-  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'estrategia', toast: null, ambiguous: null, busy: false, seenResult: false };
+  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'estrategia', toast: null, ambiguous: null, busy: false, seenResult: false, replay: null };
   v = 0; mapV = 0; private subs = new Set<() => void>(); private timer = 0;
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snap = () => this.v;
   emit(map = false) { this.v++; if (map) this.mapV++; this.subs.forEach((f) => f()); }
-  set(p: Partial<UI>) { Object.assign(this.ui, p); this.emit('mode' in p || 'phase' in p || 'dep' in p); }
+  set(p: Partial<UI>) { Object.assign(this.ui, p); this.emit('mode' in p || 'phase' in p || 'dep' in p || 'replay' in p); }
   toast(txt: string, bad = false) { this.ui.toast = { txt, bad, n: (this.ui.toast?.n ?? 0) + 1 }; clearTimeout(this.timer); this.timer = window.setTimeout(() => { this.ui.toast = null; this.emit(); }, 3600); this.emit(); }
   /** Faixa grande para os momentos fortes: guerra declarada, país conquistado. */
   flash(a: CountryId, b: CountryId, txt: string) { const n = (this.ui.flash?.n ?? 0) + 1; this.ui.flash = { a, b, txt, n }; this.ui.toast = null; setTimeout(() => { if (this.ui.flash?.n === n) { this.ui.flash = null; this.emit(); } }, 2200); this.emit(); }
@@ -69,7 +70,7 @@ class Store {
   next() {
     if (this.ui.busy) return; const g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
     if (had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }
-    const foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to])), took = ground(g);
+    const foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to])), took = ground(g), lvl = dominion(g, p).level;
     this.ui.busy = true; this.ui.toast = null; this.ui.flash = null; this.ui.after = []; this.emit();
     setTimeout(() => {
       if (this.g !== g || this.ui.phase !== 'play') return; // trocou de partida no meio
@@ -83,6 +84,7 @@ class Store {
       const urgent = g.s.offers.some((o) => URGENT.has(o.t)) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p)); // avanço de província vira faixa, não interrompe
       if (end.length) this.ended(end); else if (fresh) { const w = wonWars(g, p).find((x) => !had.has(x.id))!; this.fate(); this.flash(p, w.att === p ? w.def : w.att, 'Vitória!'); } else if (urgent) { this.ui.panel = 'report'; this.ui.size = 1; } else if (this.ui.panel === 'report' || this.ui.panel === 'fate' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
       if (!end.length && !this.ui.flash) this.marched(took);
+      const up = g.s.c[p].alive ? dominion(g, p).level : 0; if (up > lvl && !end.length && !this.ui.flash) this.flash(p, p, `Domínio ${LEVELS[up].toLowerCase()}`);
       if (foc && g.s.focusDone?.[foc] === g.s.month && !end.length && !this.ui.flash) this.flash(p, p, 'Foco cumprido!');
       if (err) this.toast(err, true); this.emit(true);
     }, 30);

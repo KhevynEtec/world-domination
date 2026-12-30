@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { Camera, type Insets } from './camera';
 import { type Geo, WORLD, hit, loadDetail, loadGeo, loadProvinces } from './geometry';
 import { COLORS, type MapModel, type MapWar } from './model';
-import { type Flags, PoliticalLayer } from './political';
+import { type Flags, PoliticalLayer, type Wave } from './political';
 import flagIx from '../data/flags.json';
 
 const hex = (c: string) => parseInt(c.slice(1), 16);
@@ -15,7 +15,12 @@ async function image(url: string): Promise<HTMLCanvasElement> {
 }
 export interface MapHandlers { onSelect(ids: string[], prov: string | null): void; parents: Record<string, string> } // parents: província -> território
 
+const WAVES = 3, SIDE = 560, TIME = 1500; // guerras animadas ao mesmo tempo, lado máximo da tela da onda (px) e duração (ms)
+/** O fim do mês de uma guerra: `real` é o que o mapa mostra quando a onda termina. */
+interface Job { w: MapWar; real: { bar: number; occ: MapWar['occ'] }; base: { bar: number; held: string[] }; t0: number; wave: Wave }
+const sameHeld = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 export class MapView {
+  private sheets: Phaser.Textures.CanvasTexture[] = []; private films: Phaser.GameObjects.Image[] = []; private jobs: Job[] = []; private frameAt = 0;
   cam: Camera; private game!: Phaser.Game; private geo!: Geo; private pol!: PoliticalLayer;
   private relief!: Phaser.GameObjects.Image; private tex!: Phaser.Textures.CanvasTexture; private img!: Phaser.GameObjects.Image; private fx!: Phaser.GameObjects.Graphics;
   private dpr = Math.min(2, window.devicePixelRatio || 1); private view = { x0: 0, y0: 0, scale: 1, w: 1, h: 1, css: 1 }; private dirty = true; private settle = 0; private model: MapModel | null = null;
@@ -46,7 +51,7 @@ export class MapView {
   }
   private create(s: Phaser.Scene, relief: HTMLCanvasElement) {
     s.textures.addCanvas('relief', relief);
-    this.relief = s.add.image(0, 0, 'relief').setOrigin(0); this.tex = s.textures.createCanvas('pol', 8, 8)!; this.img = s.add.image(0, 0, 'pol').setOrigin(0); this.fx = s.add.graphics();
+    this.relief = s.add.image(0, 0, 'relief').setOrigin(0); this.tex = s.textures.createCanvas('pol', 8, 8)!; this.img = s.add.image(0, 0, 'pol').setOrigin(0); for (let i = 0; i < WAVES; i++) { this.sheets.push(s.textures.createCanvas('onda' + i, 8, 8)!); this.films.push(s.add.image(0, 0, 'onda' + i).setOrigin(0).setVisible(false)); } this.fx = s.add.graphics();
   }
   private resize() {
     const r = this.el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || !this.game) return;
@@ -57,8 +62,35 @@ export class MapView {
   private moved() { this.settle = performance.now(); if (this.game && !this.game.loop.running) this.game.loop.wake(); }
   setModel(m: MapModel) {
     const r = this.geo.main.RUS; if (r) m.label = { ...m.label, RUS: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] }; // rótulo no centro, não em Moscou
-    const was = new Map(this.model?.wars.map((w) => [w.id, w.bar])); this.grow = still.matches ? [] : m.wars.filter((w) => !w.occ && was.has(w.id) && Math.abs(was.get(w.id)! - w.bar) > 0.5).map((w) => ({ w, from: was.get(w.id)!, to: w.bar })); this.growT = performance.now();
-    this.model = m; this.pol.setModel(m); for (const x of this.grow) x.w.bar = x.from; this.dirty = true; this.puffs = []; }
+    const old = new Map(this.model?.wars.map((w) => { const j = this.jobs.find((x) => x.w === w); return [w.id, { bar: j ? j.real.bar : w.bar, held: (j ? j.real.occ : w.occ)?.held ?? [], job: j }] as const; }));
+    this.model = m; this.jobs = []; this.pol.setModel(m); const todo: Job[] = [];
+    if (!still.matches) for (const w of [...m.wars].sort((a, b) => +b.mine - +a.mine)) {
+      const o = old.get(w.id); if (!o || !w.active || todo.length >= WAVES) continue;
+      const again = o.job && o.job.real.bar === w.bar ? o.job : null, base = again ? again.base : { bar: o.bar, held: o.held }, t0 = again ? again.t0 : performance.now(), real = { bar: w.bar, occ: w.occ }; let wave: Wave | null = null;
+      if (base.bar * w.bar < 0) continue; // a guerra virou de lado: sem onda
+      if (w.occ && this.geo.prov) {
+        const held = w.occ.held; if (sameHeld(held, base.held)) continue; const won = held.filter((x) => !base.held.includes(x)), lost = base.held.filter((x) => !held.includes(x)); if (lost.some((x) => m.prov[x]?.of !== w.occ!.loser)) continue;
+        wave = won.length ? this.pol.wave(m, w, won, base.held, 0, 1) : this.pol.wave(m, w, lost, held, 1, 0); if (wave && won.length) w.occ = { ...w.occ, held: base.held, next: null };
+      } else if (!w.occ && Math.abs(base.bar - w.bar) > 0.5) { wave = this.pol.wave(m, w, null, [], base.bar, w.bar); if (wave && Math.abs(w.bar) > Math.abs(base.bar)) w.bar = base.bar; }
+      if (wave) todo.push({ w, real, base, t0, wave });
+    }
+    if (todo.length) this.pol.setModel(m); this.jobs = todo; this.frameAt = 0; this.dirty = true; this.puffs = [];
+  }
+  /** Avanço do mês: só uma tela pequena por guerra é redesenhada; o mapa fica parado embaixo. */
+  private animate(now: number, k: number, ox: number, oy: number) {
+    const over = this.jobs.filter((j) => now - j.t0 >= TIME);
+    if (over.length) { for (const j of over) { j.w.bar = j.real.bar; j.w.occ = j.real.occ; } this.jobs = this.jobs.filter((j) => !over.includes(j)); this.pol.setModel(this.model!); this.redraw(); this.frameAt = 0; }
+    const draw = now - this.frameAt > 30; if (draw) this.frameAt = now;
+    for (let i = 0; i < WAVES; i++) {
+      const j = this.jobs[i], im = this.films[i]; if (!j) { if (im.visible) im.setVisible(false); continue; }
+      if (draw) {
+        const c = this.cam, b = j.wave.box, x0 = Math.max(b[0], c.x - c.w / 2 / c.z), y0 = Math.max(b[1], c.y - c.h / 2 / c.z), x1 = Math.min(b[2], c.x + c.w / 2 / c.z), y1 = Math.min(b[3], c.y + c.h / 2 / c.z); if (x1 <= x0 || y1 <= y0) { im.setVisible(false); continue; }
+        const s = Math.min(k, SIDE / Math.max(x1 - x0, y1 - y0)), t = this.sheets[i], w = Math.max(2, Math.ceil((x1 - x0) * s)), h = Math.max(2, Math.ceil((y1 - y0) * s)); if (t.width !== w || t.height !== h) { t.setSize(w, h); im.setTexture('onda' + i); im.setSizeToFrame(t.get()); }
+        const u = (now - j.t0) / TIME, e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; this.pol.drawWave(t.getContext(), j.wave, e, x0, y0, s); t.refresh(); im.setData({ x: x0, y: y0, s }).setVisible(true);
+      }
+      if (im.visible) im.setPosition(ox + im.getData('x') * k, oy + im.getData('y') * k).setScale(k / im.getData('s'));
+    }
+  }
   select(id: string | null, prov: string | null = null) { if (this.model) { this.model.selected = id; this.model.provSel = prov; this.dirty = true; this.pulse = 0; } }
   focus(id: string, pad: Insets, instant = false) { const b = this.geo?.main[id]; if (b) this.cam.frame(b, pad, instant, 9); }
   focusProvince(id: string, pad: Insets) { const b = this.geo?.prov?.geo.main[id]; if (b) this.cam.frame(b, pad, false, 7); }
@@ -72,16 +104,15 @@ export class MapView {
   }
   private update(dt: number) {
     if (!this.model) return;
-    if (this.grow.length) { const t = performance.now(); if (t - this.growAt > 90) { this.growAt = t; const u = Math.min(1, (t - this.growT) / 900), e = 1 - (1 - u) ** 3; for (const x of this.grow) x.w.bar = x.from + (x.to - x.from) * e; if (u >= 1) this.grow = []; this.dirty = true; } } // a frente anda ao fechar o mês
     const c = this.cam, k = c.z * this.dpr, ox = (c.w / 2) * this.dpr - c.x * k, oy = (c.h / 2) * this.dpr - c.y * k, now = performance.now();
     this.relief.setPosition(ox, oy).setScale((WORLD.w / this.relief.width) * k);
     const v = this.view, out = (c.x - c.w / 2 / c.z < v.x0 && v.x0 > 0) || (c.x + c.w / 2 / c.z > v.x0 + v.w / v.scale && v.x0 + v.w / v.scale < WORLD.w) || c.y - c.h / 2 / c.z < v.y0 - 1 || c.y + c.h / 2 / c.z > v.y0 + v.h / v.scale + 1;
     const changed = Math.abs(v.css / c.z - 1) > 0.002 || out, quiet = now - this.settle > 110;
     if (this.dirty || (changed && quiet) || (out && now - this.settle < 60 && this.lastOut + 260 < now)) { this.lastOut = now; this.redraw(); }
     const s = k / this.view.scale; this.img.setPosition(ox + this.view.x0 * k, oy + this.view.y0 * k).setScale(s);
-    this.effects(dt, k, ox, oy);
+    this.animate(now, k, ox, oy); this.effects(dt, k, ox, oy);
   }
-  private lastOut = 0; private grow: { w: MapWar; from: number; to: number }[] = []; private growT = 0; private growAt = 0;
+  private lastOut = 0;
   private effects(dt: number, k: number, ox: number, oy: number) {
     const g = this.fx, m = this.model!, d = this.dpr, anim = !still.matches, t = anim ? performance.now() / 1000 : 0; g.clear();
     const P = (p: number[]) => [ox + p[0] * k, oy + p[1] * k];

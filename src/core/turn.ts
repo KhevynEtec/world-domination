@@ -1,4 +1,5 @@
 // O mês, na ordem do brief. As decisões da IA (passo 7) valem no mês seguinte.
+import { logMoves } from './dominion';
 import { aiStep, hush } from '../ai/ai';
 import { B } from './balance';
 import { economyStep } from '../economy/economy';
@@ -47,6 +48,7 @@ export function advance(g: Game): Game {
   for (const o of s.offers) if (o.until < s.month) hush(g, o, B.QUIET_LATE);
   s.offers = s.offers.filter((o) => o.until >= s.month && s.c[o.from].alive && (o.war === undefined || s.wars.some((w) => w.id === o.war)));
   const p = s.c[s.player];
+  logMoves(s);
   s.hist.push([Math.round(g.d.e[s.player]), Math.round(p.stab), Math.round(p.treasury)]);
   if (s.events.length > 2500) s.events.splice(0, s.events.length - 2500);
   return g;
