@@ -138,16 +138,16 @@ function diplomacy(g: Game, c: CountryId, major: boolean) {
 
 function considerWar(g: Game, c: CountryId) {
   const s = g.s, x = s.c[c], P = PROFILE[x.profile];
-  if (warsOf(g, c).length || x.exh > 25 || x.stab < 46 || x.insolv || x.patron || P.minR > 5) return;
-  if (x.treasury < 2 * ledger(g, c).revenue) return;
+  if (warsOf(g, c).length || x.exh > 25 || x.stab < 42 || x.insolv || x.patron || P.minR > 5) return;
+  if (x.treasury < 1.2 * ledger(g, c).revenue) return;
   let best: CountryId | null = null, bu = 0;
   for (const o of g.d.adj[c].keys()) {
     if (canDeclare(g, c, o)) continue;
     const why = justification(g, c, o), r = rel(g, c, o);
-    if (!why && (x.profile !== 'exp' || r > 12 || x.threat > 15)) continue;
+    if (!why && (x.profile !== 'exp' || r > 25 || x.threat > 20)) continue;
     if (o === s.player && s.month < 18) continue; // carência para quem está começando
     const f = forecast(g, c, o); if (f.ratio < P.minR) continue;
-    const u = 10 + (g.d.e[o] / g.d.e[c]) * 40 - r * 0.4 - x.threat * 0.8 - f.defs.length * 8 + (why ? 10 : -4) + C[o].res.filter((v) => v > 1).length * 4;
+    const u = 10 + (g.d.e[o] / g.d.e[c]) * 40 - r * 0.3 - x.threat * 0.8 - f.defs.length * 8 + (why ? 10 : -4) + C[o].res.filter((v) => v > 1).length * 4;
     if (u > bu) { bu = u; best = o; }
   }
   if (best && bu > 16 && rand(s) < 0.5) { refresh(g); declareWar(g, c, best); }

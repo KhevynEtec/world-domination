@@ -22,8 +22,8 @@ export const EQ: Record<Eq, EqDef> = {
   nav: { id: 'nav', name: 'Navios', cost: 18, atk: 6, def: 8, keep: 0.009, months: 6, desc: 'Transportam a força além-mar e protegem a costa.' },
 };
 export const PROFILE: Record<Profile, { name: string; desc: string; minR: number; mil: number; mix: Record<Eq, number>; budget: [inv: number, soc: number, dip: number, mil: number]; tired: number }> = {
-  exp: { name: 'Expansionista', desc: 'Forte diante dos vizinhos; busca território.', minR: 1.55, mil: 0.7, mix: { arm: 0.5, air: 0.25, bat: 0.1, nav: 0.15 }, budget: [1, 2, 1, 2], tired: 75 },
-  equ: { name: 'Equilibrado', desc: 'Sem prioridade dominante.', minR: 2.1, mil: 0.45, mix: { arm: 0.35, air: 0.2, bat: 0.3, nav: 0.15 }, budget: [2, 2, 1, 1], tired: 60 },
+  exp: { name: 'Expansionista', desc: 'Forte diante dos vizinhos; busca território.', minR: 1.35, mil: 0.7, mix: { arm: 0.5, air: 0.25, bat: 0.1, nav: 0.15 }, budget: [1, 2, 1, 2], tired: 75 },
+  equ: { name: 'Equilibrado', desc: 'Sem prioridade dominante.', minR: 1.8, mil: 0.45, mix: { arm: 0.35, air: 0.2, bat: 0.3, nav: 0.15 }, budget: [2, 2, 1, 1], tired: 60 },
   eco: { name: 'Econômico', desc: 'Prioriza comércio, indústria e investimento.', minR: 2.8, mil: 0.3, mix: { arm: 0.2, air: 0.2, bat: 0.4, nav: 0.2 }, budget: [3, 2, 1, 1], tired: 45 },
   dip: { name: 'Diplomático', desc: 'Busca influência, alianças e acordos.', minR: 9, mil: 0.3, mix: { arm: 0.25, air: 0.2, bat: 0.4, nav: 0.15 }, budget: [2, 2, 3, 1], tired: 40 },
   def: { name: 'Defensivo', desc: 'Cercado por vizinhos mais fortes; prioriza proteção.', minR: 9, mil: 0.6, mix: { arm: 0.2, air: 0.1, bat: 0.6, nav: 0.1 }, budget: [2, 2, 1, 2], tired: 70 },

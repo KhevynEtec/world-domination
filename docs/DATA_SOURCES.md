@@ -1,0 +1,18 @@
+# Fontes de dados
+| Dado | Fonte | Data | Licença |
+|---|---|---|---|
+| Fronteiras, territórios, cidades | Natural Earth (1:50 mi e 1:10 mi) | versão do repositório `nvkelso/natural-earth-vector` ao baixar | domínio público |
+| Relevo | Natural Earth II, 1:50 mi, recolorido | idem | domínio público |
+| PIB e população | Banco Mundial, via `datasets/gdp` e `datasets/population` | ano mais recente de cada país (2025 em 186 PIBs e 195 populações) | CC BY 4.0 |
+| Bandeiras | flag-icons, reduzidas; Somalilândia e Chipre do Norte são versões simplificadas próprias | pacote npm | MIT |
+
+O ano aparece ao lado de cada PIB e população na ficha do país. Dados mais antigos que 2024: 6 países com PIB oficial de 2011 a 2023.
+
+**Estimativas de PIB:** Taiwan (2024), Coreia do Norte (2023), Somalilândia e Chipre do Norte (2013). **Valor de jogo:** Vaticano.
+**Calculado:** área, a partir da geometria simplificada; difere da oficial.
+**Valores de jogo, não medidas:** recursos, forças militares, estabilidade, relações, votos, perfis e dificuldade.
+
+## Fronteiras
+Simplificadas da base Natural Earth, que retrata o controle de fato. Não expressam posição política nem reconhecimento de soberania. Taiwan, Kosovo, Palestina, Somalilândia e Chipre do Norte são jogáveis por esse critério.
+
+Refazer: `sh tools/download.sh && npm run data`. Nomes, capitais, blocos e ajustes manuais ficam em `tools/curated.mjs`.

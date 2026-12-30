@@ -10,8 +10,8 @@ const hex = (c: string) => parseInt(c.slice(1), 16);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 async function image(url: string): Promise<HTMLCanvasElement> {
   const r = await fetch(url); if (!r.ok) throw new Error('Falha ao carregar ' + url);
-  const u = URL.createObjectURL(await r.blob()), im = new Image(); im.src = u; await im.decode();
-  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d')!.drawImage(im, 0, 0); URL.revokeObjectURL(u); return c;
+  const blob = await r.blob(), im = await createImageBitmap(blob).catch(async () => { const i = new Image(); i.src = url; await i.decode(); return i; }); // bitmap: não contamina o canvas em iframe isolado
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0); return c;
 }
 export interface MapHandlers { onSelect(ids: string[]): void }
 

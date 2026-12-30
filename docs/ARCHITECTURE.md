@@ -1,0 +1,29 @@
+# Arquitetura
+```
+src/core      tipos, estado, criação de partida, ciclo do mês, vitória, sorteio, textos
+src/economy   receitas, despesas, comércio, investimento, indústria, compras
+src/politics  relações, estabilidade, influência, tratados, sanções, revoltas, dilemas
+src/military  força, guerras, frentes, termos de paz
+src/ai        decisões dos países e catálogo de dilemas
+src/save      LocalStorage, versão, migração, importação
+src/map       câmera, geometria, desenho (não conhece regras)
+src/ui        React, store e bridge.ts (simulação -> modelo do mapa)
+src/data      países, territórios, vizinhanças, projeção (gerados por tools/)
+public/data   topologia mundial e detalhada, relevo, bandeiras
+```
+## Estado
+`Game = { s, d }`. `s` (`GameState`) é tudo o que se salva; `d` (`Derived`) é calculado de `s` por `derive` e nunca é salvo. Ações alteram `s`; a store recalcula `d` e avisa React e mapa.
+
+## Ciclo do mês (`core/turn.ts`)
+Economia, relações, influência, guerras, estabilidade, política interna, IA, vitória. As decisões da IA valem no mês seguinte. O estado do sorteio fica no salvamento: mesma semente e mesmas ordens dão o mesmo mundo.
+
+## Mapa
+Phaser compõe três camadas: relevo (imagem), política (Canvas 2D em textura) e efeitos (rotas, aviões, fumaça). A camada política cobre 1,3 vez a tela e só é redesenhada quando a câmera para ou o estado muda; durante o gesto, a textura é apenas movida e escalada. Acima de 1,6x usa a topologia detalhada, carregada depois da mundial. Câmera e gestos são próprios; a entrada do Phaser fica desligada.
+
+As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente opaca, o Chromium cortava a borda errada do canvas.
+
+## Regiões internas (preparado, não feito)
+`TerritoryId` já é separado de `CountryId` e um país pode ter vários territórios. Para usar estados e províncias: gerar territórios menores em `tools/build-geo.mjs`, repartir PIB e população e trocar o avanço único da guerra por avanço por território.
+
+## Desempenho medido (contêiner, sem GPU)
+Mês: mediana 81 ms, máximo 139 ms no navegador. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.
