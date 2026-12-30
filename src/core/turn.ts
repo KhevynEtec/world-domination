@@ -1,7 +1,8 @@
 // O mês, na ordem do brief. As decisões da IA (passo 7) valem no mês seguinte.
 import { aiStep } from '../ai/ai';
 import { economyStep } from '../economy/economy';
-import { warStep } from '../military/war';
+import { resourceStep } from '../economy/resources';
+import { joinWar, warStep } from '../military/war';
 import { influenceStep, relationStep, stabilityStep } from '../politics/politics';
 import { type Game, refresh } from './game';
 import { victoryStep } from './victory';
@@ -12,6 +13,7 @@ export function advance(g: Game): Game {
   if (s.result && !s.endless) return g;
   s.month++;
   refresh(g);
+  resourceStep(g);
   economyStep(g);      // 1 receitas e despesas · 2 produção · 3 comércio
   refresh(g);
   relationStep(g);     // 4 relações
@@ -22,6 +24,7 @@ export function advance(g: Game): Game {
   aiStep(g);           // 7 inteligência artificial
   refresh(g);
   victoryStep(g);
+  for (const o of s.offers) if (o.t === 'call' && o.until < s.month) joinWar(g, s.player, o.war!, false); // calar é recusar
   s.offers = s.offers.filter((o) => o.until >= s.month && s.c[o.from].alive && (o.war === undefined || s.wars.some((w) => w.id === o.war)));
   const p = s.c[s.player];
   s.hist.push([Math.round(g.d.e[s.player]), Math.round(p.stab), Math.round(p.treasury)]);

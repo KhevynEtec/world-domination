@@ -4,7 +4,7 @@ import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel
 import { clamp, rand } from '../core/rng';
 import { EQS, type CountryId, type Factor, type Verdict, type War } from '../core/types';
 import { C } from '../core/world';
-import { absorb, drop, setPatron, sign } from '../politics/politics';
+import { absorb, drop, setPatron, sign, breakTreaty, dropOffers } from '../politics/politics';
 import { ledger } from '../economy/economy';
 import { attackPower, defensePower, power } from './power';
 
@@ -50,7 +50,7 @@ export function likelyDefenders(g: Game, a: CountryId, b: CountryId): CountryId[
   const s = g.s, threat = s.c[a].threat, out: [CountryId, number][] = [];
   const pool = new Set<CountryId>(alliesOf(g, b)); const p = s.c[b].patron; if (p && p !== a) pool.add(p);
   for (const x of pool) {
-    if (x === a || atWar(g, x, b) || s.c[x].bond === 'vassal' || treaty(g, 'ally', x, a) || treaty(g, 'truce', x, a)) continue;
+    if (x === a || atWar(g, x, b) || s.c[x].bond === 'vassal' || treaty(g, 'ally', x, a) || treaty(g, 'truce', x, a) || (x !== s.player && treaty(g, 'nap', x, a))) continue;
     if (warsOf(g, x).length >= 2 || s.c[x].exh > 60) continue;
     const v = 30 + rel(g, x, b) * 0.4 - rel(g, x, a) * 0.3 + (x === p ? 25 : 0) - clamp(Math.log2((power(g, a) + 1) / (power(g, x) + 1)) * 4, -10, 20);
     if (x === s.player || v >= 0) out.push([x, v]);
@@ -76,7 +76,7 @@ export function declareWar(g: Game, a: CountryId, b: CountryId): string | null {
   for (const x of w.defAllies) w.orders[x] = { pct: 35, stance: 'conter' };
   if (s.c[a].patron === b) setPatron(g, a, null, null);
   s.wars.push(w);
-  for (const t of ['trade'] as const) drop(g, t, a, b);
+  for (const x of [b, ...w.defAllies]) sever(g, x, a);
   motive(g, a, b, -40, 'Guerra declarada');
   if (!why) {
     s.c[a].stab = Math.max(0, s.c[a].stab - 10); s.c[a].threat = Math.min(100, s.c[a].threat + 9); s.c[a].trust = Math.max(0, s.c[a].trust - 10);
@@ -85,9 +85,15 @@ export function declareWar(g: Game, a: CountryId, b: CountryId): string | null {
   if (defs.includes(s.player)) s.offers.push({ id: s.nextId++, t: 'call', from: b, until: s.month + 2, war: w.id });
   return null;
 }
+/** Entrar em guerra encerra tudo o que ligava os dois lados. Quem rompe pacto ou aliança paga em confiança. */
+function sever(g: Game, joins: CountryId, foe: CountryId) {
+  for (const t of ['nap', 'ally'] as const) if (treaty(g, t, joins, foe)) breakTreaty(g, t, joins, foe);
+  drop(g, 'trade', joins, foe); drop(g, 'truce', joins, foe); dropOffers(g, joins, foe);
+}
 export function joinWar(g: Game, c: CountryId, warId: number, accept: boolean) {
   const w = g.s.wars.find((x) => x.id === warId); if (!w) return;
   if (accept && !sideOf(w, c)) {
+    for (const x of [w.att, ...w.attAllies]) sever(g, c, x);
     w.defAllies.push(c); w.orders[c] = { pct: 35, stance: 'conter' };
     motive(g, c, w.def, 20, 'Honrou a aliança'); motive(g, c, w.att, -30, 'Guerra declarada');
     event(g, 'guerra', [c, w.def, w.att], `Entrada ${de(c)} na guerra em defesa ${de(w.def)}`, 60);
@@ -201,7 +207,7 @@ export function canTerm(g: Game, w: War, by: CountryId, term: Term): string | nu
 export function endWar(g: Game, w: War) {
   g.s.wars = g.s.wars.filter((x) => x !== w);
   g.s.offers = g.s.offers.filter((o) => o.war !== w.id);
-  for (const a of [w.att, ...w.attAllies]) for (const d of [w.def, ...w.defAllies]) if (g.s.c[a].alive && g.s.c[d].alive && !treaty(g, 'truce', a, d)) sign(g, 'truce', a, d, B.TRUCE);
+  for (const a of [w.att, ...w.attAllies]) for (const d of [w.def, ...w.defAllies]) if (g.s.c[a].alive && g.s.c[d].alive && !treaty(g, 'truce', a, d) && !atWar(g, a, d)) sign(g, 'truce', a, d, B.TRUCE);
 }
 export function revive(g: Game, c: CountryId, from: CountryId) {
   const s = g.s, x = s.c[c]; x.alive = true; x.stab = 45; x.exh = 20; x.threat = 0; x.treasury = 20; x.patron = null; x.bond = null; x.insolv = 0; x.pi = 10;

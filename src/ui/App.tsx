@@ -1,9 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { DEP } from '../core/deposits';
+import * as D from '../politics/politics';
+import * as R from '../economy/resources';
+import { DepIcon, ResourcesPanel } from './ResourcesPanel';
 import { C, IDS, SUGGESTED, name } from '../core/world';
-import { dateOf, warsOf } from '../core/game';
+import { type Game, dateOf, warsOf } from '../core/game';
 import { difficulty } from '../core/newgame';
 import { de } from '../core/text';
-import { ledger } from '../economy/economy';
+import { ledger, slots, tradeValue } from '../economy/economy';
 import { progress } from '../core/victory';
 import { autosave, latestAuto } from '../save/save';
 import type { MapView } from '../map/MapView';
@@ -11,7 +15,7 @@ import { Flag, Icon, cr, nf, sgn } from './bits';
 import { buildModel } from './bridge';
 import { CountryPanel, Stars, StartCard } from './CountryPanel';
 import { CountryList, DiplomacyPanel, EconomyPanel, HistoryPanel, LensPanel, MODES, MenuPanel, MilitaryPanel, ReportPanel, VictoryPanel } from './panels';
-import { type Panel, store, useStore } from './store';
+import { type Panel, fronts, monthEvents, score, store, useStore } from './store';
 
 const wide = () => matchMedia('(min-width: 900px), (orientation: landscape) and (max-height: 520px)').matches;
 let map: MapView | null = null;
@@ -50,12 +54,14 @@ function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => voi
   return <div className="map" ref={el} tabIndex={0} role="application" aria-label="Mapa do mundo. Setas movem, mais e menos aproximam, Enter seleciona o país no centro. A lista de países oferece as mesmas ações." />;
 }
 
-const TITLE: Record<Exclude<Panel, null>, string> = { eco: 'Economia', mil: 'Forças armadas', dip: 'Diplomacia', hist: 'Histórico', win: 'Caminhos para a vitória', menu: 'Menu', country: '', list: 'Países', report: 'Relatório do mês', lens: 'Ver o mapa por' };
-function Sheet({ title, flag, children, onClose, k }: { title: string; flag?: string; children: ReactNode; onClose: () => void; k: string }) {
-  const { ui } = useStore(), ref = useRef<HTMLElement>(null);
+const TITLE: Record<Exclude<Panel, null>, string> = { res: 'Recursos naturais', eco: 'Economia', mil: 'Forças armadas', dip: 'Diplomacia', hist: 'Histórico', win: 'Caminhos para a vitória', menu: 'Menu', country: '', list: 'Países', report: 'Relatório do mês', lens: 'Ver o mapa por' };
+const SIZE = ['peek', '', 'tall'];
+function Sheet({ title, flag, children, onClose, k, peek }: { title: string; flag?: string; children: ReactNode; onClose: () => void; k: string; peek?: boolean }) {
+  const { ui } = useStore(), ref = useRef<HTMLElement>(null), y0 = useRef<number | null>(null), low = peek ? 0 : 1;
   useEffect(() => { const prev = document.activeElement as HTMLElement | null; ref.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true }); return () => { if (prev?.isConnected) prev.focus({ preventScroll: true }); }; }, [k]);
-  return <section className={'sheet' + (ui.tall ? ' tall' : '')} ref={ref} aria-label={title} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-    <header className="sheeth">{flag && <Flag id={flag} w={36} />}<h2 tabIndex={-1}>{title}</h2><button className="icon grow" onClick={() => store.set({ tall: !ui.tall })} aria-label={ui.tall ? 'Reduzir painel' : 'Ampliar painel'}><Icon n={ui.tall ? 'down' : 'up'} /></button><button className="icon" onClick={onClose} aria-label="Fechar painel"><Icon n="x" /></button></header>
+  const size = (n: number) => { if (n < low) onClose(); else store.set({ size: Math.min(2, n) as 0 | 1 | 2 }); };
+  return <section className={'sheet ' + SIZE[Math.max(low, ui.size)]} ref={ref} aria-label={title} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <header className="sheeth" onPointerDown={(e) => { y0.current = e.clientY; }} onPointerUp={(e) => { const d = y0.current === null ? 0 : e.clientY - y0.current; y0.current = null; if (Math.abs(d) > 28) size(ui.size + (d < 0 ? 1 : -1)); }} onPointerCancel={() => { y0.current = null; }}>{flag && <Flag id={flag} w={36} />}<h2 tabIndex={-1}>{title}</h2><button className="icon grow" onClick={() => store.set({ size: ui.size === 2 ? (low as 0 | 1) : ((ui.size + 1) as 1 | 2) })} aria-label={ui.size === 2 ? 'Reduzir painel' : 'Ampliar painel'}><Icon n={ui.size === 2 ? 'down' : 'up'} /></button><button className="icon" onClick={onClose} aria-label="Fechar painel"><Icon n="x" /></button></header>
     <div className="sheetb" key={k} tabIndex={0} role="region" aria-label={`Conteúdo: ${title}`}>{children}</div>
   </section>;
 }
@@ -74,26 +80,53 @@ function Start() {
 }
 
 function Top() {
-  const { g } = useStore(), p = g.s.player, s = g.s.c[p], L = ledger(g, p), P = progress(g, p), best = Math.max(P.eco.pct, P.dip.pct, P.mil.pct);
+  const { g } = useStore(), p = g.s.player, s = g.s.c[p], L = ledger(g, p), P = progress(g, p), best = Math.max(P.eco.pct, P.dip.pct, P.mil.pct), full = s.pi >= 39;
   return <header className="top">
-    <button className="me" onClick={() => { store.select(p); focus(p); }}><Flag id={p} w={36} /><span><b>{name(p)}</b><small>{dateOf(g.s.month)}<span className="vh">. Ver meu país</span></small></span></button>
+    <button className="me" onClick={() => { store.select(p); focus(p); }}><Flag id={p} w={34} /><span><b>{name(p)}</b><small>{dateOf(g.s.month)}<span className="vh">. Ver meu país</span></small></span></button>
     <button className="kpi" onClick={() => store.open('eco')}><small>Tesouro</small><b className={s.treasury < 0 ? 'bad' : ''}>{cr(s.treasury)}<em className={L.net < 0 ? 'bad' : 'good'}>{sgn(L.net, Math.abs(L.net) < 10 ? 1 : 0)}<span className="vh"> por mês</span></em></b></button>
-    <button className="kpi opt" onClick={() => store.select(p)}><small>Estabilidade</small><b className={s.stab < 40 ? 'bad' : ''}>{nf(s.stab)}</b></button>
-    <button className="kpi" onClick={() => store.open('dip')}><small>Influência</small><b>{nf(s.pi)}</b></button>
-    <button className="kpi opt2" onClick={() => store.open('win')}><small>Vitória</small><b>{nf(best * 100)}%</b></button>
+    <button className="kpi" onClick={() => store.select(p)}><small><span aria-hidden="true">Estab.</span><span className="vh">Estabilidade</span></small><b className={s.stab < 40 ? 'bad' : ''}>{nf(s.stab)}</b></button>
+    <button className="kpi" onClick={() => store.open('dip')}><small><span aria-hidden="true">Influ.</span><span className="vh">Influência{full ? ', cheia' : ''}</span></small><b className={full ? 'why' : ''}>{nf(s.pi)}</b></button>
+    <button className="kpi" onClick={() => store.open('win')}><small>Vitória</small><b>{nf(best * 100)}%</b></button>
     <button className="icon" onClick={() => store.open('menu')} aria-label="Menu"><Icon n="menu" /></button>
   </header>;
 }
 function Nav() {
-  const { g, ui } = useStore(), p = g.s.player, w = warsOf(g, p).length, it: [Panel, string, string][] = [['mil', 'Militar', 'mil'], ['eco', 'Economia', 'eco'], ['dip', 'Diplomacia', 'dip'], ['hist', 'Histórico', 'hist']];
+  const { g, ui } = useStore(), p = g.s.player, w = warsOf(g, p).length, o = g.s.offers.length, it: [Panel, string, string][] = [['mil', 'Militar', 'mil'], ['eco', 'Economia', 'eco'], ['res', 'Recursos', 'res'], ['dip', 'Diplomacia', 'dip']];
   return <nav className="nav" aria-label="Painéis">{it.map(([k, n, i]) => <button key={k} aria-pressed={ui.panel === k} onClick={() => store.open(ui.panel === k ? null : k)}><Icon n={i} /><span>{n}</span>{k === 'mil' && w > 0 && <i className="badge" aria-label={`${w} guerras`}>{w}</i>}</button>)}
-    <button className="next" disabled={ui.busy} onClick={() => store.next()} aria-label="Encerrar o mês"><Icon n="next" /><span>{ui.busy ? 'Aguarde' : 'Mês'}</span></button></nav>;
+    <button className="next" disabled={ui.busy} onClick={() => store.next()} aria-label={'Encerrar o mês' + (o ? `, ${o} propostas pendentes` : '')}><Icon n="next" /><span>{ui.busy ? 'Aguarde' : 'Mês'}</span></button></nav>;
 }
-const TIPS = ['', 'Toque em qualquer país para ver relações, propor acordos, investir ou declarar guerra.', 'Em Diplomacia estão países que já aceitariam comércio com você. É a renda mais fácil do começo.', 'Quando terminar suas ordens, toque em Mês. O mundo inteiro age ao mesmo tempo.', 'Toque em Vitória, no menu, para ver os três caminhos e quanto falta em cada um.'];
+/** Uma linha sob o topo: guerras, decisões e o próximo passo mais útil. */
+function Strip() {
+  const { g, ui, mapV } = useStore(), fr = fronts(g), o = g.s.offers.length, tip = useMemo(() => advice(g), [g, mapV, g.s.month]);
+  if (ui.panel && !wide()) return null;
+  return <div className="strip" role="group" aria-label="Situação">
+    {ui.mode === 'recursos' && <button className="chipb" onClick={() => store.set({ mode: 'estrategia', dep: null })}>{ui.dep ? <DepIcon d={ui.dep} s={18} /> : null}{ui.dep ? DEP[ui.dep].name : 'Recursos'} no mapa <Icon n="x" s={16} /><span className="vh">Voltar ao mapa normal</span></button>}
+    {o > 0 && <button className="chipb hot" onClick={() => store.open('report')}>{o === 1 ? '1 proposta' : `${o} propostas`}</button>}
+    {fr.map((f) => <button key={f.id} className="chipb foe" onClick={() => { store.open('mil'); focus(f.foe); }}><Flag id={f.foe} w={22} />{f.to >= 0 ? `Você ocupa ${nf(f.to)}%` : `Perdeu ${nf(-f.to)}%`}<span className="vh"> na guerra contra {name(f.foe)}</span></button>)}
+    {!fr.length && <button className="chipb" onClick={tip.go}><Icon n={tip.icon} s={18} />{tip.txt}</button>}
+  </div>;
+}
+function advice(g: Game): { txt: string; icon: string; go: () => void } {
+  const p = g.s.player, s = g.s.c[p];
+  if (s.treasury < 0) return { txt: 'Saia do vermelho: veja os gastos', icon: 'eco', go: () => store.open('eco') };
+  if (s.stab < 40) return { txt: `Estabilidade baixa: ${nf(s.stab)}. Veja por quê`, icon: 'win', go: () => store.select(p) };
+  if (g.d.trade[p].length < slots(g, p)) { const t = g.d.alive.filter((x) => x !== p && !D.canPropose(g, 'trade', p, x) && D.verdict(g, 'trade', p, x).score >= 0).sort((a, b) => tradeValue(g, p, b) - tradeValue(g, p, a))[0]; if (t) return { txt: `Feche comércio: ${name(t)}, ${sgn(tradeValue(g, p, t), 1)}/mês`, icon: 'dip', go: () => { store.select(t, 'trade'); focus(t); } }; }
+  const x = R.sites(g, p).filter((y) => !R.canExploit(g, p, y.t, y.d)).sort((a, b) => R.perLevel(g, b) - R.perLevel(g, a))[0];
+  if (x) return { txt: `Explore ${DEP[x.d].name.toLowerCase()}: ${sgn(R.perLevel(g, x), 1)}/mês`, icon: 'res', go: () => store.open('res') };
+  if (s.pi >= 30) return { txt: 'Influência quase cheia: envie missões', icon: 'dip', go: () => store.open('dip') };
+  const P = progress(g, p), w = ([['econômica', P.eco.pct], ['diplomática', P.dip.pct], ['militar', P.mil.pct]] as const).slice().sort((a, b) => b[1] - a[1])[0];
+  return { txt: `Vitória ${w[0]}: ${nf(w[1] * 100)}%`, icon: 'win', go: () => store.open('win') };
+}
 function Tip() {
-  const { ui } = useStore(); if (!ui.tip || ui.panel) return null; const last = ui.tip >= TIPS.length - 1;
-  return <aside className="tip" aria-label="Dica"><p>{TIPS[ui.tip]}</p><div>{!last && <button onClick={() => store.set({ tip: 0 })}>Pular</button>}<button className="primary" onClick={() => store.set({ tip: last ? 0 : ui.tip + 1 })}>{last ? 'Entendi' : 'Próxima'}</button></div></aside>;
+  const { ui } = useStore(); if (!ui.tip || ui.panel) return null;
+  return <aside className="tip" aria-label="Dica"><p><b>Como jogar.</b> Toque num país para negociar ou atacar. A linha no alto sugere o próximo passo. Quando terminar, toque em Mês: o mundo todo age junto.</p><div><button className="primary" onClick={() => store.set({ tip: 0 })}>Começar</button></div></aside>;
 }
+/** Resumo curto do mês: não interrompe, e o toque leva ao relatório. */
+function RecapBar() {
+  const { g, ui } = useStore(), r = ui.recap; if (!r || ui.panel || ui.busy) return null; const e = monthEvents(g).sort((a, b) => score(g, b) - score(g, a))[0];
+  return <button className="recap" key={g.s.month} onClick={() => store.open('report')}><span className="rl"><b className={r.cash < 0 ? 'bad' : 'good'}>{sgn(r.cash)} Cr</b>{r.fronts.slice(0, 2).map((f) => <span key={f.id}><Flag id={f.foe} w={20} /> <b className={f.to < f.from ? 'bad' : 'good'}>{sgn(f.to - f.from)}%</b></span>)}<span className="more">Relatório</span></span>{e && <small>{e.txt}</small>}</button>;
+}
+function Flash() { const { ui } = useStore(), f = ui.flash; return f ? <div className="flash" key={f.n} role="status"><Flag id={f.a} w={44} /><b>{f.txt}</b><Flag id={f.b} w={44} /></div> : null; }
 function End() {
   const { g, ui } = useStore(), r = g.s.result, p = g.s.player, dead = !g.s.c[p].alive; if ((!r && !dead) || ui.seenResult) return null;
   const WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' }, by = dead ? g.s.t[p]?.owner ?? p : r!.who;
@@ -102,19 +135,20 @@ function End() {
 
 export function App() {
   const { g, ui } = useStore(), [st, setSt] = useState<{ p: number; err?: string }>({ p: 0 }), [live, setLive] = useState(''), p = ui.panel;
-  useEffect(() => { const f = () => { if (document.visibilityState === 'hidden' && store.ui.phase === 'play') autosave(store.g.s); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  useEffect(() => { const f = () => { if (document.visibilityState === 'hidden' && store.ui.phase === 'play') autosave(store.g.s, true); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => { if (ui.phase === 'play') setLive(`${dateOf(g.s.month)}. Tesouro ${cr(g.s.c[g.s.player].treasury)} créditos.${g.s.offers.length ? ` ${g.s.offers.length} decisões pendentes.` : ''}`); }, [g.s.month, ui.phase]);
+  useEffect(() => { const f = (e: Event) => focus((e as CustomEvent<string>).detail); addEventListener('wd-focus', f); return () => removeEventListener('wd-focus', f); }, []);
   const close = () => store.set({ panel: null, sel: null, ambiguous: null });
-  const body = p === 'eco' ? <EconomyPanel /> : p === 'mil' ? <MilitaryPanel /> : p === 'dip' ? <DiplomacyPanel /> : p === 'hist' ? <HistoryPanel /> : p === 'win' ? <VictoryPanel /> : p === 'menu' ? <><button className="ghost" onClick={() => store.open('win')}><Icon n="win" s={18} /> Caminhos para a vitória</button><MenuPanel /></> : p === 'report' ? <ReportPanel /> : p === 'lens' ? <LensPanel /> : p === 'list' ? <CountryList onPick={(id) => { store.select(id); focus(id); }} /> : p === 'country' && ui.sel ? <CountryPanel id={ui.sel} /> : null;
+  const body = p === 'eco' ? <EconomyPanel /> : p === 'res' ? <ResourcesPanel /> : p === 'mil' ? <MilitaryPanel /> : p === 'dip' ? <DiplomacyPanel /> : p === 'hist' ? <HistoryPanel /> : p === 'win' ? <VictoryPanel /> : p === 'menu' ? <><div className="row"><button className="ghost" onClick={() => store.open('win')}><Icon n="win" s={18} /> Vitória</button><button className="ghost" onClick={() => store.open('hist')}><Icon n="hist" s={18} /> Histórico</button></div><MenuPanel /></> : p === 'report' ? <ReportPanel /> : p === 'lens' ? <LensPanel /> : p === 'list' ? <CountryList onPick={(id) => { store.select(id); focus(id); }} /> : p === 'country' && ui.sel ? <CountryPanel id={ui.sel} /> : null;
   return <div className={'app ' + ui.phase + (p || (ui.phase === 'start' && ui.sel) ? ' haspanel' : '')}>
     <MapHost onState={setSt} />
     {st.p < 1 && <div className="load" role="status">{st.err ? <p>Não foi possível abrir o mapa. {st.err}. Recarregue a página.</p> : <><p>Abrindo o mapa</p><div className="bar amb"><i style={{ width: st.p * 100 + '%' }} /></div></>}</div>}
     {ui.phase === 'start' ? <Start /> : <>
       <Top />
       <div className="tools" role="group" aria-label="Controles do mapa"><button className="icon" aria-label="Aproximar" onClick={() => map?.cam.glideZoom(1.7)}><Icon n="plus" /></button><button className="icon" aria-label="Afastar" onClick={() => map?.cam.glideZoom(1 / 1.7)}><Icon n="minus" /></button><button className="icon" aria-label="Centralizar no meu país" onClick={() => map?.focusOwner([g.s.player], pad())}><Icon n="home" /></button><button className="icon" aria-label="Buscar país na lista" onClick={() => store.open('list')}><Icon n="list" /></button><button className="icon" aria-label={`Modo do mapa: ${MODES.find((m) => m[0] === ui.mode)![1]}`} onClick={() => store.open(p === 'lens' ? null : 'lens')}><Icon n="layers" /></button></div>
-      {g.s.offers.length > 0 && p !== 'report' && <button className="pending" onClick={() => store.open('report')}>{g.s.offers.length === 1 ? '1 decisão pendente' : `${g.s.offers.length} decisões pendentes`}</button>}
-      <Tip />
-      {body && <Sheet k={p + (ui.sel ?? '')} title={p === 'country' ? name(ui.sel!) : TITLE[p!]} flag={p === 'country' ? ui.sel! : undefined} onClose={close}>{body}</Sheet>}
+      <Strip />
+      {ui.tip ? <Tip /> : <RecapBar />}<Flash />
+      {body && <Sheet peek={p === 'country'} k={p + (ui.sel ?? '')} title={p === 'country' ? name(ui.sel!) : TITLE[p!]} flag={p === 'country' ? ui.sel! : undefined} onClose={close}>{body}</Sheet>}
       <Nav /><End />
     </>}
     {ui.ambiguous && <div className="which" role="dialog" aria-label="Qual país?"><h2>Qual país?</h2><ul>{ui.ambiguous.map((id, i) => <li key={id}><button autoFocus={i === 0} onClick={() => store.select(id)}><Flag id={id} w={32} />{name(id)}</button></li>)}</ul><button className="ghost" onClick={() => store.set({ ambiguous: null })}>Cancelar</button></div>}

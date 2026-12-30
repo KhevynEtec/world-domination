@@ -10,6 +10,8 @@ export const B = {
   PORTFOLIO_BASE: 25, PORTFOLIO_E: 9, PORTFOLIO_SPHERE: 3, // teto de investimento externo: economia própria e de associados
   ARMY_CAP: 2.2, ARMY_CONQ: 0.6, ARMY_OVER: 0.65,    // teto de arsenal; o que passa dele quase não soma força
   DEBT_WAR: 3, DEBT_DESERT: 0.02, INSOLV_MONTHS: 9, // dívida em meses de receita
+  // recursos naturais
+  DEP_INCOME: 0.4, DEP_PAYBACK: 30, DEP_FINDS: 3,
   // militar
   ARS_K: 5, CASA: 1.25, BAR_K: 22, BAR_MAX: 25, FAR: 0.65, SEA: 0.85, MAX_ALLIES: 3, WAR_WARNING: 1, TRUCE: 24,
   THREAT_DECAY: 0.9, NAV_LIFT: 6,

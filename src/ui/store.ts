@@ -1,47 +1,57 @@
 // Estado da interface + partida. React lê por versão; o mapa recebe um modelo pronto.
 import { useSyncExternalStore } from 'react';
-import { derive, type Game } from '../core/game';
+import { derive, enemiesOf, sideOf, warsOf, type Game } from '../core/game';
+import type { Dep } from '../core/deposits';
 import { newGame } from '../core/newgame';
 import { advance } from '../core/turn';
 import type { CountryId } from '../core/types';
 import { autosave, loadSlot, parse } from '../save/save';
 import type { Mode } from '../map/model';
 
-export type Panel = 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | null;
-export interface UI { phase: 'start' | 'play'; panel: Panel; tall: boolean; sel: CountryId | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; tip: number; ambiguous: string[] | null; busy: boolean; seenResult: boolean }
+/** O que mudou no mês, para o resumo e o relatório. */
+export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
+export type Panel = 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | null;
+export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; tip: number; ambiguous: string[] | null; busy: boolean; seenResult: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
-  ui: UI = { phase: 'start', panel: null, tall: false, sel: null, mode: 'estrategia', toast: null, tip: 0, ambiguous: null, busy: false, seenResult: false };
+  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, flash: null, sel: null, mode: 'estrategia', toast: null, tip: 0, ambiguous: null, busy: false, seenResult: false };
   v = 0; mapV = 0; private subs = new Set<() => void>(); private timer = 0;
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snap = () => this.v;
   emit(map = false) { this.v++; if (map) this.mapV++; this.subs.forEach((f) => f()); }
-  set(p: Partial<UI>) { Object.assign(this.ui, p); this.emit('mode' in p || 'phase' in p); }
+  set(p: Partial<UI>) { Object.assign(this.ui, p); this.emit('mode' in p || 'phase' in p || 'dep' in p); }
   toast(txt: string, bad = false) { this.ui.toast = { txt, bad, n: (this.ui.toast?.n ?? 0) + 1 }; clearTimeout(this.timer); this.timer = window.setTimeout(() => { this.ui.toast = null; this.emit(); }, 3600); this.emit(); }
+  /** Faixa grande para os momentos fortes: guerra declarada, país conquistado. */
+  flash(a: CountryId, b: CountryId, txt: string) { const n = (this.ui.flash?.n ?? 0) + 1; this.ui.flash = { a, b, txt, n }; this.ui.toast = null; setTimeout(() => { if (this.ui.flash?.n === n) { this.ui.flash = null; this.emit(); } }, 2200); this.emit(); }
   /** Executa uma ordem do jogador. A regra devolve null ou o motivo da recusa. */
   act(f: (g: Game) => string | null | void, ok?: string) { const e = f(this.g); if (e) this.toast(e, true); else if (ok) this.toast(ok); this.g.d = derive(this.g.s); this.emit(true); return !e; }
-  open(panel: Panel, sel?: CountryId | null) { Object.assign(this.ui, { panel, tall: false, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
-  select(id: CountryId | null) { this.ui.sel = id; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.tall = false; this.emit(); }
-  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, tip: 1, seenResult: false, mode: 'estrategia' }); this.emit(true); }
-  private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, tip: 0, seenResult: false }); this.emit(true); }
+  open(panel: Panel, sel?: CountryId | null) { Object.assign(this.ui, { panel, size: 1, act: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
+  select(id: CountryId | null, act: string | null = null) { this.ui.sel = id; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
+  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, tip: 1, busy: false, seenResult: false, mode: 'estrategia' }); this.emit(true); }
+  private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, tip: 0, busy: false, seenResult: s.endless }); this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }
   importText(txt: string) { try { this.adopt(parse(txt)); this.toast('Partida importada'); return true; } catch (e) { this.toast(e instanceof SyntaxError ? 'Texto inválido' : (e as Error).message, true); return false; } }
-  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, tip: 0 }); this.g = newGame('BRA', 1); this.emit(true); }
+  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, tip: 0, busy: false, recap: null, flash: null, toast: null, mode: 'estrategia', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
   next() {
-    if (this.ui.busy) return; const g = this.g, p = g.s.player, cash = g.s.c[p].treasury;
-    this.ui.busy = true; this.emit();
+    if (this.ui.busy) return; const g = this.g, p = g.s.player, cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to]));
+    this.ui.busy = true; this.ui.toast = null; this.ui.flash = null; this.emit();
     setTimeout(() => {
-      advance(g); this.ui.busy = false; const err = autosave(g.s);
-      if (this.ui.tip) this.ui.tip = this.ui.tip >= 4 ? 0 : 4;
-      const big = g.s.offers.length > 0 || monthEvents(g).some((e) => score(g, e) >= 95), d = g.s.c[p].treasury - cash;
-      this.ui.ambiguous = null;
+      if (this.g !== g || this.ui.phase !== 'play') return; // trocou de partida no meio
+      try { advance(g); } catch (e) { console.error(e); this.ui.busy = false; this.toast('Erro ao encerrar o mês. Recarregue: o último mês está salvo', true); return; }
+      this.ui.busy = false; this.ui.seenResult = g.s.endless; const err = autosave(g.s); this.ui.tip = 0; this.ui.ambiguous = null;
+      const now = fronts(g).map((f) => ({ ...f, from: was.get(f.id) ?? 0 }));
+      this.ui.recap = { cash: g.s.c[p].treasury - cash, fronts: now };
       if (this.ui.sel && !g.s.c[this.ui.sel]?.alive) this.ui.sel = null;
-      if (big) { this.ui.panel = 'report'; this.ui.tall = false; } else if (this.ui.panel === 'report' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
-      if (err) this.toast(err, true); else if (!big) this.toast(`Mês encerrado: ${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(0)} Cr no tesouro`);
-      this.emit(true);
+      // só interrompe por decisão que não pode esperar; o resto vira contador no resumo
+      const urgent = g.s.offers.some((o) => URGENT.has(o.t)) || now.some((f) => f.to >= 95 && f.from < 95) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.ids.includes(p));
+      if (urgent) { this.ui.panel = 'report'; this.ui.size = 1; } else if (this.ui.panel === 'report' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
+      if (err) this.toast(err, true); this.emit(true);
     }, 30);
   }
 }
+export const URGENT = new Set(['call', 'white', 'reparation', 'vassal', 'dilemma']);
+/** Avanço do jogador em cada guerra: positivo quando ele ocupa. */
+export const fronts = (g: Game) => warsOf(g, g.s.player).map((w) => { const a = sideOf(w, g.s.player) === 'a'; return { id: w.id, foe: a ? w.def : w.att, from: 0, to: a ? w.bar : -w.bar }; });
 export const monthEvents = (g: Game) => { const out = []; for (let i = g.s.events.length - 1; i >= 0 && g.s.events[i].m >= g.s.month - 1; i--) if (g.s.events[i].m === g.s.month) out.push(g.s.events[i]); return out; };
 /** Relevância para o jogador: ele próprio > aliados, associados e vizinhos > magnitude. */
 export function score(g: Game, e: { ids: string[]; w: number }) {

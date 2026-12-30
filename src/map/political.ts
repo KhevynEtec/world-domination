@@ -6,6 +6,14 @@ export interface View { x0: number; y0: number; scale: number; w: number; h: num
 export interface Flags { img: CanvasImageSource; ix: Record<string, number> }
 interface Cache { model: MapModel | null; borders: Path2D[]; coast: Path2D[]; halo: Record<string, Path2D>[]; fronts: Record<number, Line[]>[] }
 
+/** Linha de frente reamostrada e suavizada: as bandeiras seguem uma faixa, não cada recorte da fronteira. */
+function smooth(p: number[][], gap: number): number[][] {
+  const q: number[][] = [p[0]]; let need = gap / 2;
+  for (let i = 1; i < p.length && q.length < 2000; i++) { let [x, y] = p[i - 1]; let d = Math.hypot(p[i][0] - x, p[i][1] - y); while (d >= need && q.length < 2000) { x += ((p[i][0] - x) * need) / d; y += ((p[i][1] - y) * need) / d; q.push([x, y]); d = Math.hypot(p[i][0] - x, p[i][1] - y); need = gap / 2; } need -= d; }
+  q.push(p[p.length - 1]);
+  return q.map((_, i) => { const r = Math.min(4, i, q.length - 1 - i); let x = 0, y = 0; for (let k = i - r; k <= i + r; k++) { x += q[k][0]; y += q[k][1]; } return [x / (2 * r + 1), y / (2 * r + 1)]; });
+}
+
 export class PoliticalLayer {
   private cache: Cache = { model: null, borders: [], coast: [], halo: [], fronts: [] };
   private hatch: CanvasPattern | null = null; private depth: Record<number, number> = {}; private tmp = document.createElement('canvas');
@@ -87,7 +95,17 @@ export class PoliticalLayer {
     }
     screen();
     this.fronts(ctx, v, m, px);
-    this.labels(ctx, v, m, px, ids);
+    this.labels(ctx, v, m, px, ids); this.deposits(ctx, v, m, px, ids);
+  }
+  private icons: Record<string, Path2D> = {};
+  /** Jazidas sob o nome do país: até três ícones, só onde cabem. */
+  private deposits(ctx: CanvasRenderingContext2D, v: View, m: MapModel, px: number, ids: string[]) {
+    const S = v.scale, done: number[][] = [], R = 9 * px;
+    for (const id of ids.filter((i) => m.marks[i]?.length).sort((a, b) => (m.weight[b] ?? 0) - (m.weight[a] ?? 0))) {
+      const l = m.marks[id], b = this.geo.main[id], x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S + ((b[3] - b[1]) * v.css > 26 ? 19 * px : 0), hw = l.length * R * 1.1;
+      if (m.selected !== id && ((b[2] - b[0]) * v.css < 13 || done.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < R * 2.1))) continue; done.push([x, y, hw]);
+      l.forEach((k, i) => { const cx = x + (i - (l.length - 1) / 2) * R * 2.15; ctx.fillStyle = 'rgba(8,16,26,.92)'; ctx.strokeStyle = k.c; ctx.lineWidth = 1.3 * px; ctx.beginPath(); ctx.arc(cx, y, R, 0, 7); ctx.fill(); ctx.stroke(); ctx.save(); ctx.translate(cx - R * 0.66, y - R * 0.66); ctx.scale((R * 1.32) / 24, (R * 1.32) / 24); ctx.fillStyle = k.c; ctx.fill((this.icons[k.p] ??= new Path2D(k.p)), 'evenodd'); ctx.restore(); });
+    }
   }
   private occupation(ctx: CanvasRenderingContext2D, v: View, m: MapModel, L: number, world: () => void) {
     for (const w of m.wars) {
@@ -107,12 +125,15 @@ export class PoliticalLayer {
   }
   private fronts(ctx: CanvasRenderingContext2D, v: View, m: MapModel, px: number) {
     const S = v.scale, sx = (p: number[]) => [(p[0] - v.x0) * S, (p[1] - v.y0) * S];
-    const fw = Math.min(15, 8.5 + v.css * 0.7) * px, gap = fw * 1.12, L = v.css > 1.6 && this.geo.lod[1] ? 1 : 0;
-    for (const w of m.wars) {
+    const L = v.css > 1.6 && this.geo.lod[1] ? 1 : 0;
+    for (const w of [...m.wars].sort((a, b) => +a.mine - +b.mine)) {
+      const fw = (w.mine ? Math.min(18, 12 + v.css * 0.5) : Math.min(13, 8.5 + v.css * 0.5)) * px, gap = fw * 1.12;
+      if (!w.mine && v.css < 3) { const a = sx(this.anchors[w.id][0]); if (a[0] > -40 && a[1] > -40 && a[0] < v.w + 40 && a[1] < v.h + 40) { this.flag(ctx, w.a, a[0] - 6.5 * px, a[1], 11 * px); this.flag(ctx, w.d, a[0] + 6.5 * px, a[1], 11 * px); } continue; } // guerra alheia de longe: um par basta
       const depth = (this.depth[w.id] ?? 0) * Math.min(1, Math.abs(w.bar) / 96) * S * (w.active ? 1 : 0), owns = (id: string, x: number, y: number) => this.geo.ids.some((i) => m.owner[i] === id && x > this.geo.bbox[i][0] - 1 && x < this.geo.bbox[i][2] + 1 && inside(this.geo.lod[L].paths[i], x, y));
       const placed: number[][] = [], put = (id: string, x: number, y: number, sz: number) => { if (x < -fw || y < -fw || x > v.w + fw || y > v.h + fw) return; for (const q of placed) if (Math.abs(q[0] - x) < gap * 0.92 && Math.abs(q[1] - y) < gap * 0.7) return; placed.push([x, y]); this.flag(ctx, id, x, y, sz); };
-      const rows = (f: number) => Math.max(1, Math.min(3, Math.round(0.6 + Math.log10(1 + f) * 0.85)));
+      const rows = (f: number) => Math.max(1, Math.min(2, Math.round(0.6 + Math.log10(1 + f) * 0.85)));
       const ra = rows(w.fa), rd = rows(w.fd), ls = this.front(m, w, L);
+      if (w.mine && depth <= gap) for (const [lw, st] of [[9, 'rgba(255,255,255,.28)'], [3, '#fff']] as const) { ctx.strokeStyle = st; ctx.lineWidth = lw * px; for (const l of ls) { ctx.beginPath(); l.forEach((p, i) => { const q = sx(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); } }
       if (depth > gap || !ls.length) { // contorno da área ocupada: pontos a 'depth' da fronteira, dentro do país invadido
         const inv = w.bar >= 0 ? w.a : w.d, def = w.bar >= 0 ? w.d : w.a, ri = w.bar >= 0 ? ra : rd, ro = w.bar >= 0 ? rd : ra, R = Math.max(depth, fw * 1.6);
         const all = ls.length ? ls.flat() : [this.anchors[w.id][0]], src = all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 60)) === 0).map(sx), steps = Math.min(72, Math.max(16, Math.ceil((R * 6.283) / gap)));
@@ -125,10 +146,11 @@ export class PoliticalLayer {
         }
       } else {
         let n = 0; const adv = w.bar >= 0 ? 1 : -1; // direção do avanço: 1 = para dentro de d
-        for (const line of ls) {
-          let acc = gap * 0.5, p0 = sx(line[0]);
+        for (const raw of ls) {
+          const line = smooth(raw.map(sx), gap); if (line.length < 2) continue;
+          let acc = gap * 0.5, p0 = line[0];
           for (let i = 1; i < line.length && n < 260; i++) {
-            const p1 = sx(line[i]), d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (d < 1e-6) continue;
+            const p1 = line[i], d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (d < 1e-6) continue;
             let pos = acc;
             while (pos < d && n < 260) {
               const x = p0[0] + ((p1[0] - p0[0]) * pos) / d, y = p0[1] + ((p1[1] - p0[1]) * pos) / d; pos += gap;
@@ -155,8 +177,9 @@ export class PoliticalLayer {
     for (const id of list) {
       const b = this.geo.main[id], w = (b[2] - b[0]) * v.css, h = (b[3] - b[1]) * v.css, home = m.owner[id] === id, sel = m.selected === id, imp = sel || m.rel[id] === 'self';
       const txt = (m.name[id] ?? id).toUpperCase(), tiny = Math.max(w, h) < 16;
-      let fs = Math.min(30, Math.max(0, Math.min((w * 1.02) / (txt.length * 0.62), h * 0.34)));
-      if (imp) fs = Math.max(fs, 13); else if (tiny && v.css > 4.5) fs = 10.5; else if (fs < 9.5 && v.css > 3.2 && w > 20) fs = 9.5;
+      const strong = imp || m.rel[id] === 'enemy' || m.rel[id] === 'client' || m.rel[id] === 'ally';
+      let fs = Math.min(strong ? 28 : 15, Math.max(0, Math.min((w * 0.9) / (txt.length * 0.62), h * 0.34)));
+      if (imp || m.rel[id] === 'enemy') fs = Math.max(fs, 14); else if (tiny && v.css > 4.5) fs = 10.5; else if (fs < 9.5 && v.css > 3.2 && w > 20) fs = 9.5;
       if (!home) fs *= 0.72;
       if (fs < 9.2) { if (home && tiny && v.css > 3) { const x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S; if (!boxes.some((q) => Math.abs(q[0] - x) < 11 * px && Math.abs(q[1] - y) < 9 * px)) { this.flag(ctx, id, x, y, 13 * px); boxes.push([x, y, 8 * px, 6 * px]); } } continue; }
       const mark = home ? { self: '★ ', enemy: '◆ ', ally: '▲ ', client: '☆ ', neutral: '' }[m.rel[id]] : '';
@@ -165,8 +188,8 @@ export class PoliticalLayer {
       const hw = tw / 2 + 3 * px, hh = fs * px * 0.62;
       if (!sel && boxes.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < q[3] + hh)) continue;
       boxes.push([x, y, hw, hh]); if (tiny && home) this.flag(ctx, id, x, y0, 14 * px);
-      ctx.lineWidth = Math.max(3, fs * 0.2) * px; ctx.strokeStyle = 'rgba(5,9,15,.92)'; ctx.strokeText(s, x, y);
-      ctx.fillStyle = home ? '#fff' : 'rgba(255,255,255,.72)'; ctx.fillText(s, x, y);
+      ctx.lineWidth = Math.max(2.4, fs * 0.15) * px; ctx.strokeStyle = 'rgba(5,9,15,.92)'; ctx.strokeText(s, x, y);
+      ctx.fillStyle = !home ? 'rgba(255,255,255,.72)' : strong ? '#fff' : '#D5DBE0'; ctx.fillText(s, x, y);
     }
   }
 }

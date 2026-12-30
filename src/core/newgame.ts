@@ -3,11 +3,12 @@ import { ARSENAL_MIX, startLots } from './start';
 import { slots, tradeValue } from '../economy/economy';
 import { sign, stabilityTarget } from '../politics/politics';
 import { power } from '../military/power';
+import { startPrices } from '../economy/resources';
 import type { CountryId, CountryState, GameState, Profile } from './types';
 import { BASE_REL, C, COUNTRIES, IDS, START_ALLIES, TERRITORIES, pairIx } from './world';
 import { EQS } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** Perfil por indicadores (percentis), nunca por juízo sobre o país real. */
 function assignProfiles(g: Game) {
@@ -38,7 +39,7 @@ function openingTrade(g: Game) {
 export function newGame(player: CountryId, seed: number): Game {
   const c: Record<CountryId, CountryState> = {};
   const s: GameState = {
-    v: SAVE_VERSION, seed, rng: seed | 0, month: 0, player, c, t: {}, rel: [...BASE_REL], motives: [], treaties: [], sanctions: {}, infl: {}, inflCd: {}, invest: {},
+    v: SAVE_VERSION, seed, rng: seed | 0, month: 0, player, c, t: {}, rel: [...BASE_REL], motives: [], treaties: [], sanctions: {}, infl: {}, inflCd: {}, invest: {}, projects: [], prices: startPrices(),
     wars: [], events: [], offers: [], nextId: 1, hist: [], result: null, endless: false,
   };
   for (const t of TERRITORIES) s.t[t.id] = { owner: t.owner, gdp: t.gdp, integ: 100 };

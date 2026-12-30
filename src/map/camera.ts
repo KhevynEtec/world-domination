@@ -6,7 +6,7 @@ export class Camera {
   x = WORLD.w / 2; y = WORLD.h / 2; z = 0.4; w = 1; h = 1;
   onChange: () => void = () => {}; onTap: (wx: number, wy: number, sx: number, sy: number) => void = () => {};
   private ptr = new Map<number, { x: number; y: number }>(); private moved = 0; private vx = 0; private vy = 0; private last = 0;
-  private anim = 0; private pinch = 0; private tapAt = 0; private down = { x: 0, y: 0 }; private off: (() => void)[] = [];
+  private pad: Insets = { top: 0, right: 0, bottom: 0, left: 0 }; private anim = 0; private pinch = 0; private tapAt = 0; private down = { x: 0, y: 0 }; private off: (() => void)[] = [];
   constructor(private el: HTMLElement) {
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => { el.addEventListener(k, f, { passive: false }); this.off.push(() => el.removeEventListener(k, f)); };
     on('pointerdown', (e) => {
@@ -60,7 +60,8 @@ export class Camera {
   private changed() {
     const hw = this.w / 2 / this.z, hh = this.h / 2 / this.z; this.z = Math.min(90, Math.max(this.minZ, this.z));
     this.x = hw * 2 >= WORLD.w ? WORLD.w / 2 : Math.max(hw * 0.4, Math.min(WORLD.w - hw * 0.4, this.x));
-    this.y = hh * 2 >= WORLD.h ? Math.max(WORLD.h * 0.3, Math.min(WORLD.h * 0.7, this.y)) : Math.max(hh * 0.5, Math.min(WORLD.h - hh * 0.5, this.y));
+    const up = this.pad.top / 2 / this.z, dn = this.pad.bottom / 2 / this.z; // painel cobre parte da tela: o limite acompanha a área livre
+    this.y = hh * 2 >= WORLD.h ? Math.max(WORLD.h * 0.3 - up, Math.min(WORLD.h * 0.8 + dn, this.y)) : Math.max(hh * 0.5 - up, Math.min(Math.max(WORLD.h - hh * 0.5, WORLD.h * 0.85) + dn, this.y));
     this.onChange();
   }
   stop() { cancelAnimationFrame(this.anim); this.anim = 0; }
@@ -76,7 +77,7 @@ export class Camera {
   }
   /** Enquadra uma caixa do mundo na área livre de painéis. */
   frame(b: [number, number, number, number], pad: Insets, instant = false, maxZ = 14) {
-    const fw = Math.max(60, this.w - pad.left - pad.right), fh = Math.max(60, this.h - pad.top - pad.bottom);
+    this.pad = pad; const fw = Math.max(60, this.w - pad.left - pad.right), fh = Math.max(60, this.h - pad.top - pad.bottom);
     const z = Math.min(maxZ, Math.max(this.minZ, Math.min(fw / Math.max(4, b[2] - b[0]), fh / Math.max(4, b[3] - b[1])) * 0.72));
     const x = (b[0] + b[2]) / 2 - (pad.left - pad.right) / 2 / z, y = (b[1] + b[3]) / 2 - (pad.top - pad.bottom) / 2 / z;
     const a = { x: this.x, y: this.y, z: this.z }, set = (k: number) => { this.z = a.z * (z / a.z) ** k; const e = z === a.z ? k : (1 / a.z - 1 / this.z) / (1 / a.z - 1 / z || 1); const kk = Number.isFinite(e) ? e : k; this.x = a.x + (x - a.x) * kk; this.y = a.y + (y - a.y) * kk; this.changed(); };

@@ -4,7 +4,9 @@ import { newGame } from '../src/core/newgame';
 import { advance } from '../src/core/turn';
 import { IDS, TERRITORIES } from '../src/core/world';
 import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
-import { canDeclare, declareWar, proposePeace, termVerdict } from '../src/military/war';
+import { answerOffer } from '../src/ai/ai';
+import { canExploit, exploit, exploitMonths, level, sites } from '../src/economy/resources';
+import { canDeclare, declareWar, joinWar, proposePeace, termVerdict } from '../src/military/war';
 import * as D from '../src/politics/politics';
 import { armyCap, armyValue, power } from '../src/military/power';
 import { parse, serialize } from '../src/save/save';
@@ -60,4 +62,16 @@ describe('brechas fechadas (relato de jogador)', () => {
     const g = newGame('BRA', 1), x = g.s.c.BRA, calm = D.stabilityTarget(g, 'BRA'); expect(canDeclare(g, 'BRA', 'BOL')).toBeNull(); x.treasury = -6 * ledger(g, 'BRA').revenue;
     expect(canDeclare(g, 'BRA', 'BOL')).toMatch(/Dívida/); expect(D.stabilityTarget(g, 'BRA')).toBeLessThan(calm - 10); const a = x.army.arm; advance(g); expect(x.army.arm).toBeLessThan(a * 0.985);
   });
+});
+
+describe('achados da revisão', () => {
+  it('proposta antiga não vale depois que a guerra começa', () => { const g = newGame('BRA', 1); const o = { id: 9001, t: 'ally' as const, from: 'VEN', until: 9 }; g.s.offers.push(o); g.s.c.BRA.treasury = 500; expect(declareWar(g, 'BRA', 'VEN')).toBeNull(); expect(g.s.offers.some((x) => x.id === 9001)).toBe(false); expect(answerOffer(g, o, true)).toMatch(/guerra/); });
+  it('entrar em guerra encerra pacto e comércio com o inimigo', () => { const g = newGame('BRA', 1); D.sign(g, 'nap', 'ARG', 'BRA'); expect(declareWar(g, 'BRA', 'URY')).toBeNull(); joinWar(g, 'ARG', g.s.wars.at(-1)!.id, true); expect(g.s.treaties.some((t) => t.t !== 'reparation' && [t.a, t.b].includes('ARG') && [t.a, t.b].includes('BRA'))).toBe(false); });
+  it('ninguém lidera sendo liderado, por 60 meses', () => { const g = newGame('NRU', 3); for (let i = 0; i < 60; i++) { advance(g); for (const c of g.d.alive) { const p = g.s.c[c].patron; if (p) expect(g.s.c[p].patron, `${c}→${p}`).toBeNull(); } } });
+  it('partida incompleta é recusada', () => { for (const k of ['offers', 'hist', 'invest', 'projects'] as const) { const s = JSON.parse(serialize(newGame('BRA', 1).s)); delete s[k]; expect(() => parse(JSON.stringify(s)), k).toThrow(/danificada/); } });
+  it('partida da versão 1 ganha recursos e continua', () => { const s = JSON.parse(serialize(newGame('BRA', 1).s)); s.v = 1; delete s.projects; delete s.prices; const n = parse(JSON.stringify(s)), g = { s: n, d: derive(n) }; advance(g); expect(g.s.prices.length).toBe(10); });
+});
+describe('recursos naturais', () => {
+  it('explorar custa, demora e passa a render', () => { const g = newGame('BRA', 1); g.s.c.BRA.treasury = 500; const x = sites(g, 'BRA').find((y) => y.lvl < 3)!, m = exploitMonths(x); expect(exploit(g, 'BRA', x.t, x.d)).toBeNull(); expect(g.s.c.BRA.treasury).toBeLessThan(500); expect(canExploit(g, 'BRA', x.t, x.d)).toMatch(/andamento/); for (let i = 0; i < m; i++) advance(g); expect(level(g, x.t, x.d)).toBe(x.lvl + 1); });
+  it('a jazida muda de dono com o território', () => { const g = newGame('BRA', 1), n = sites(g, 'BRA').length; D.absorb(g, 'BRA', 'BOL', 60); expect(sites(g, 'BRA').length).toBeGreaterThan(n); expect(sites(g, 'BOL').length).toBe(0); });
 });

@@ -1,4 +1,5 @@
 // Contratos entre os módulos. Só o Diretor altera este arquivo.
+import type { Dep, Rich } from './deposits';
 export type CountryId = string; // 'BRA'
 export type TerritoryId = string; // hoje 'BRA'; no futuro também 'BRA-SP'
 
@@ -26,7 +27,9 @@ export const EQS: Eq[] = ['arm', 'air', 'bat', 'nav'];
 export type Arsenal = Record<Eq, number>;
 export type Profile = 'exp' | 'eco' | 'dip' | 'def' | 'equ';
 
-export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number }
+/** ex: níveis de exploração abertos na partida; found: jazidas descobertas. Omitidos quando vazios. */
+export interface TerritoryState { owner: CountryId | null; gdp: number; integ: number; ex?: Rich; found?: Rich }
+export interface Project { c: CountryId; t: TerritoryId; d: Dep | null; end: number } // d null: prospecção
 export interface Budget { inv: number; soc: number; dip: number; mil: number } // níveis 0..4 (mil: 0..2)
 export interface Delivery { eq: Eq; n: number; month: number }
 export interface CountryState {
@@ -34,7 +37,7 @@ export interface CountryState {
   army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
   exh: number; threat: number; trust: number; pi: number;
   patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
-  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number;
+  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number;
 }
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
 export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }
@@ -61,6 +64,7 @@ export interface GameState {
   infl: Record<string, number>; // 'A>B' -> 0..100
   inflCd: Record<string, number>; // espera por alvo
   invest: Record<string, number>; // 'A>B' -> nível 1..3
+  projects: Project[]; prices: number[]; // preço mundial por jazida, 1 = normal
   wars: War[]; events: GameEvent[]; offers: Offer[]; nextId: number;
   hist: [e: number, stab: number, treasury: number][]; result: Result | null; endless: boolean;
 }

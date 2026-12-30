@@ -12,15 +12,23 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     const p = await open(w, h, touch); await layout(p, n + ' início'); await axe(p, n + ' início');
     await p.getByRole('button', { name: 'Todos os países' }).click(); await p.locator('#busca-pais').fill('portu'); await p.locator('.clist button').first().click(); ok(n + ': busca encontra Portugal', await p.getByRole('button', { name: 'Governar Portugal' }).isVisible());
     await layout(p, n + ' ficha'); await p.getByRole('button', { name: 'Governar Portugal' }).click(); await p.waitForSelector('.top');
-    await p.getByRole('button', { name: 'Pular' }).click();
-    for (const k of ['Militar', 'Economia', 'Diplomacia', 'Histórico']) { await p.locator('.nav button', { hasText: k }).click(); await layout(p, `${n} ${k}`); await axe(p, `${n} ${k}`); }
+    await p.getByRole('button', { name: 'Começar' }).click();
+    for (const k of ['Militar', 'Economia', 'Recursos', 'Diplomacia']) { await p.locator('.nav button', { hasText: k }).click(); await layout(p, `${n} ${k}`); await axe(p, `${n} ${k}`); }
     await p.locator('.nav button', { hasText: 'Militar' }).click(); const t0 = await p.evaluate(() => __store.g.s.c.PRT.treasury); await p.locator('.buy .primary:enabled').first().click(); ok(n + ': comprar equipamento debita o tesouro', (await p.evaluate(() => __store.g.s.c.PRT.treasury)) < t0);
-    await p.locator('.nav button', { hasText: 'Diplomacia' }).click(); await p.locator('.sheetb .rowbtn').first().click(); await p.locator('.acthead', { hasText: 'Acordo comercial' }).click(); await axe(p, n + ' país'); await layout(p, n + ' país'); const n0 = await p.evaluate(() => __store.g.d.trade.PRT.length); await p.getByRole('button', { name: 'Enviar proposta' }).click(); ok(n + ': acordo comercial fechado pela interface', (await p.evaluate(() => __store.g.d.trade.PRT.length)) === n0 + 1);
+    await p.locator('.nav button', { hasText: 'Diplomacia' }).click(); await p.locator('.sheetb .rowbtn').first().click(); await layout(p, n + ' espiada'); await p.locator('.quick button', { hasText: 'Comércio' }).click(); await axe(p, n + ' país'); await layout(p, n + ' país'); const n0 = await p.evaluate(() => __store.g.d.trade.PRT.length); await p.getByRole('button', { name: /^Enviar proposta/ }).click(); ok(n + ': acordo comercial fechado pela interface', (await p.evaluate(() => __store.g.d.trade.PRT.length)) === n0 + 1);
+    await p.evaluate(() => { __store.g.s.c.PRT.treasury = 300; __store.open('res'); }); await p.locator('.deps button').first().click(); await axe(p, n + ' jazida'); await p.locator('.dock .primary').click(); ok(n + ': exploração iniciada', (await p.evaluate(() => __store.g.s.projects.filter((x) => x.c === 'PRT').length)) === 1);
     for (let i = 0; i < 4; i++) await month(p); const s = await p.evaluate(() => ({ m: __store.g.s.month, t: __store.g.s.c.PRT.treasury })); ok(n + ': quatro meses avançados', s.m === 4);
     await p.evaluate(() => __store.open('report')); await axe(p, n + ' relatório'); await layout(p, n + ' relatório');
     await p.getByRole('button', { name: 'Menu' }).click(); await axe(p, n + ' menu'); await layout(p, n + ' menu'); await p.getByRole('button', { name: 'Salvar' }).first().click();
     await p.reload(); await p.waitForFunction(() => window.__map); await p.getByRole('button', { name: /Continuar: Portugal/ }).click(); const r = await p.evaluate(() => ({ m: __store.g.s.month, t: __store.g.s.c.PRT.treasury })); ok(n + ': recarregar e continuar', r.m === 4 && Math.abs(r.t - s.t) < 0.01, JSON.stringify([r, s]));
     ok(n + ': sem erros no console', !p.errs.length, p.errs.join('|')); await p.context().close();
+  };
+  const war = async () => { // guerra pela interface: declarar, ver a frente, anexar
+    const p = await open(390, 844, true); await p.evaluate(() => { __store.start('BRA'); __store.set({ tip: 0 }); __store.select('PRY'); }); await p.locator('.quick button', { hasText: 'Guerra' }).click(); await p.getByRole('button', { name: 'Declarar guerra ao Paraguai' }).click(); ok('guerra: faixa de aviso', await p.locator('.flash').isVisible());
+    await month(p); await month(p); ok('guerra: resumo ou relatório mostra a frente', await p.locator('.recap .flag, .front').first().isVisible()); await p.evaluate(() => { const w = __store.g.s.wars.find((x) => x.att === 'BRA'); w.bar = 100; w.start = -12; __store.open('report'); }); await axe(p, 'país caiu');
+    const b0 = p.locator('.fallen button').first(); ok('guerra: oferece o destino do país', await b0.isVisible()); await b0.click(); ok('guerra: paz assinada', await p.evaluate(() => !__store.g.s.wars.some((x) => x.att === 'BRA') && (__store.g.s.t.PRY.owner === 'BRA' || __store.g.s.c.PRY.patron === 'BRA')));
+    for (const id of ['ARG', 'CHL', 'AUS', 'ZAF', 'NOR']) { await p.evaluate((i) => { __store.open(null); __store.select(i); }, id); await p.waitForTimeout(850); const v = await p.evaluate((i) => ({ y: __map.screenOf(i)[1], t: document.querySelector('.sheet').getBoundingClientRect().top }), id); ok(`câmera: ${id} fora do painel`, v.y > 56 && v.y < v.t - 10, JSON.stringify(v)); }
+    ok('guerra: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
   const touch = async () => { // toque real no mapa, pinça e arrasto via CDP
     const p = await open(390, 844, true); await p.evaluate(() => { __store.start('BRA'); __store.set({ tip: 0 }); }); await p.waitForTimeout(1100); const c = await p.context().newCDPSession(p), T = (type, pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -35,7 +43,7 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     ok('teclado: encerra o mês', await to(/Encerrar o mês/)); await press('Enter'); await p.waitForFunction(() => __store.g.s.month === 1); ok('teclado: abre a lista', await to(/Buscar país na lista/)); await press('Enter'); await p.locator('#busca-pais').waitFor(); ok('teclado: escolhe país na lista', await to(/^ ?Afeganistão/)); await press('Enter'); ok('teclado: ficha aberta', (await p.evaluate(() => __store.ui.sel)) === 'AFG'); await press('Escape'); ok('teclado: Esc fecha', (await p.evaluate(() => __store.ui.panel)) === null);
     ok('teclado: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
-  const T = [flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys()];
+  const T = [flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
   for (const r of await Promise.allSettled(T)) if (r.status === 'rejected') ok('fluxo', false, String(r.reason).slice(0, 400));
   await b.close(); console.log(fails ? `${fails} falhas` : 'tudo certo'); process.exit(fails ? 1 : 0);
 })();

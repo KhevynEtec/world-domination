@@ -4,6 +4,7 @@ import { type Game, atWar, clientsOf, coastal, event, key, motive, popOf, rel, s
 import { clamp } from '../core/rng';
 import { EQS, type CountryId, type Eq } from '../core/types';
 import { C } from '../core/world';
+import { depBonus, extraction } from './resources';
 import { armyCap, armyValue } from '../military/power';
 
 // ---------- recursos ----------
@@ -11,6 +12,7 @@ import { armyCap, armyValue } from '../military/power';
 export function resource(g: Game, c: CountryId, i: number): number {
   let v = C[c].res[i];
   for (const t of g.d.own[c]) if (t !== c && C[t] && C[t].res[i] > 0 && g.s.t[t].integ >= 30) v += 1;
+  if (i < 3) v += depBonus(g, c, i);
   if (v < 0) for (const p of g.d.trade[c]) { if (v >= 0) break; if (C[p].res[i] > 0) v += 1; }
   return clamp(v, -2, 3);
 }
@@ -52,7 +54,7 @@ export function dependents(g: Game, a: CountryId): CountryId[] {
 }
 
 // ---------- extrato mensal ----------
-export interface Ledger { tax: number; trade: number; returns: number; tribute: number; admin: number; upkeep: number; invest: number; social: number; diplo: number; occupation: number; interest: number; idle: number; revenue: number; expense: number; net: number }
+export interface Ledger { tax: number; extraction: number; trade: number; returns: number; tribute: number; admin: number; upkeep: number; invest: number; social: number; diplo: number; occupation: number; interest: number; idle: number; revenue: number; expense: number; net: number }
 export const upkeep = (g: Game, c: CountryId) => {
   const s = g.s.c[c];
   return EQS.reduce((x, q) => x + s.army[q] * EQ[q].cost * EQ[q].keep, 0) * [0.6, 1, 1.4][s.budget.mil] * (warsOf(g, c).length ? 1.6 : 1);
@@ -84,11 +86,11 @@ export function ledger(g: Game, c: CountryId): Ledger {
   const extra = g.d.own[c].filter((t) => t !== c && C[t]).length; // países conquistados
   const admin = B.ADMIN * E * (1 + B.ADMIN_EXTRA * extra), up = upkeep(g, c);
   const invest = s.budget.inv * B.BUDGET_STEP * E, social = s.budget.soc * B.BUDGET_STEP * E, diplo = s.budget.dip * (0.4 + B.DIPLO_STEP * E);
-  const debt = Math.max(0, -s.treasury), revenue = tax + trade + returns + Math.max(0, tribute);
+  const ore = extraction(g, c) * (1 - warDamage(g, c)), debt = Math.max(0, -s.treasury), revenue = tax + ore + trade + returns + Math.max(0, tribute);
   const interest = debt * B.INTEREST * (1 + debt / (12 * revenue));
   const idle = B.RESERVE_LOSS * Math.max(0, s.treasury - B.RESERVE_MONTHS * revenue);
   const expense = admin + up + invest + social + diplo + occupation + interest + idle + Math.max(0, -tribute);
-  return { tax, trade, returns, tribute, admin, upkeep: up, invest, social, diplo, occupation, interest, idle, revenue, expense, net: revenue - expense };
+  return { tax, extraction: ore, trade, returns, tribute, admin, upkeep: up, invest, social, diplo, occupation, interest, idle, revenue, expense, net: revenue - expense };
 }
 
 // ---------- compras ----------

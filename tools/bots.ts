@@ -1,6 +1,7 @@
 // Jogadores automáticos simples, um por caminho de vitória.
 import { type Game, clientsOf, key, rel, warsOf } from '../src/core/game';
 import { buy, canInvest, dependence, invest, investCost, ledger, maxBuy, slots, tradeValue } from '../src/economy/economy';
+import { canExploit, canProspect, exploit, exploitCost, perLevel, prospect, prospectCost, sites } from '../src/economy/resources';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, proposePeace } from '../src/military/war';
 import { canInfluence, canIntegrate, canPropose, infl, inflCost, influence, integrate, propose, verdict, votes } from '../src/politics/politics';
 import { answerDilemma } from '../src/politics/internal';
@@ -12,6 +13,7 @@ function common(g: Game) {
   if (g.d.trade[p].length < slots(g, p)) { const b = g.d.alive.filter((o) => o !== p && !canPropose(g, 'trade', p, o) && verdict(g, 'trade', p, o).score >= 0).sort((a, c) => tradeValue(g, p, c) - tradeValue(g, p, a))[0]; if (b) propose(g, 'trade', p, b); }
   x.budget = { inv: 2, soc: x.stab < 55 ? 4 : 3, dip: 1, mil: 1 };
   if (ledger(g, p).net < 0) x.budget.inv = 0;
+  const s = sites(g, p).filter((y) => !canExploit(g, p, y.t, y.d)).sort((a, b) => a.lvl - b.lvl || perLevel(g, b) - perLevel(g, a))[0]; if (s && exploitCost(s) < x.treasury * 0.5) exploit(g, p, s.t, s.d); else if (!canProspect(g, p) && prospectCost(g, p) < x.treasury * 0.2) prospect(g, p);
   for (const w of warsOf(g, p)) if (w.def === p) { const n = maxBuy(g, p, 'bat'); if (n) buy(g, p, 'bat', n); w.orders[p] = { pct: 95, stance: 'conter' }; if (w.bar < 10) proposePeace(g, w, p, 'white'); }
 }
 export const bots: Record<Bot, (g: Game) => void> = {

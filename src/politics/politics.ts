@@ -1,5 +1,6 @@
 import { ao, de, em, o } from '../core/text';
 import { B, RES_NAMES } from '../core/balance';
+import { pollution } from '../economy/resources';
 import { deficit, dependence, investCost, sanctionWeight, slots, tradeValue, ledger } from '../economy/economy';
 import { type Game, alliesOf, atWar, clientsOf, enemiesOf, event, key, motive, popOf, refresh, rel, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
@@ -55,6 +56,7 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   if (warsOf(g, c).length === 0) f.push({ n: 'Paz', v: 4 });
   if (s.exh > 1) f.push({ n: 'Exaustão de guerra', v: -Math.round(s.exh * 0.4) });
   const food = deficit(g, c, 1); if (food) f.push({ n: 'Falta de alimentos', v: -4 * food });
+  const pol = pollution(g, c); if (pol) f.push({ n: 'Impacto da exploração', v: -pol });
   const sw = sanctionWeight(g, c); if (sw > 0.02) f.push({ n: 'Sanções sofridas', v: -Math.round(sw * 15) });
   let occ = 0; for (const t of g.d.own[c]) occ += g.d.et[t] * (1 - g.s.t[t].integ / 100);
   if (occ > 0) f.push({ n: 'Territórios ocupados', v: -Math.round(clamp((occ / Math.max(1, g.d.e[c])) * 30, 1, 26)) });
@@ -103,6 +105,7 @@ export function influence(g: Game, a: CountryId, b: CountryId): string | null {
   return null;
 }
 export function setPatron(g: Game, c: CountryId, p: CountryId | null, bond: 'assoc' | 'vassal' | null) {
+  if (p && g.s.c[p].patron) { if (bond === 'assoc' || g.s.c[p].bond === 'vassal') return; g.s.c[p].patron = null; g.s.c[p].bond = null; } // sem cadeias: quem lidera não é liderado
   const s = g.s.c[c]; s.patron = p; s.bond = p ? bond : null; s.bondSince = g.s.month;
   if (p) for (const x of clientsOf(g, c)) { g.s.c[x].patron = null; g.s.c[x].bond = null; } // sem cadeias
 }
@@ -129,7 +132,7 @@ export function influenceStep(g: Game) {
       setPatron(g, c, null, null);
     }
     const b = best[c];
-    if (!b || s.bond === 'vassal' || g.d.e[b[0]] < g.d.e[c] * 1.2) continue;
+    if (!b || g.s.c[b[0]].patron || s.bond === 'vassal' || g.d.e[b[0]] < g.d.e[c] * 1.2) continue;
     if (c === g.s.player) continue; // o jogador nunca vira associado contra a vontade
     if (!s.patron || (s.patron !== b[0] && b[1] >= infl(g, s.patron, c) + 10)) {
       const old = s.patron; setPatron(g, c, b[0], 'assoc');
@@ -213,11 +216,14 @@ export function verdict(g: Game, t: 'trade' | 'nap' | 'ally', from: CountryId, t
   return { score: f.reduce((a, x) => a + x.v, 0), factors: f };
 }
 export function canPropose(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: CountryId): string | null {
+  return g.s.c[a].pi < TREATY_COST[t]! ? blocked(g, t, a, b) ?? 'Pontos de influência insuficientes' : blocked(g, t, a, b);
+}
+/** Impedimentos que valem tanto para propor quanto para aceitar. */
+export function blocked(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: CountryId): string | null {
   if (treaty(g, t, a, b)) return 'Tratado já em vigor';
   if (t === 'nap' && treaty(g, 'ally', a, b)) return 'Vocês já são aliados';
   if (atWar(g, a, b)) return 'Países em guerra';
   if (key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions) return 'Há sanção em vigor';
-  if (g.s.c[a].pi < TREATY_COST[t]!) return 'Pontos de influência insuficientes';
   if (t === 'trade' && g.d.trade[a].length >= slots(g, a)) return `Limite de ${slots(g, a)} acordos comerciais`;
   if (t === 'ally' && alliesOf(g, a).length >= 5) return 'Limite de 5 alianças';
   if (t === 'ally' && (g.s.c[a].bond === 'vassal' || g.s.c[b].bond === 'vassal')) return 'Vassalos não formam alianças';
@@ -244,6 +250,8 @@ export function propose(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: C
   event(g, 'tratado', [a, b], `${TREATY_NAME[t]}: ${name(a)} e ${name(b)}`, t === 'ally' ? 25 : 10);
   return null;
 }
+/** Propostas entre dois países que deixaram de fazer sentido. */
+export function dropOffers(g: Game, a: CountryId, b: CountryId) { const p = g.s.player; if (a === p || b === p) g.s.offers = g.s.offers.filter((o) => o.from !== (a === p ? b : a) || !(o.t === 'trade' || o.t === 'nap' || o.t === 'ally')); }
 export function drop(g: Game, t: TreatyType, a: CountryId, b: CountryId) {
   g.s.treaties = g.s.treaties.filter((x) => !(x.t === t && ((x.a === a && x.b === b) || (x.a === b && x.b === a))));
   if (t === 'trade') { g.d.trade[a] = g.d.trade[a].filter((x) => x !== b); g.d.trade[b] = g.d.trade[b].filter((x) => x !== a); }
@@ -271,7 +279,8 @@ export function canSanction(g: Game, a: CountryId, b: CountryId): string | null 
 export function sanction(g: Game, a: CountryId, b: CountryId): string | null {
   const e = canSanction(g, a, b); if (e) return e;
   g.s.c[a].pi -= SANCTION_PI; g.s.sanctions[key(a, b)] = g.s.month;
-  drop(g, 'trade', a, b); motive(g, a, b, -10, 'Sanção aplicada');
+  drop(g, 'trade', a, b); motive(g, a, b, -10, 'Sanção aplicada'); if (treaty(g, 'nap', a, b)) breakTreaty(g, 'nap', a, b);
+  dropOffers(g, a, b);
   delete g.s.invest[key(a, b)]; delete g.s.invest[key(b, a)];
   event(g, 'economia', [a, b], `Sanções ${de(a)} contra ${o(b)}`, 25);
   return null;

@@ -56,7 +56,8 @@ export class MapView {
   private moved() { this.settle = performance.now(); if (this.game && !this.game.loop.running) this.game.loop.wake(); }
   setModel(m: MapModel) {
     const r = this.geo.main.RUS; if (r) m.label = { ...m.label, RUS: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] }; // rótulo no centro, não em Moscou
-    this.model = m; this.pol.setModel(m); this.dirty = true; this.puffs = []; }
+    const was = new Map(this.model?.wars.map((w) => [w.id, w.bar])); this.grow = still.matches ? [] : m.wars.filter((w) => was.has(w.id) && Math.abs(was.get(w.id)! - w.bar) > 0.5).map((w) => ({ w, from: was.get(w.id)!, to: w.bar })); this.growT = performance.now();
+    this.model = m; this.pol.setModel(m); for (const x of this.grow) x.w.bar = x.from; this.dirty = true; this.puffs = []; }
   select(id: string | null) { if (this.model) { this.model.selected = id; this.dirty = true; this.pulse = 0; } }
   focus(id: string, pad: Insets, instant = false) { const b = this.geo?.main[id]; if (b) this.cam.frame(b, pad, instant, 9); }
   focusOwner(ids: string[], pad: Insets) { const bs = ids.map((i) => this.geo?.main[i]).filter(Boolean); if (bs.length) this.cam.frame([Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))], pad); }
@@ -69,6 +70,7 @@ export class MapView {
   }
   private update(dt: number) {
     if (!this.model) return;
+    if (this.grow.length) { const t = performance.now(); if (t - this.growAt > 90) { this.growAt = t; const u = Math.min(1, (t - this.growT) / 900), e = 1 - (1 - u) ** 3; for (const x of this.grow) x.w.bar = x.from + (x.to - x.from) * e; if (u >= 1) this.grow = []; this.dirty = true; } } // a frente anda ao fechar o mês
     const c = this.cam, k = c.z * this.dpr, ox = (c.w / 2) * this.dpr - c.x * k, oy = (c.h / 2) * this.dpr - c.y * k, now = performance.now();
     this.relief.setPosition(ox, oy).setScale((WORLD.w / this.relief.width) * k);
     const v = this.view, out = (c.x - c.w / 2 / c.z < v.x0 && v.x0 > 0) || (c.x + c.w / 2 / c.z > v.x0 + v.w / v.scale && v.x0 + v.w / v.scale < WORLD.w) || c.y - c.h / 2 / c.z < v.y0 - 1 || c.y + c.h / 2 / c.z > v.y0 + v.h / v.scale + 1;
@@ -77,7 +79,7 @@ export class MapView {
     const s = k / this.view.scale; this.img.setPosition(ox + this.view.x0 * k, oy + this.view.y0 * k).setScale(s);
     this.effects(dt, k, ox, oy);
   }
-  private lastOut = 0;
+  private lastOut = 0; private grow: { w: MapWar; from: number; to: number }[] = []; private growT = 0; private growAt = 0;
   private effects(dt: number, k: number, ox: number, oy: number) {
     const g = this.fx, m = this.model!, d = this.dpr, anim = !still.matches, t = anim ? performance.now() / 1000 : 0; g.clear();
     const P = (p: number[]) => [ox + p[0] * k, oy + p[1] * k];

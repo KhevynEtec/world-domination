@@ -2,6 +2,10 @@
 import { type Game, alliesOf, enemiesOf, rel, sideOf } from '../core/game';
 import { IDS, T, TERRITORIES, C } from '../core/world';
 import { infl } from '../politics/politics';
+import { DEP, DEPS } from '../core/deposits';
+import { rich, sites, wealth } from '../economy/resources';
+import { DEP_ICON } from './icons';
+import { store } from './store';
 import { COLORS, type MapModel, type Mode, type Rel } from '../map/model';
 
 const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
@@ -23,11 +27,14 @@ export function buildModel(g: Game, mode: Mode, sel: string | null, playing: boo
     else if (mode === 'estrategia') fill[id] = k === 'neutral' ? [COLORS.neutral, 0] : [COLORS[k], k === 'self' ? 0.46 : k === 'client' ? 0.32 : 0.42];
     else if (mode === 'relacoes') { const v = id === p ? 0 : rel(g, p, id); fill[id] = id === p ? [COLORS.self, 0.6] : [mix(GREY, v < 0 ? RED : TEAL, Math.min(1, Math.abs(v) / 70)), 0.28 + 0.36 * Math.min(1, Math.abs(v) / 70)]; }
     else if (mode === 'influencia') { const v = infl(g, p, id), o = g.s.c[id].patron; fill[id] = id === p ? [COLORS.self, 0.7] : v > 0 ? [mix(GREY, AMB, Math.min(1, v / 60)), 0.2 + (0.5 * Math.min(100, v)) / 100] : o ? [pal[o], 0.4] : [COLORS.neutral, 0.08]; }
+    else if (mode === 'recursos') { const d = store.ui.dep, v = d ? g.d.own[id].reduce((a, t) => Math.max(a, rich(g, t, d)), 0) / 3 : Math.min(1, wealth(g, id) / 11); fill[id] = v ? [d ? DEP[d].color : mix([58, 74, 60], [214, 190, 90], v), 0.18 + 0.45 * v] : [COLORS.neutral, 0.04]; }
     else { const v = Math.min(1, Math.sqrt(g.d.e[id] / eMax)); fill[id] = [mix([38, 60, 82], [96, 226, 190], v), 0.35 + 0.35 * v]; }
   }
   const owner = Object.fromEntries(TERRITORIES.map((t) => [t.id, g.s.t[t.id].owner]));
+  const marks: MapModel['marks'] = {};
+  if (mode === 'recursos') for (const c of g.d.alive) { const by: Record<string, { d: (typeof DEPS)[number]; r: number }[]> = {}; for (const x of sites(g, c)) if (!store.ui.dep || x.d === store.ui.dep) (by[x.t] ??= []).push({ d: x.d, r: x.rich * DEP[x.d].value + x.rich }); for (const t in by) marks[t] = by[t].sort((a, b) => b.r - a.r).slice(0, 3).map(({ d }) => ({ p: DEP_ICON[d], c: DEP[d].color })); }
   return {
-    owner, rel: r, fill, name: NAMES, label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
+    marks, owner, rel: r, fill, name: NAMES, label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
     wars: g.s.wars.map((w) => ({ id: w.id, a: w.att, d: w.def, land: g.d.adj[w.att].get(w.def) === 'land', bar: w.bar, fa: w.fa || 60, fd: w.fd || 60, active: g.s.month >= w.start, intensity: Math.min(1, 0.3 + Math.abs(w.delta) / 20), mine: !!sideOf(w, p), helpers: [...w.attAllies, ...w.defAllies] })),
   };
 }

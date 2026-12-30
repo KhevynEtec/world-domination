@@ -1,4 +1,5 @@
 // IA única: todos os módulos competem na mesma lista de ações, com pesos por perfil. Cada ação registra o motivo.
+import { canExploit, exploit, exploitCost, freeCrews, perLevel, prospect, prospectCost, sites } from '../economy/resources';
 import { PROFILE } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, event, key, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
@@ -7,14 +8,14 @@ import { C, IX, name } from '../core/world';
 import { canInvest, buy, deficit, invest, investCost, ledger, quote, slots, tradeValue, unitCost } from '../economy/economy';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, justification, leaveWar, termVerdict, type Term } from '../military/war';
 import { power } from '../military/power';
-import { canInfluence, canIntegrate, canPropose, canSanction, infl, inflCost, influence, integrate, liftSanction, propose, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
+import { canInfluence, canIntegrate, canPropose, canSanction, blocked, infl, inflCost, influence, integrate, liftSanction, propose, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
 
 const W: Record<Profile, { eco: number; seg: number; inf: number }> = {
   exp: { eco: 0.8, seg: 1.3, inf: 0.7 }, eco: { eco: 1.5, seg: 0.8, inf: 0.8 }, dip: { eco: 0.9, seg: 0.8, inf: 1.6 }, def: { eco: 0.9, seg: 1.5, inf: 0.8 }, equ: { eco: 1, seg: 1, inf: 1 },
 };
 function offer(g: Game, t: OfferType, from: CountryId, war?: number) {
   const s = g.s;
-  if (s.offers.some((o) => o.from === from && o.t === t) || s.offers.filter((o) => o.t !== 'dilemma' && o.t !== 'call').length >= 3) return;
+  if (s.offers.some((o) => o.from === from && o.t === t) || (t !== 'white' && s.offers.filter((o) => o.t === 'trade' || o.t === 'nap' || o.t === 'ally').length >= 3)) return; // pedido de paz nunca espera na fila
   const o: Offer = { id: s.nextId++, t, from, until: s.month + 3 }; if (war !== undefined) o.war = war;
   s.offers.push(o);
 }
@@ -24,12 +25,20 @@ export function aiStep(g: Game) {
   const offensive = s.wars.length;
   for (const c of [...g.d.alive]) {
     if (c === s.player || !s.c[c].alive) continue;
-    budget(g, c); arms(g, c);
+    budget(g, c); if ((s.month + IX[c]) % 4 === 0) develop(g, c); arms(g, c);
     if (warsOf(g, c).length) manageWars(g, c);
     if (!s.c[c].alive || !(top.has(c) || near.has(c) || (s.month + IX[c]) % 3 === 0)) continue;
     diplomacy(g, c, top.has(c));
     if (offensive < 8 && s.month >= 6 && (s.month + IX[c]) % 4 === 0) considerWar(g, c);
   }
+}
+
+/** Abre a melhor jazida disponível quando há folga no caixa; sem nada a abrir, procura. */
+function develop(g: Game, c: CountryId) {
+  if (warsOf(g, c).length || freeCrews(g, c) < 1) return;
+  const free = g.s.c[c].treasury - 3 * ledger(g, c).revenue; if (free <= 0) return;
+  const x = sites(g, c).filter((y) => y.lvl < 3 && exploitCost(y) < free && !canExploit(g, c, y.t, y.d)).sort((a, b) => perLevel(g, b) / exploitCost(b) - perLevel(g, a) / exploitCost(a))[0];
+  if (x) exploit(g, c, x.t, x.d); else if (rand(g.s) < 0.2 && prospectCost(g, c) < free) prospect(g, c);
 }
 
 function budget(g: Game, c: CountryId) {
@@ -159,7 +168,9 @@ export function answerOffer(g: Game, o: Offer, yes: boolean): string | null {
   if (!yes) return null;
   if (o.t === 'trade' && g.d.trade[p].length >= slots(g, p)) return `Limite de ${slots(g, p)} acordos comerciais: encerre um antes`;
   if (o.t === 'trade' || o.t === 'nap' || o.t === 'ally') {
-    if (treaty(g, o.t, p, o.from)) return 'Tratado já em vigor';
+    const no = blocked(g, o.t, p, o.from); if (no) return no; // o mundo pode ter mudado desde a proposta
+    if (o.t === 'ally' && alliesOf(g, o.from).length >= 5) return `${name(o.from)} já tem aliados demais`;
+    if (o.t === 'trade' && g.d.trade[o.from].length >= slots(g, o.from)) return `${name(o.from)} já fechou outros acordos`;
     sign(g, o.t, o.from, p); event(g, 'tratado', [o.from, p], `${{ trade: 'Acordo comercial', nap: 'Não agressão', ally: 'Aliança defensiva' }[o.t]}: ${name(o.from)} e ${name(p)}`, 30);
   } else if (o.t === 'white') { const w = s.wars.find((x) => x.id === o.war); if (w) applyTerm(g, w, o.from, 'white'); }
   return null;
