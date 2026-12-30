@@ -5,6 +5,7 @@
 | Relevo | Natural Earth II, 1:50 mi, recolorido | idem | domínio público |
 | PIB e população | Banco Mundial, via `datasets/gdp` e `datasets/population` | ano mais recente de cada país (2025 em 186 PIBs e 195 populações) | CC BY 4.0 |
 | Bandeiras | flag-icons, reduzidas; Somalilândia e Chipre do Norte são versões simplificadas próprias | pacote npm | MIT |
+| Bandeiras das nações formáveis | 11 do Wikimedia Commons, em domínio público (lista, página e SHA-1 em `tools/nation-flags/SOURCES.json`); Tchecoslováquia igual à tcheca (flag-icons); 20 desenhos próprios em `tools/nation-flags.mjs`. Destes, os históricos são simplificados (a Cisplatina segue a descrição verde, branco e verde com cruz e esfera armilar, de fonte secundária); Mali, África Oriental, União Sul-Americana, União Norte-Americana, Estados Unidos da Europa, Arábia, Indochina e Maphilindo são invenções do jogo | consulta em 30/12/2026 | domínio público / próprio |
 
 O ano aparece ao lado de cada PIB e população na ficha do país. Dados mais antigos que 2024: 6 países com PIB oficial de 2011 a 2023.
 

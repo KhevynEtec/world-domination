@@ -1,6 +1,6 @@
 // Ponte simulação -> mapa. Resolve cores por modo; o mapa não conhece regras.
 import { type Game, alliesOf, enemiesOf, rel, sideOf } from '../core/game';
-import { IDS, T, TERRITORIES, C, name } from '../core/world';
+import { IDS, T, TERRITORIES, C, alias, name } from '../core/world';
 import { infl } from '../politics/politics';
 import { DEP, DEPS } from '../core/deposits';
 import { rich, sites, wealth } from '../economy/resources';
@@ -34,7 +34,7 @@ export function buildModel(g: Game, mode: Mode, sel: string | null, playing: boo
   const marks: MapModel['marks'] = {};
   if (mode === 'recursos') for (const c of g.d.alive) { const by: Record<string, { d: (typeof DEPS)[number]; r: number }[]> = {}; for (const x of sites(g, c)) if (!store.ui.dep || x.d === store.ui.dep) (by[x.t] ??= []).push({ d: x.d, r: x.rich * DEP[x.d].value + x.rich }); for (const t in by) marks[t] = by[t].sort((a, b) => b.r - a.r).slice(0, 3).map(({ d }) => ({ p: DEP_ICON[d], c: DEP[d].color })); }
   return {
-    marks, owner, rel: r, fill, name: Object.fromEntries(TERRITORIES.map((t) => [t.id, name(t.id)])), label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
+    marks, owner, rel: r, fill, flag: Object.fromEntries(TERRITORIES.flatMap((t) => { const q = alias(t.id); return q ? [[t.id, q.id]] : []; })), name: Object.fromEntries(TERRITORIES.map((t) => [t.id, name(t.id)])), label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
     wars: g.s.wars.map((w) => ({ id: w.id, a: w.att, d: w.def, land: g.d.adj[w.att].get(w.def) === 'land', bar: w.bar, fa: w.fa || 60, fd: w.fd || 60, active: g.s.month >= w.start, intensity: Math.min(1, 0.3 + Math.abs(w.delta) / 20), mine: !!sideOf(w, p), helpers: [...w.attAllies, ...w.defAllies] })),
   };
 }

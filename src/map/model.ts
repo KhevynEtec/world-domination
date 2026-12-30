@@ -5,6 +5,7 @@ export interface MapWar { id: number; a: string; d: string; land: boolean; bar: 
 export interface MapModel {
   owner: Record<string, string | null>; rel: Record<string, Rel>; name: Record<string, string>; cap: Record<string, [number, number]>; label: Record<string, [number, number]>;
   fill: Record<string, [color: string, alpha: number]>; // por dono, já resolvido para o modo
+  flag: Record<string, string>; // bandeira trocada: país ou território -> nação
   marks: Record<string, { p: string; c: string }[]>; // ícones de jazida por território
   wars: MapWar[]; selected: string | null; weight: Record<string, number>;
 }

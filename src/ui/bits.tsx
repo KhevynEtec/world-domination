@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import flagIx from '../data/flags.json';
 import type { Factor } from '../core/types';
-import { name } from '../core/world';
+import { flagOf, name } from '../core/world';
 const FIX = flagIx as Record<string, number>, ROWS = Math.ceil(Object.keys(FIX).length / 16);
 export function Flag({ id, w = 32 }: { id: string; w?: number }) {
-  const i = FIX[id]; const h = w * 0.75;
+  const i = FIX[flagOf(id)] ?? FIX[id]; const h = w * 0.75;
   return <span className="flag" aria-hidden="true" style={{ width: w, height: h, backgroundSize: `${w * 16}px ${h * ROWS}px`, backgroundPosition: i === undefined ? '9999px 0' : `${-(i % 16) * w}px ${-Math.floor(i / 16) * h}px` }} />;
 }
 const P: Record<string, string> = {

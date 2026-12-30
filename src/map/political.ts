@@ -53,7 +53,7 @@ export class PoliticalLayer {
     x.beginPath(); for (const o of [-12, 0, 12]) { x.moveTo(o, 12); x.lineTo(o + 12, 0); } x.stroke(); return (this.hatch = ctx.createPattern(c, 'repeat'));
   }
   flag(ctx: CanvasRenderingContext2D, id: string, x: number, y: number, w: number) {
-    const i = this.flags.ix[id]; if (i === undefined) return; const h = w * 0.75;
+    const i = this.flags.ix[this.cache.model?.flag[id] ?? id] ?? this.flags.ix[id]; if (i === undefined) return; const h = w * 0.75;
     ctx.fillStyle = 'rgba(4,8,14,.85)'; ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
     ctx.drawImage(this.flags.img, (i % 16) * 96, Math.floor(i / 16) * 72, 96, 72, x - w / 2, y - h / 2, w, h);
   }

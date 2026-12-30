@@ -14,9 +14,11 @@ export const EDGES = edgesJson as [TerritoryId, TerritoryId, EdgeKind, number][]
 export const SUGGESTED = dip.suggested as CountryId[];
 export const START_ALLIES = dip.allies as [CountryId, CountryId][];
 /** Nomes trocados na partida atual (nações e províncias formadas). Só texto: nenhuma regra lê isto. */
-let ALIAS: Record<string, { name: string; art: string }> = {};
+let ALIAS: Record<string, { id: string; name: string; art: string }> = {};
 export const setAliases = (a: typeof ALIAS) => { ALIAS = a; };
 export const alias = (id: string) => ALIAS[id];
+/** Qual bandeira mostrar: a da nação fundada ou a de origem. */
+export const flagOf = (id: string) => ALIAS[id]?.id ?? id;
 export const name = (id: CountryId) => ALIAS[id]?.name ?? C[id]?.name ?? T[id]?.name ?? id;
 
 export const N = IDS.length;
