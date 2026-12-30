@@ -76,6 +76,9 @@ Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, red
 ## IA
 Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, motivo e risco; o sorteio só desempata ou atrasa.
 
+## Aliados na guerra
+Aliado de defesa com 80 ou mais de influência sua luta nas guerras que você declara (`canCall`, `declareWith` e `callAlly` em `src/military/war.ts`). Dá para escolher ao declarar ou chamar depois, no ataque e na defesa. Cada chamado gasta 10 de influência; o aliado entra com 35% da força, perde equipamento e cansa. Não vai quem tem aliança, pacto, trégua ou laço com o inimigo, já luta em 2 guerras, tem cansaço acima de 60 ou não alcança o alvo (vizinho seu por terra passa pelo seu território). Regra só do jogador: a IA ataca em grupo apenas em coalizões.
+
 ## Dicas no alto da tela
 `advice()` em `src/ui/guide.ts`, nesta ordem: contas no vermelho, estabilidade baixa, comércio disponível, escolher um caminho, dinheiro parado (mais de 5 meses de receita), influência cheia, próximo passo do caminho, jazida. No caminho econômico, vem primeiro quem está mais perto de 25% de dependência e, no empate, a maior economia; se faltar até 3 meses de saldo, a dica manda juntar. Proposta recusada só volta depois de 24 meses; ignorada, 12.
 

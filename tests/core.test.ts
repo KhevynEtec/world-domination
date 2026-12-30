@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { derive, type Game, atWar, motive, rel, treaty } from '../src/core/game';
+import { derive, type Game, atWar, key, motive, rel, treaty } from '../src/core/game';
 import { newGame } from '../src/core/newgame';
 import { advance } from '../src/core/turn';
 import { IDS, TERRITORIES } from '../src/core/world';
 import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
 import { answerOffer } from '../src/ai/ai';
 import { canExploit, exploit, exploitMonths, level, sites } from '../src/economy/resources';
-import { canDeclare, declareWar, joinWar, proposePeace, surrender, termVerdict } from '../src/military/war';
+import { callAlly, canCall, declareWith, readyAllies, sideForces, canDeclare, declareWar, forecast, joinWar, proposePeace, surrender, termVerdict } from '../src/military/war';
 import { mark, outcomes, pace, preview, refusal, stand, surrenderPreview, won } from '../src/military/ending';
 import { NATION, NATIONS } from '../src/core/nations';
 import { flagOf, name } from '../src/core/world';
@@ -171,4 +171,22 @@ describe('novato', () => {
     expect(ids.size).toBeGreaterThan(0); for (const k in seen) { expect(seen[k].filter((_, i) => i && seen[k][i] - seen[k][i - 1] < 12)).toEqual([]); if (k.startsWith('ally')) expect(seen[k].length).toBe(1); }
   });
   it('sem caminho escolhido a dica pede a escolha; com caixa parado, manda usar', () => { const g = newGame('USA', 1); g.s.month = 3; g.s.treaties = g.s.treaties.filter((x) => x.t !== 'trade'); g.d = derive(g.s); g.s.c.USA.pi = 0; expect(advice(g).txt).toBe('Escolha como vencer'); g.s.goal = 'economica'; g.s.c.USA.treasury = 9e4; expect(advice(g).txt).toMatch(/parados: invista/); });
+});
+
+describe('aliados na guerra', () => {
+  const setup = (v: number) => { const g = newGame('BRA', 1); g.s.treaties = g.s.treaties.filter((t) => t.t === 'trade'); D.sign(g, 'ally', 'BRA', 'ARG'); g.s.infl[key('BRA', 'ARG')] = v; g.d = derive(g.s); return g; };
+  it('só vai quem é aliado e tem 80 de influência', () => {
+    expect(readyAllies(setup(79), 'BRA', 'URY')).toEqual([]); const g = setup(80); expect(readyAllies(g, 'BRA', 'URY')).toEqual(['ARG']);
+    D.sign(g, 'nap', 'ARG', 'URY'); expect(canCall(g, 'BRA', 'ARG', 'URY')).toMatch(/pacto/); g.s.treaties = []; expect(canCall(g, 'BRA', 'ARG', 'URY')).toMatch(/aliado de defesa/);
+  });
+  it('declarar com aliado soma força, gasta influência e ele cansa', () => {
+    const g = setup(90); expect(forecast(g, 'BRA', 'URY', ['ARG']).fa).toBeGreaterThan(forecast(g, 'BRA', 'URY').fa);
+    expect(declareWith(g, 'BRA', 'URY', ['ARG'])).toBeNull(); const w = g.s.wars.find((x) => x.att === 'BRA')!; expect(w.attAllies).toEqual(['ARG']); expect(g.s.infl[key('BRA', 'ARG')]).toBe(80); g.d = derive(g.s); expect(atWar(g, 'ARG', 'URY')).toBe(true);
+    const a = sideForces(g, w).fa; w.attAllies = []; expect(a).toBeGreaterThan(sideForces(g, w).fa); w.attAllies = ['ARG'];
+    const e = g.s.c.ARG.exh; advance(g); advance(g); if (g.s.wars.includes(w)) expect(g.s.c.ARG.exh).toBeGreaterThan(e);
+  });
+  it('chamar depois vale no ataque e na defesa, uma vez só', () => {
+    const g = setup(95); declareWar(g, 'BRA', 'URY'); g.d = derive(g.s); const w = g.s.wars.find((x) => x.att === 'BRA')!; expect(callAlly(g, w.id, 'BRA', 'ARG')).toBeNull(); g.d = derive(g.s); expect(callAlly(g, w.id, 'BRA', 'ARG')).toMatch(/Já está/);
+    const h = setup(95); expect(declareWar(h, 'PRY', 'BRA')).toBeNull(); h.d = derive(h.s); const d = h.s.wars.find((x) => x.def === 'BRA')!; if (!d.defAllies.includes('ARG')) expect(callAlly(h, d.id, 'BRA', 'ARG')).toBeNull(); expect(d.defAllies).toContain('ARG'); expect(d.orders.ARG).toBeTruthy();
+  });
 });

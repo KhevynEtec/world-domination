@@ -44,6 +44,6 @@ export function player(g: Game, r: () => number, war: number) {
     act(() => k < .2 ? D.propose(g, 'trade', p, x) : k < .3 ? D.propose(g, 'nap', p, x) : k < .45 ? D.propose(g, 'ally', p, x) : k < .7 ? D.influence(g, p, x) : k < .8 ? invest(g, p, x) : k < .85 ? D.sanction(g, p, x) : k < .9 ? D.liftSanction(g, p, x) : D.gift(g, p, x)); }
   for (const x of clientsOf(g, p)) act(() => D.integrate(g, p, x));
   for (const w of warsOf(g, p)) { if (!S.wars.includes(w)) continue; if (w.att === p || w.def === p) { for (const t of (['annex', 'liberate', 'vassal', 'reparation', 'white'] as const)) if (r() < 0.5 && !act(() => W.proposePeace(g, w, p, t))) break; if (S.wars.includes(w) && r() < 0.02 && (sideOf(w, p) === 'a' ? w.bar : -w.bar) < -15) act(() => W.surrender(g, w, p)); } else if (r() < 0.05) act(() => W.leaveWar(g, w, p)); }
-  if (r() < war) for (const x of g.d.adj[p].keys()) if (!W.canDeclare(g, p, x) && W.forecast(g, p, x).ratio > 1) { act(() => W.declareWar(g, p, x)); break; }
+  if (r() < war) for (const x of g.d.adj[p].keys()) if (!W.canDeclare(g, p, x) && W.forecast(g, p, x).ratio > 1) { act(() => W.declareWith(g, p, x, W.readyAllies(g, p, x))); break; }
 }
 export const mul = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

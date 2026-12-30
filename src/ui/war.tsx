@@ -8,6 +8,7 @@ import { type OutcomeKind, type Stand, foeOf, pace, peaceGame, refusal, stand, s
 import { TERM_DESC, TERM_NAME, type Term, canTerm, captives, leaveWar, outlook, proposePeace, sideForces, surrender, surrenderTerm, termVerdict, threatShield } from '../military/war';
 import { Factors, Flag, Icon, Steps, nf, sgn } from './bits';
 import { risk } from '../ai/coalition';
+import { AllyRows } from './allies';
 import { CoalitionNote } from './coalition';
 import { NationHint } from './nations';
 import { DepRow } from './ResourcesPanel';
@@ -81,6 +82,7 @@ export function WarCard({ w }: { w: War }) {
     {!waiting && lead && !won(w, p) && <p className="fine">{PACE(pace(w, p))} A rendição vem com 100% de ocupação, ou com 60% se o cansaço do ocupado passar de 75.</p>}
     {ord && <div className="orders"><Steps label="Força nesta frente" v={Math.round(ord.pct / 10)} max={10} names={Array.from({ length: 11 }, (_, i) => i * 10 + '%')} set={(n) => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].pct = Math.max(10, n * 10); })} desc="Metade do restante defende se o inimigo entrar" />
       <div className="seg" role="group" aria-label="Postura">{(['atacar', 'conter'] as const).map((st) => <button key={st} aria-pressed={ord.stance === st} onClick={() => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].stance = st; })}>{st === 'atacar' ? 'Atacar' : 'Segurar'}<small>{st === 'atacar' ? 'avança, perde mais' : 'defende, perde menos'}</small></button>)}</div></div>}
+    <AllyRows w={w} />
     {lead ? <><h4>Encerrar a guerra</h4><ul className="acts">{terms.filter((t) => t !== 'liberate' || !canTerm(g, w, p, t)).map((t) => { const e = canTerm(g, w, p, t), v = termVerdict(g, w, p, t); return <li key={t} className={'act' + (term === t ? ' open' : '')}><button className="acthead" aria-expanded={term === t} onClick={() => setTerm(term === t ? null : t)}><span className="t">{TERM_NAME[t]}<small>{TERM_DESC[t]}</small></span>{!e && <span className={'chip ' + (v.score >= 0 ? 'good' : 'bad')}>{v.score >= 0 ? 'Aceitaria' : `Recusaria (${sgn(v.score)})`}</span>}</button>{term === t && <div className="actbody">{e ? <p className="why">{e}</p> : <><Factors f={v.factors} total={v.score} />{v.score >= 0 && <CoalitionNote r={risk(peaceGame(g, w, p, t), p)} />}{v.score >= 0 ? <button className="primary" onClick={() => signPeace(w.id, t)}>Assinar</button> : <p className="why">O inimigo recusaria hoje.</p>}</>}</div>}</li>; })}</ul>
       {bar < -15 && <Surrender w={w} />}</>
       : <button className="ghost" onClick={() => store.act((x) => leaveWar(x, x.s.wars.find((y) => y.id === w.id)!, p), 'Você deixou a guerra')}>Deixar a guerra (relação com {name(w.def)} piora)</button>}

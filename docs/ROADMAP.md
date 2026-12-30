@@ -13,6 +13,8 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito: vocabulário simples e único, seis tamanhos de letra.
 - Feito: coalizões atacam quem conquista sem parar; confirmação antes de apagar ou substituir partida salva.
 - Feito: partida simulada de novato (15 meses seguindo só as dicas). Propostas recusadas não insistem, dicas sem ordem alfabética, aviso de dinheiro e influência parados, mapa volta para casa ao fechar.
+- Feito (0.4.8): aliados de defesa lutam nas suas guerras, com bandeira na frente e rota no mapa.
+- Próximo, pedido do jogador: províncias (a definir com ele).
 - Falta: teste em celular de verdade. Detalhe conhecido: emenda visível por menos de 1/3 de segundo em deslizes longos do mapa.
 
 ## Equilíbrio medido (robôs, `npm run balance`)

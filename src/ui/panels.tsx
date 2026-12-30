@@ -80,7 +80,7 @@ export function DiplomacyPanel() {
     {ally.length > 0 && <><h3>Aceitariam aliança agora</h3><ul className="rows">{ally.map((x) => <Row key={x} x={x} r={`força ${nf(power(g, x))}`} />)}</ul></>}
     <h3>Bons alvos para influência</h3><ul className="rows">{inf.map((x) => <Row key={x} x={x} r={`${nf(D.infl(g, p, x))}/50 · ${D.votes(g, x)} voto${D.votes(g, x) > 1 ? 's' : ''}`} />)}</ul>
     {cl.length > 0 && <><h3>Países que seguem você ({cl.length})</h3><ul className="rows">{cl.map((x) => <Row key={x} x={x} r={g.s.c[x].bond === 'vassal' ? 'vassalo' : `associado · ${nf(D.infl(g, p, x))}`} />)}</ul></>}
-    <h3>Aliados ({al.length}{al.length <= 5 ? ' de 5' : ''})</h3>{al.length ? <ul className="rows">{al.map((x) => <Row key={x} x={x} r={`relação ${sgn(rel(g, p, x))}`} />)}</ul> : <p>Nenhum. Relações acima de 50 abrem essa porta.</p>}
+    <h3>Aliados ({al.length}{al.length <= 5 ? ' de 5' : ''})</h3>{al.length ? <ul className="rows">{al.map((x) => <Row key={x} x={x} r={D.infl(g, p, x) >= B.CALL_INFL ? 'pronto para atacar junto' : `influência ${nf(Math.floor(D.infl(g, p, x)))} de ${B.CALL_INFL}`} />)}</ul> : <p>Nenhum. Relações acima de 50 abrem essa porta.</p>}
     {naps.length > 0 && <><h3>Pactos e tréguas</h3><ul className="rows">{naps.map((t, i) => { const x = t.a === p ? t.b : t.a; return <Row key={i} x={x} r={`${D.TREATY_NAME[t.t].toLowerCase()} até ${dateOf(t.end ?? 0)}`} />; })}</ul></>}
     {hostile.length > 0 && <><h3>Relações tensas</h3><ul className="rows">{hostile.map((x) => <Row key={x} x={x} r={sgn(rel(g, p, x))} />)}</ul></>}
     {sanc.length > 0 && <p className="note">Sanções contra você: {sanc.map(name).join(', ')}.</p>}
