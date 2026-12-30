@@ -79,3 +79,4 @@ small { color:var(--t2); font-size:.875rem } p { max-width:62ch } .good { color:
 }
 @media (orientation:landscape) and (max-height:520px) { .nav button span { font-size:.74rem } .nav button svg { width:18px; height:18px } .tools { grid-auto-flow:column } .tools .icon + .icon { border-top:0; border-left:1px solid var(--ln) } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } }
+.tip ~ .toast { bottom:calc(228px + var(--sb)) }
