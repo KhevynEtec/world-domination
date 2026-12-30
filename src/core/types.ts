@@ -37,7 +37,7 @@ export interface CountryState {
   army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
   exh: number; threat: number; trust: number; pi: number;
   patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
-  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number; pressAt?: number; nation?: string; nationAt?: number;
+  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number; pressAt?: number; alarm?: number; hitAt?: number; /* mês em que passou a assustar o mundo; fim da última guerra em que foi atacado */ nation?: string; nationAt?: number;
 }
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
 export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }

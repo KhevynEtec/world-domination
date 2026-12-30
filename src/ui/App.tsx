@@ -15,7 +15,7 @@ import { CountryPanel, Stars, StartCard } from './CountryPanel';
 import { CountryList, DiplomacyPanel, EconomyPanel, HistoryPanel, LensPanel, MODES, MenuPanel, MilitaryPanel, ReportPanel, VictoryPanel } from './panels';
 import { EndCard, FatePanel } from './war';
 import { NationsPanel } from './nations';
-import { risk } from '../ai/coalition';
+import { attacked, risk } from '../ai/coalition';
 import { ready } from '../politics/nations';
 import { foeOf, wonWars } from '../military/ending';
 import { type Go, advice } from './guide';
@@ -111,7 +111,7 @@ function Strip() {
     {o > 0 && <button className="chipb hot" onClick={() => store.open('report')}>{o === 1 ? '1 proposta' : `${o} propostas`}</button>}
     {fr.map((f) => <button key={f.id} className="chipb foe" onClick={() => { store.open('mil'); focus(f.foe); }}><Flag id={f.foe} w={22} />{f.to >= 0 ? `Você ocupa ${nf(f.to)}%` : `Perdeu ${nf(-f.to)}%`}<span className="vh"> na guerra contra {name(f.foe)}</span></button>)}
     {me.bond === 'vassal' && me.patron && <button className="chipb foe" onClick={() => store.open('dip')}><Flag id={me.patron} w={22} />Você é vassalo {de(me.patron)}</button>}
-    {coal.level === 'high' && coal.heads.length > 0 && !warsOf(g, g.s.player).length && <button className="chipb foe" onClick={() => { store.open('mil'); store.set({ act: 'force' }); }}>Coalizão possível<span className="vh">: veja quem pode atacar</span></button>}
+    {coal.level === 'high' && coal.heads.length > 0 && !attacked(g, g.s.player) && <button className="chipb foe" onClick={() => { store.open('mil'); store.set({ act: 'force' }); }}>Coalizão possível<span className="vh">: veja quem pode atacar</span></button>}
     {can && <button className="chipb" onClick={() => store.open('nations')}><Icon n="win" s={18} />{can.kind === 'province' ? 'Crie a província' : 'Funde'}: {can.name}</button>}
     {rival && rival.v >= 0.7 && !g.s.result && <button className="chipb foe" onClick={() => store.open('win')}><Flag id={rival.c} w={22} />{name(rival.c)}: {nf(rival.v * 100)}% da vitória</button>}
     {!fr.length && !won.length && !g.s.teach && <button className={'chipb' + (ui.fresh ? ' glow' : '')} onClick={() => goTo(tip.go)}><Icon n={tip.icon} s={18} />{tip.txt}</button>}

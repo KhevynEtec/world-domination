@@ -20,8 +20,16 @@ Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com 
 ## Primeiros passos
 Três passos na própria partida (`src/ui/guide.ts`, `src/ui/Teach.tsx`): criar uma renda (o melhor acordo que aceitam hoje), passar o mês e escolher o caminho (comércio, diplomacia ou força). O motivo fica atrás de "Por quê?" e dá para pular. Quem conclui ou pula não vê de novo; volta pelo menu. O caminho (`goal`) não muda regra nenhuma: orienta a sugestão no alto da tela e se troca em Vitória.
 
-## Aviso de coalizão
-`src/ai/coalition.ts` guarda as condições do ataque, usadas tanto pela IA quanto pela tela. O limite de ameaça é 55, ou 20 para quem está a 90% da vitória. Acima dele, potências com relação até −30, força e estabilidade podem atacar; uma guerra recente adia isso por até 24 meses, e a ameaça cai 0,9 por mês. O aviso aparece no mapa, em Forças, ao declarar guerra sem justificativa, ao integrar um associado e no destino do vencido, já calculado para cada escolha. Conferido em oito partidas simuladas até o mês 200 (duas com ameaça forçada em 65): 8 coalizões contra o jogador, todas avisadas antes, 7 com o atacante certo.
+## Coalizões
+`src/ai/coalition.ts` guarda as condições do ataque, usadas tanto pela IA quanto pela tela.
+
+- **Limite:** 55 de ameaça, ou 35 para quem está a 90% da vitória. A ameaça cai 0,9 por mês.
+- **Aviso:** ao passar do limite, o mundo discute por 3 meses antes de poder atacar. O jogador recebe a notícia e o botão no mapa.
+- **Quem ataca:** potências com relação até −30, força e estabilidade. Acima do limite, a exigência de inimizade cai (até −10) e a coalizão cresce, de 3 até 7 países.
+- **Fôlego:** 24 meses depois do fim de uma guerra em que o país foi atacado. Guerras que ele mesmo começou não protegem: antes, atacar sem parar dava imunidade.
+- **Na tela:** no mapa, em Forças, ao declarar guerra sem motivo, ao integrar um associado e no destino do vencido, já calculado para cada escolha.
+
+Medido com robôs (0.4.6, uma partida por linha): conquistador cuidadoso com o Brasil igual à 0.4.5 (vence nos meses 125 e 173, perde nos meses 205 e 220); Estados Unidos anexando sem freio passavam 130 meses acima do limite sem reação e agora sofrem coalizão no mês 145 e viram vassalos. Com ameaça forçada em 65, 8 coalizões contra o jogador, todas avisadas antes, 7 com o atacante certo.
 
 ## Foco nacional
 Um objetivo por vez, só do jogador (`src/politics/focus.ts`): oito metas, de 12 a 36 meses, contadas desde a escolha. Cumprir paga uma vez (receita, influência ou estabilidade); falhar ou abandonar não custa. Há 3 meses entre focos e 24 para repetir o mesmo. Medido com robôs: Estados Unidos pela economia vencem em média no mês 86 com focos e 85 sem (3 sementes); o foco orienta, não acelera a vitória.

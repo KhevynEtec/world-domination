@@ -3,7 +3,7 @@ import { canExploit, exploit, exploitCost, freeCrews, perLevel, prospect, prospe
 import { B, PROFILE } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, event, key, motive, refresh, rel, sideOf, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
-import { fit, pauseUntil, plan } from './coalition';
+import { alarms, attacked, fit, opens, plan, relMax } from './coalition';
 import { best } from '../core/victory';
 import { EQS, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
 import { C, IX, name } from '../core/world';
@@ -26,6 +26,7 @@ function offer(g: Game, t: OfferType, from: CountryId, war?: number) {
 export function aiStep(g: Game) {
   LEAD = {}; for (const c of new Set([g.s.player, ...g.d.rank.slice(0, 6)])) if (g.s.c[c].alive) { const v = g.s.month > 24 ? best(g, c) : 0; if (v >= B.LEAD) LEAD[c] = v; }
   if (g.s.month % 6 === 0) fear(g);
+  alarms(g, (o) => hunted(g, o));
   const s = g.s, top = new Set(g.d.rank.slice(0, 20)), near = new Set(s.c[s.player].alive ? g.d.adj[s.player].keys() : []);
   const offensive = s.wars.length;
   for (const c of [...g.d.alive]) {
@@ -154,7 +155,7 @@ function diplomacy(g: Game, c: CountryId, major: boolean) {
 let LEAD: Record<CountryId, number> = {}; // quem está perto de vencer, recalculado a cada mês
 const feared = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || (LEAD[o] ?? 0) >= 0.9;
 /** Líder pacífico sofre pressão e sanções; só quem também agride provoca coalizão militar. */
-const hunted = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || ((LEAD[o] ?? 0) >= 0.9 && g.s.c[o].threat >= 20);
+const hunted = (g: Game, o: CountryId) => g.s.c[o].threat >= B.COALITION || ((LEAD[o] ?? 0) >= 0.9 && g.s.c[o].threat >= B.COALITION_NEAR);
 /** Potências se afastam de quem assusta ou está perto de dominar o mundo. */
 function fear(g: Game) {
   for (const o of g.d.alive) { const v = Math.max(g.s.c[o].threat >= 40 ? g.s.c[o].threat / 100 : 0, LEAD[o] ?? 0); if (!v) continue;
@@ -164,8 +165,8 @@ function fear(g: Game) {
 function coalition(g: Game, c: CountryId) {
   const s = g.s; if (!fit(g, c)) return;
   for (const o of Object.keys(s.c)) {
-    if (o === c || !s.c[o].alive || !hunted(g, o) || rel(g, c, o) > -30) continue;
-    if (warsOf(g, o).length || pauseUntil(g, o)) continue; // um golpe por vez, com fôlego entre eles
+    if (o === c || !s.c[o].alive || !hunted(g, o) || rel(g, c, o) > relMax(g, o)) continue;
+    if (attacked(g, o) || opens(g, o) > s.month) continue; // um golpe por vez, com aviso antes e fôlego depois
     if (treaty(g, 'nap', c, o)) { breakTreaty(g, 'nap', c, o); return; } // aviso: a guerra só pode vir depois da trégua
     if (canDeclare(g, c, o)) continue;
     const x = plan(g, c, o); if (!x.strong || rand(s) > 0.3) continue;

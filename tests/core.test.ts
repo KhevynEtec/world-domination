@@ -18,7 +18,7 @@ import { progress } from '../src/core/victory';
 import { advice, firstIncome, goalHint, incomes, startTeach, teachMonth } from '../src/ui/guide';
 import { FOCI, FOCUS, canFocus, done, dropFocus, setFocus } from '../src/politics/focus';
 import { focusGo } from '../src/ui/guide';
-import { pauseUntil, risk } from '../src/ai/coalition';
+import { attacked, opens, risk } from '../src/ai/coalition';
 import { peaceGame } from '../src/military/ending';
 import * as D from '../src/politics/politics';
 import { armyCap, armyValue, power } from '../src/military/power';
@@ -159,6 +159,7 @@ describe('foco nacional', () => {
 describe('aviso de coalizão', () => {
   const hated = (threat: number) => { const g = newGame('ARG', 4); g.s.month = 60; g.s.c.ARG.threat = threat; for (const c of g.d.rank.slice(0, 20)) if (c !== 'ARG') motive(g, 'ARG', c, -80, 'teste'); g.d = derive(g.s); return g; };
   it('níveis seguem a ameaça e só o alto aponta atacantes', () => { expect(risk(newGame('ARG', 1), 'ARG').level).toBe('low'); expect(risk(hated(45), 'ARG')).toMatchObject({ level: 'mid', heads: [] }); const r = risk(hated(90), 'ARG'); expect(r.level).toBe('high'); expect(r.heads.length).toBeGreaterThan(0); });
-  it('trégua recente adia, e a queda da ameaça nesse prazo conta', () => { const g = hated(60); g.s.treaties.push({ t: 'truce', a: 'ARG', b: 'PRY', start: 60, end: 60 + 36 }); g.d = derive(g.s); expect(pauseUntil(g, 'ARG')).toBe(84); expect(risk(g, 'ARG').level).toBe('mid'); g.s.c.ARG.threat = 90; expect(risk(g, 'ARG')).toMatchObject({ level: 'high', from: 84 }); });
+  it('quem foi atacado tem fôlego, e a queda da ameaça nesse prazo conta', () => { const g = hated(60); g.s.c.ARG.hitAt = 60; expect(opens(g, 'ARG')).toBe(84); expect(risk(g, 'ARG').level).toBe('mid'); g.s.c.ARG.threat = 90; expect(risk(g, 'ARG')).toMatchObject({ level: 'high', from: 84 }); });
+  it('atacar sem parar não protege, e o mundo avisa 3 meses antes', () => { const g = hated(95); declareWar(g, 'ARG', 'URY'); expect(attacked(g, 'ARG')).toBe(false); expect(risk(g, 'ARG').heads.length).toBeGreaterThan(0); advance(g); expect(g.s.c.ARG.alarm).toBeDefined(); expect(g.s.events.some((e) => e.txt.startsWith('Potências discutem'))).toBe(true); const a = g.s.c.ARG.alarm!; while (g.s.month < a + 40 && !attacked(g, 'ARG')) { g.s.c.ARG.threat = 95; advance(g); } expect(attacked(g, 'ARG')).toBe(true); expect(g.s.month).toBeGreaterThanOrEqual(a + 3); });
   it('prever o destino não altera a partida, e anexar assusta mais que vassalagem', () => { const g = newGame('BRA', 1); declareWar(g, 'BRA', 'PRY'); const w = g.s.wars[0]; w.bar = 100; w.capit = 1; g.d = derive(g.s); const a0 = serialize(g.s), a = risk(peaceGame(g, w, 'BRA', 'annex'), 'BRA'), v = risk(peaceGame(g, w, 'BRA', 'vassal'), 'BRA'); expect(a.threat).toBeGreaterThan(v.threat); expect(serialize(g.s)).toBe(a0); });
 });

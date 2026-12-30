@@ -209,6 +209,7 @@ export function canTerm(g: Game, w: War, by: CountryId, term: Term): string | nu
   return null;
 }
 export function endWar(g: Game, w: War) {
+  g.s.c[w.def].hitAt = g.s.month;
   g.s.wars = g.s.wars.filter((x) => x !== w);
   g.s.offers = g.s.offers.filter((o) => o.war !== w.id);
   for (const a of [w.att, ...w.attAllies]) for (const d of [w.def, ...w.defAllies]) if (g.s.c[a].alive && g.s.c[d].alive && !treaty(g, 'truce', a, d) && !atWar(g, a, d)) sign(g, 'truce', a, d, B.TRUCE);

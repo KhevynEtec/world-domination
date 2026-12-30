@@ -11,7 +11,8 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito: foco nacional (8 objetivos com prazo e recompensa).
 - Feito: aviso de coalizão (no mapa, em Forças, antes da guerra e antes da anexação).
 - Feito: vocabulário simples e único, seis tamanhos de letra.
-- Falta: confirmar antes de apagar partida salva, verificar se as coalizões estão raras demais, teste em celular de verdade.
+- Feito: coalizões atacam quem conquista sem parar; confirmação antes de apagar ou substituir partida salva.
+- Falta: teste em celular de verdade.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |
