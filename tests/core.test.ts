@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { PROV, PROVINCES, PROVS_OF } from '../src/core/provinces';
 import { derive, type Game, atWar, key, motive, rel, treaty } from '../src/core/game';
 import { newGame } from '../src/core/newgame';
 import { advance } from '../src/core/turn';
-import { IDS, TERRITORIES } from '../src/core/world';
+import { C, IDS, TERRITORIES } from '../src/core/world';
 import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
 import { answerOffer } from '../src/ai/ai';
 import { canExploit, exploit, exploitMonths, level, sites } from '../src/economy/resources';
@@ -188,5 +189,13 @@ describe('aliados na guerra', () => {
   it('chamar depois vale no ataque e na defesa, uma vez só', () => {
     const g = setup(95); declareWar(g, 'BRA', 'URY'); g.d = derive(g.s); const w = g.s.wars.find((x) => x.att === 'BRA')!; expect(callAlly(g, w.id, 'BRA', 'ARG')).toBeNull(); g.d = derive(g.s); expect(callAlly(g, w.id, 'BRA', 'ARG')).toMatch(/Já está/);
     const h = setup(95); expect(declareWar(h, 'PRY', 'BRA')).toBeNull(); h.d = derive(h.s); const d = h.s.wars.find((x) => x.def === 'BRA')!; if (!d.defAllies.includes('ARG')) expect(callAlly(h, d.id, 'BRA', 'ARG')).toBeNull(); expect(d.defAllies).toContain('ARG'); expect(d.orders.ARG).toBeTruthy();
+  });
+});
+
+describe('províncias', () => {
+  it('nove países grandes, sem nome ou código repetido, e a área fecha com a do país', () => {
+    expect(Object.keys(PROVS_OF).sort()).toEqual(['AUS', 'BRA', 'CAN', 'CHN', 'IDN', 'IND', 'RUS', 'USA', 'ZAF']); expect(PROVS_OF.BRA).toHaveLength(27); expect(new Set(PROVINCES.map((p) => p.id)).size).toBe(PROVINCES.length);
+    for (const t in PROVS_OF) { const l = PROVS_OF[t]; expect(new Set(l.map((p) => p.name)).size).toBe(l.length); expect(l.every((p) => p.cap && p.km2 > 0)).toBe(true); expect(Math.abs(l.reduce((a, p) => a + p.km2, 0) / C[t].km2 - 1)).toBeLessThan(0.02); }
+    expect(PROV['BR-BA'].cap).toBe('Salvador'); expect(PROV['RU-KR'].km2).toBeGreaterThan(1.5e5);
   });
 });

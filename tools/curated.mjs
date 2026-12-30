@@ -73,3 +73,22 @@ export const SUGGESTED = ['BRA', 'USA', 'JPN', 'IND', 'PRT', 'LUX'];
 
 // PIB onde o Natural Earth traz valor em paridade de compra ou muito antigo: estimativa arredondada
 export const GDP_EST = { TWN: [790, 2024], PRK: [18, 2023] };
+
+// ---------- províncias (código ISO 3166-2) ----------
+export const PROV_MERGE = { 'AU-X02~': 'AU-NSW' }; // Baía Jervis: 70 km², dentro de Nova Gales do Sul
+// Nomes em pt-BR onde o Natural Earth traz pt-PT, nome longo ou ambíguo
+export const PROV_NAMES = {
+  'AU-SA': 'Austrália do Sul', 'AU-VIC': 'Victoria', 'AU-ACT': 'Camberra', 'BR-DF': 'Distrito Federal', 'CA-NB': 'Nova Brunswick', 'CA-QC': 'Quebec',
+  'US-DC': 'Distrito de Colúmbia', 'US-NJ': 'Nova Jersey', 'US-NY': 'Nova York', 'US-LA': 'Louisiana', 'CN-XZ': 'Tibete', 'CN-SC': 'Sichuan',
+  'IN-SK': 'Sikkim', 'IN-LA': 'Ladakh', 'IN-DL': 'Délhi', 'IN-AP': 'Andhra Pradesh', 'IN-OR': 'Odisha', 'IN-KA': 'Karnataka', 'IN-GJ': 'Gujarat', 'IN-DH': 'Dadrá e Damão',
+  'RU-STA': 'Stavropol', 'RU-KR': 'Carélia', 'RU-KDA': 'Krasnodar', 'RU-KO': 'Komi', 'RU-ALT': 'Altai', 'RU-AL': 'República de Altai', 'RU-KYA': 'Krasnoiarsk', 'RU-ZAB': 'Transbaikal', 'RU-PRI': 'Primorie',
+  'RU-YEV': 'Região Judaica', 'RU-KHA': 'Khabarovsk', 'RU-PER': 'Perm', 'RU-KAM': 'Kamtchatka', 'RU-CE': 'Chechênia', 'RU-SE': 'Ossétia do Norte', 'RU-NEN': 'Nenétsia', 'RU-CHU': 'Tchukotka', 'UA-43': 'Crimeia',
+  'RU-MOW': 'Região de Moscou', 'RU-MOS': 'Moscou', 'ID-AC': 'Aceh', // na fonte, os códigos de Moscou cidade e região estão trocados
+};
+// Capitais que a fonte não marca ou traz com grafia de pt-PT
+export const PROV_CAPS = {
+  'AU-NT': 'Darwin', 'BR-BA': 'Salvador', 'BR-PA': 'Belém', 'CA-BC': 'Victoria', 'CA-PE': 'Charlottetown', 'CN-HI': 'Haikou', 'CN-FJ': 'Fuzhou', 'CN-SN': "Xi'an", 'US-AK': 'Juneau', 'US-MD': 'Annapolis', 'US-SC': 'Columbia',
+  'ID-SR': 'Mamuju', 'ID-KR': 'Tanjung Pinang', 'ID-MA': 'Ambon', 'ID-MU': 'Sofifi', 'ID-PB': 'Manokwari', 'ID-NT': 'Kupang', 'ID-JI': 'Surabaya', 'ID-BA': 'Denpasar', 'ID-SN': 'Makassar', 'ID-SS': 'Palembang', 'ID-AC': 'Banda Aceh',
+  'IN-GA': 'Panaji', 'IN-LD': 'Kavaratti', 'IN-HR': 'Chandigarh', 'IN-PB': 'Chandigarh', 'IN-DL': 'Nova Délhi', 'IN-MH': 'Mumbai',
+  'RU-KR': 'Petrozavodsk', 'RU-KK': 'Abakan', 'RU-CHU': 'Anadyr', 'RU-LEN': 'Gatchina', 'RU-MOW': 'Krasnogorsk', 'RU-MOS': 'Moscou', 'RU-ARK': 'Arkhangelsk', 'RU-TA': 'Kazan',
+};

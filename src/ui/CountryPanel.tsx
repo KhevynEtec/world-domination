@@ -15,6 +15,7 @@ import { nationsBy } from '../core/nations';
 import { limitOf, risk } from '../ai/coalition';
 import { CoalitionNote } from './coalition';
 import { AllyPick } from './allies';
+import { ProvinceList, ProvinceNote } from './provinces';
 import { WarCard } from './war';
 import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
 import { store, useStore } from './store';
@@ -47,6 +48,7 @@ export function Profile({ id, g }: { id: CountryId; g: Game }) {
     </dl>
     <div className="reslist" role="list" aria-label="Recursos">{RES_NAMES.map((n, i) => { const v = started ? resource(g, id, i) : c.res[i]; return <span role="listitem" key={n} className={v < 0 ? 'bad' : v > 0 ? 'good' : ''}>{n} <b>{v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'}</b></span>; })}</div>
     {!started && <div className="traits"><ul className="good">{T.good.map((x) => <li key={x}>{x}</li>)}</ul><ul className="bad">{T.bad.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+    <ProvinceList id={id} />
   </>;
 }
 
@@ -64,7 +66,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
   const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useState<'act' | 'info'>('act'), [solo, setSolo] = useState<CountryId[]>([]);
   const c = g.s.c[id];
   if (!c.alive) { const own = g.s.t[id]?.owner; return <p>{name(id)} perdeu a independência{own ? `. O território é controlado por ${name(own)}.` : '.'}</p>; }
-  if (id === p) return <><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<Profile id={id} g={g} /><h3>Por que a estabilidade caminha para {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}</h3><p>Conquistas assustam o mundo. A ameaça cai sozinha com a paz.</p><CoalitionNote r={risk(g, p)} /></>}</>;
+  if (id === p) return <><ProvinceNote id={id} /><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<Profile id={id} g={g} /><h3>Por que a estabilidade caminha para {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}</h3><p>Conquistas assustam o mundo. A ameaça cai sozinha com a paz.</p><CoalitionNote r={risk(g, p)} /></>}</>;
   const r = Math.round(rel(g, p, id)), i = D.infl(g, p, id), dep = dependence(g, id, p), war = atWar(g, p, id), acts: Action[] = [], toggle = (k: string) => setOpen(open === k ? null : k);
   const rivals = Object.keys(g.s.infl).filter((k) => k.endsWith('>' + id) && !k.startsWith(p)).map((k) => [k.slice(0, 3), g.s.infl[k]] as const).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const treatyAct = (t: 'trade' | 'nap' | 'ally', title: string, info: string) => {
@@ -88,6 +90,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
   }
   const fight = war ? g.s.wars.find((w) => [w.att, w.def].includes(p) && [w.att, w.def].includes(id)) ?? g.s.wars.find((w) => sideOf(w, p) && sideOf(w, id)) : undefined, cur = QUICK.some((q) => q[0] === open) ? acts.find((a) => a.id === open) : undefined;
   return <>
+    <ProvinceNote id={id} />
     <div className="relrow"><div><span>Relação</span><b className={r < 0 ? 'bad' : r > 0 ? 'good' : ''}>{sgn(r)}</b><Bar v={(r + 100) / 200} label="Relação" tone={r < 0 ? 'red' : 'teal'} /></div><div><span>Sua influência</span><b>{nf(i)}</b><Bar v={i / 100} label="Influência" /></div><div><span>Depende de você</span><b>{nf(dep * 100)}%</b><Bar v={dep} label="Dependência" /></div></div>
     {fight ? <WarCard w={fight} /> : <div className="quick">{QUICK.map(([k, t, ic]) => { const a = acts.find((x) => x.id === k); return a && <button key={k} aria-expanded={open === k} className={k === 'war' ? 'danger' : ''} onClick={() => toggle(k)}><Icon n={ic} /><b>{treaty(g, 'trade', p, id) && k === 'trade' ? 'Romper' : t}</b><small className={a.chip ? (a.chip.ok ? 'good' : 'bad') : ''}>{k === 'inv' ? a.cost : a.err && k !== 'trade' ? 'indisponível' : a.chip ? QSHORT(a.chip.t) : 'em vigor'}</small></button>; })}</div>}
     {cur && !fight && <div className="actbody pick"><ActionBody a={cur} />{cur.id === 'war' && <><b>O que há para ganhar</b><DepRow id={id} /></>}</div>}
@@ -102,5 +105,5 @@ export function CountryPanel({ id }: { id: CountryId }) {
 }
 export function StartCard({ id }: { id: CountryId }) {
   const { g } = useStore(), d = difficulty(g, id);
-  return <>{g.d.e[id] < 6 && <p className="note"><b>Modo sobrevivência.</b> Este país é pequeno demais para vencer pelos três caminhos nos testes. O desafio é durar e crescer.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><CanForm id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
+  return <><ProvinceNote id={id} />{g.d.e[id] < 6 && <p className="note"><b>Modo sobrevivência.</b> Este país é pequeno demais para vencer pelos três caminhos nos testes. O desafio é durar e crescer.</p>}<div className="diff"><Stars n={d.lvl} /><span>{['', 'Muito fácil', 'Fácil', 'Média', 'Difícil', 'Muito difícil'][d.lvl]}: {d.why}</span></div><Profile id={id} g={g} /><CanForm id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><p className="fine">Recursos, força, votos e estabilidade são valores de jogo, não medidas oficiais.</p></>;
 }

@@ -14,7 +14,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito: coalizões atacam quem conquista sem parar; confirmação antes de apagar ou substituir partida salva.
 - Feito: partida simulada de novato (15 meses seguindo só as dicas). Propostas recusadas não insistem, dicas sem ordem alfabética, aviso de dinheiro e influência parados, mapa volta para casa ao fechar.
 - Feito (0.4.8): aliados de defesa lutam nas suas guerras, com bandeira na frente e rota no mapa.
-- Próximo, pedido do jogador: províncias (a definir com ele).
+- Províncias, em etapas: (1) feito na 0.5.0: divisas, nomes, capital e área de 9 países grandes, no mapa e na ficha, sem mudar regras; (2) próxima: a guerra conquista província por província; (3) paz: dividir as províncias entre você e os aliados que ajudaram.
 - Falta: teste em celular de verdade. Detalhe conhecido: emenda visível por menos de 1/3 de segundo em deslizes longos do mapa.
 
 ## Equilíbrio medido (robôs, `npm run balance`)

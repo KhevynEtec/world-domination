@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { topology } from 'topojson-server';
 import { neighbors } from 'topojson-client';
+import { H, LON0, W, fixLon, project, wrap } from './projection.mjs';
 import { geoArea, geoContains, geoInterpolate } from 'd3-geo';
 
 const read = (f) => JSON.parse(fs.readFileSync(f));
@@ -20,8 +21,6 @@ const states = src.features.filter((f) => isState(f.properties));
 const stateIds = new Set(states.map((f) => f.properties.ADM0_A3));
 const bySov = Object.fromEntries(states.map((f) => [f.properties.SOVEREIGNT, f.properties.ADM0_A3]));
 
-// Meridiano de corte no Estreito de Bering: Rússia e Fiji ficam inteiros.
-export const LON0 = -168.3;
 const feats = [];
 for (const f of src.features) {
   const id = f.properties.ADM0_A3;
@@ -37,16 +36,7 @@ for (const f of src.features) {
   feats.push({ id, p: f.properties, ps, owner });
 }
 
-// ---------- projeção Miller em pixels de mundo (largura 4096) ----------
-const W = 4096;
-const merc = (lat) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI) / 180));
-const TOP = merc(84), K = W / (2 * Math.PI);
-export const H = Math.round((TOP - merc(-58)) * K);
-const project = ([lon, lat]) => [((lon - LON0) * Math.PI / 180) * K, (TOP - merc(Math.max(-58, Math.min(84, lat)))) * K];
-const fixLon = (p) => {
-  const mean = p[0].reduce((s, c) => s + c[0], 0) / p[0].length;
-  return mean < LON0 ? p.map((r) => r.map(([x, y]) => [x + 360, y])) : p;
-};
+// ---------- formas projetadas ----------
 const projected = {
   type: 'FeatureCollection',
   features: feats.map((f) => ({
@@ -110,7 +100,6 @@ const places = read('raw/ne_10m_populated_places.geojson').features;
 const rank = { 'Admin-0 capital': 0, 'Admin-0 capital alt': 1, 'Admin-0 region capital': 2 };
 const cap = {};
 for (const f of places) { const r = rank[f.properties.FEATURECLA]; if (r === undefined) continue; const k = f.properties.ADM0_A3; if (!cap[k] || r < cap[k].r) cap[k] = { r, name: f.properties.NAME_PT || f.properties.NAME, pos: f.geometry.coordinates }; }
-const wrap = ([x, y]) => project([x < LON0 ? x + 360 : x, y]).map((v) => +v.toFixed(1));
 
 const territories = feats.map((f, i) => ({
   id: f.id, owner: f.owner, name: f.p.NAME_PT,

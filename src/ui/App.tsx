@@ -19,6 +19,7 @@ import { attacked, risk } from '../ai/coalition';
 import { ready } from '../politics/nations';
 import { foeOf, wonWars } from '../military/ending';
 import { type Go, advice } from './guide';
+import { PROV, PROVINCES } from '../core/provinces';
 import { FocusChip, FocusPanel } from './focus';
 import { Teach } from './Teach';
 import { type Panel, fronts, monthEvents, score, store, useStore } from './store';
@@ -31,7 +32,7 @@ function pad() {
   if (wide()) return { top: t?.bottom ?? 0, right: r ? W - r.left : 0, bottom: 0, left: b?.width && b.width < W / 2 ? b.width : 0 };
   return { top: t?.bottom ?? 0, right: 0, bottom: r ? H - r.top : b ? H - b.top : 0, left: 0 };
 }
-export const focus = (id: string) => setTimeout(() => map?.focus(id, pad()), 40);
+export const focus = (id: string) => setTimeout(() => (PROV[id] ? map?.focusProvince(id, pad()) : map?.focus(id, pad())), 40);
 
 function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => void }) {
   const el = useRef<HTMLDivElement>(null), { g, ui, mapV } = useStore(), [ready, setReady] = useState(false);
@@ -40,9 +41,9 @@ function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => voi
     (async () => {
       try {
         const { MapView: M } = await import('../map/MapView'); if (dead || !el.current) return;
-        const m = new M(el.current, { onSelect: (ids) => {
+        const m = new M(el.current, { parents: Object.fromEntries(PROVINCES.map((q) => [q.id, q.of])), onSelect: (ids, prov) => {
           const t = ids.filter((i) => store.g.s.t[i]?.owner), owners = [...new Set(t.map((i) => store.g.s.t[i].owner!))];
-          if (owners.length > 1) store.set({ ambiguous: owners }); else store.select(owners[0] ?? null);
+          if (owners.length > 1) store.set({ ambiguous: owners }); else store.select(owners[0] ?? null, null, prov);
         } }, import.meta.env.BASE_URL);
         await m.load((p) => onState({ p })); if (dead) { m.destroy(); return; } map = m; setReady(true); const w = wide() ? { top: 0, bottom: 0, right: 0, left: document.querySelector('section.start')?.getBoundingClientRect().width ?? 0 } : { top: 0, left: 0, right: 0, bottom: innerHeight * 0.62 }; m.cam.frame([1500, 520, 2900, 1500], w, true);
         if (import.meta.env.DEV || location.hash === '#teste') Object.assign(window, { __map: m, __store: store });
@@ -52,10 +53,10 @@ function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => voi
   }, []);
   useEffect(() => { if (ready) map?.setModel(buildModel(g, ui.mode, ui.sel, ui.phase === 'play')); }, [ready, mapV, g]);
   useEffect(() => {
-    if (!ready || !map) return; map.select(ui.sel); if (!ui.sel) return;
-    const id = ui.sel, t = setTimeout(() => { if (!map) return; const q = pad(), [x, y] = map.screenOf(id); if (x < q.left + 20 || x > innerWidth - q.right - 20 || y < q.top + 20 || y > innerHeight - q.bottom - 20) map.focus(id, q); }, 60); // não deixar o país atrás do painel
+    if (!ready || !map) return; map.select(ui.sel, ui.prov); if (!ui.sel) return;
+    const id = ui.sel, pr = ui.prov, t = setTimeout(() => { if (!map) return; const q = pad(), [x, y] = map.screenOf(id, pr); if (x < q.left + 20 || x > innerWidth - q.right - 20 || y < q.top + 20 || y > innerHeight - q.bottom - 20) { if (pr) map.focusProvince(pr, q); else map.focus(id, q); } }, 60); // não deixar o país atrás do painel
     return () => clearTimeout(t);
-  }, [ready, ui.sel]);
+  }, [ready, ui.sel, ui.prov]);
   useEffect(() => { if (ready && ui.phase === 'play') map?.focus(g.s.player, pad()); }, [ready, ui.phase, g.s.seed]);
   return <div className="map" ref={el} tabIndex={0} role="application" aria-label="Mapa do mundo. Setas movem, mais e menos aproximam, Enter seleciona o país no centro. A lista de países oferece as mesmas ações." />;
 }

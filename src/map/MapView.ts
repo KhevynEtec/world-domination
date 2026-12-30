@@ -1,7 +1,7 @@
 // Compositor em Phaser 3: relevo, camada política (textura), rotas, aviões, fumaça e pulso.
 import Phaser from 'phaser';
 import { Camera, type Insets } from './camera';
-import { type Geo, WORLD, hit, loadDetail, loadGeo } from './geometry';
+import { type Geo, WORLD, hit, hitProvince, loadDetail, loadGeo, loadProvinces } from './geometry';
 import { COLORS, type MapModel, type MapWar } from './model';
 import { type Flags, PoliticalLayer } from './political';
 import flagIx from '../data/flags.json';
@@ -13,7 +13,7 @@ async function image(url: string): Promise<HTMLCanvasElement> {
   const blob = await r.blob(), im = await createImageBitmap(blob).catch(async () => { const i = new Image(); i.src = url; await i.decode(); return i; }); // bitmap: não contamina o canvas em iframe isolado
   const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0); return c;
 }
-export interface MapHandlers { onSelect(ids: string[]): void }
+export interface MapHandlers { onSelect(ids: string[], prov: string | null): void; parents: Record<string, string> } // parents: província -> território
 
 export class MapView {
   cam: Camera; private game!: Phaser.Game; private geo!: Geo; private pol!: PoliticalLayer;
@@ -21,7 +21,7 @@ export class MapView {
   private dpr = Math.min(2, window.devicePixelRatio || 1); private view = { x0: 0, y0: 0, scale: 1, w: 1, h: 1, css: 1 }; private dirty = true; private settle = 0; private model: MapModel | null = null;
   private ro: ResizeObserver; private puffs: { x: number; y: number; t: number; r: number }[] = []; private pulse = 0; stats = { redraw: 0, count: 0 };
   constructor(private el: HTMLElement, private h: MapHandlers, private base: string) {
-    this.cam = new Camera(el); this.cam.onChange = () => this.moved(); this.cam.onTap = (x, y) => this.h.onSelect(hit(this.geo, x, y, 20 / this.cam.z));
+    this.cam = new Camera(el); this.cam.onChange = () => this.moved(); this.cam.onTap = (x, y) => { const ids = hit(this.geo, x, y, 20 / this.cam.z), t = ids[0]; this.h.onSelect(ids, t && this.pol.showsProvinces(t, this.cam.z) ? hitProvince(this.geo, t, x, y) : null); };
     this.ro = new ResizeObserver(() => this.resize());
   }
   async load(progress: (p: number) => void) {
@@ -41,7 +41,8 @@ export class MapView {
     });
     this.game.canvas.setAttribute('aria-hidden', 'true');
     this.ro.observe(this.el); this.resize(); progress(1);
-    loadDetail(this.geo, this.base).then(() => { this.dirty = true; }).catch(() => { /* segue com o nível mundial */ });
+    loadDetail(this.geo, this.base).then(() => { this.dirty = true; }).catch(() => { /* segue com o nível mundial */ })
+      .then(() => loadProvinces(this.geo, this.base, this.h.parents)).then(() => { this.dirty = true; }).catch(() => { /* segue sem províncias */ });
   }
   private create(s: Phaser.Scene, relief: HTMLCanvasElement) {
     s.textures.addCanvas('relief', relief);
@@ -58,10 +59,11 @@ export class MapView {
     const r = this.geo.main.RUS; if (r) m.label = { ...m.label, RUS: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] }; // rótulo no centro, não em Moscou
     const was = new Map(this.model?.wars.map((w) => [w.id, w.bar])); this.grow = still.matches ? [] : m.wars.filter((w) => was.has(w.id) && Math.abs(was.get(w.id)! - w.bar) > 0.5).map((w) => ({ w, from: was.get(w.id)!, to: w.bar })); this.growT = performance.now();
     this.model = m; this.pol.setModel(m); for (const x of this.grow) x.w.bar = x.from; this.dirty = true; this.puffs = []; }
-  select(id: string | null) { if (this.model) { this.model.selected = id; this.dirty = true; this.pulse = 0; } }
+  select(id: string | null, prov: string | null = null) { if (this.model) { this.model.selected = id; this.model.provSel = prov; this.dirty = true; this.pulse = 0; } }
   focus(id: string, pad: Insets, instant = false) { const b = this.geo?.main[id]; if (b) this.cam.frame(b, pad, instant, 9); }
+  focusProvince(id: string, pad: Insets) { const b = this.geo?.prov?.geo.main[id]; if (b) this.cam.frame(b, pad, false, 7); }
   focusOwner(ids: string[], pad: Insets) { const bs = ids.map((i) => this.geo?.main[i]).filter(Boolean); if (bs.length) this.cam.frame([Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))], pad); }
-  screenOf(id: string): [number, number] { const b = this.geo.main[id]; return [((b[0] + b[2]) / 2 - this.cam.x) * this.cam.z + this.cam.w / 2, ((b[1] + b[3]) / 2 - this.cam.y) * this.cam.z + this.cam.h / 2]; }
+  screenOf(id: string, prov?: string | null): [number, number] { const b = (prov && this.geo.prov?.geo.main[prov]) || this.geo.main[id]; return [((b[0] + b[2]) / 2 - this.cam.x) * this.cam.z + this.cam.w / 2, ((b[1] + b[3]) / 2 - this.cam.y) * this.cam.z + this.cam.h / 2]; }
   private redraw() {
     const t0 = performance.now(), c = this.cam, M = 1.3, w = Math.min(4096, Math.round(c.w * this.dpr * M)), h = Math.min(4096, Math.round(c.h * this.dpr * M)), scale = c.z * this.dpr;
     if (this.tex.width !== w || this.tex.height !== h) { this.tex.setSize(w, h); this.img.setTexture('pol'); this.img.setSizeToFrame(this.tex.get()); }

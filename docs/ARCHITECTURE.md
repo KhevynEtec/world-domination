@@ -36,3 +36,6 @@ Painel em três alturas (`ui.size`: espiada, média, cheia). `next()` só abre o
 
 ## Desempenho medido (contêiner, sem GPU)
 Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de simulação na 0.2. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.
+
+## Províncias
+`src/core/provinces.ts` (ficha, por território) e `public/data/provinces.json` (formas, carregadas depois do mapa detalhado; sem elas o jogo segue). O mapa mostra as divisas quando o país passa de 210 px de largura e as recorta pelo contorno do país. A província tocada fica em `ui.prov`, fora da partida salva.

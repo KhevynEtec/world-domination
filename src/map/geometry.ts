@@ -6,7 +6,8 @@ export const WORLD = { w: P.width, h: P.height };
 type Obj = GeometryCollection;
 type Pt = [number, number];
 export interface Lod { topo: Topology; obj: Obj; paths: Record<string, Path2D> }
-export interface Geo { ids: string[]; lod: Lod[]; bbox: Record<string, [number, number, number, number]>; main: Record<string, [number, number, number, number]>; outline: Record<string, Pt[]> }
+export interface Geo { ids: string[]; lod: Lod[]; bbox: Record<string, [number, number, number, number]>; main: Record<string, [number, number, number, number]>; outline: Record<string, Pt[]>; prov?: ProvGeo }
+export interface ProvGeo { lod: Lod; geo: Geo; of: Record<string, string[]>; inner: Record<string, Path2D> } // inner: divisas internas de cada território
 
 function build(topo: Topology, geo?: Geo): Lod {
   const obj = (topo.objects as Record<string, Obj>).t, paths: Record<string, Path2D> = {};
@@ -33,6 +34,20 @@ export async function loadGeo(base: string): Promise<Geo> {
   return geo;
 }
 export async function loadDetail(geo: Geo, base: string) { geo.lod[1] = build(await json(base + 'data/detail.json')); }
+/** Divisas dos países grandes. `parent` diz a que território cada província pertence. */
+export async function loadProvinces(geo: Geo, base: string, parent: Record<string, string>) {
+  const g: Geo = { ids: [], lod: [], bbox: {}, main: {}, outline: {} }, lod = build(await json(base + 'data/provinces.json'), g), of: Record<string, string[]> = {}, inner: Record<string, Path2D> = {};
+  for (const id of g.ids) (of[parent[id]] ??= []).push(id);
+  for (const t in of) inner[t] = toPath(lines(lod, (a, b, c) => !c && parent[a] === t && parent[b] === t));
+  geo.prov = { lod, geo: g, of, inner };
+}
+/** Província do território t sob o ponto; perto da borda, a mais próxima. */
+export function hitProvince(geo: Geo, t: string, x: number, y: number): string | null {
+  const P = geo.prov, ids = P?.of[t]; if (!P || !ids) return null;
+  const inn = ids.find((id) => { const b = P.geo.bbox[id]; return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inside(P.lod.paths[id], x, y); }); if (inn) return inn;
+  let best: string | null = null, bd = 1e9; for (const id of ids) for (const p of P.geo.outline[id]) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = id; } }
+  return best;
+}
 
 export type Line = Pt[];
 /** Linhas entre territórios que satisfazem o filtro. No litoral, a === b. */

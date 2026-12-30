@@ -14,10 +14,10 @@ import type { Mode } from '../map/model';
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
 export type Panel = 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | null;
-export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean }
+export interface UI { phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
-  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, mode: 'estrategia', toast: null, ambiguous: null, busy: false, seenResult: false };
+  ui: UI = { phase: 'start', panel: null, size: 1, dep: null, act: null, recap: null, after: [], warned: -1, flash: null, sel: null, prov: null, mode: 'estrategia', toast: null, ambiguous: null, busy: false, seenResult: false };
   v = 0; mapV = 0; private subs = new Set<() => void>(); private timer = 0;
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snap = () => this.v;
@@ -40,16 +40,18 @@ class Store {
   fate() { const g = this.g, w = wonWars(g, g.s.player)[0]; if (!w) return; this.open('fate', null); focusMap(w.att === g.s.player ? w.def : w.att); }
   /** Leva a um país por sugestão; ao fechar, o mapa volta para casa. */
   visit(id: CountryId, act: string | null) { this.select(id, act); this.away = true; focusMap(id); }
-  close() { this.home(); this.set({ panel: null, sel: null, ambiguous: null }); }
+  close() { this.home(); this.set({ panel: null, sel: null, prov: null, ambiguous: null }); }
+  /** Destaca uma província do país aberto e leva o mapa até ela. */
+  province(id: string) { this.set({ prov: id, size: Math.min(1, this.ui.size) as 0 | 1 }); focusMap(id); }
   private away = false;
   private home() { if (this.away) { this.away = false; focusMap(this.g.s.player); } }
-  open(panel: Panel, sel?: CountryId | null) { if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
-  select(id: CountryId | null, act: string | null = null) { if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
+  open(panel: Panel, sel?: CountryId | null) { if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
+  select(id: CountryId | null, act: string | null = null, prov: string | null = null) { if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.prov = prov; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
   start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'estrategia' }); this.emit(true); }
   private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless }); this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }
   importText(txt: string) { try { this.adopt(parse(txt)); this.toast('Partida importada'); return true; } catch (e) { this.toast(e instanceof SyntaxError ? 'Texto inválido' : (e as Error).message, true); return false; } }
-  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'estrategia', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
+  quit() { Object.assign(this.ui, { phase: 'start', panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'estrategia', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
   next() {
     if (this.ui.busy) return; const g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
     if (had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }

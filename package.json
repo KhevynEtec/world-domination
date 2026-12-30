@@ -1,7 +1,7 @@
 {
   "name": "world-domination",
   "private": true,
-  "version": "0.4.8",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "test": "vitest run",
     "e2e": "node tests/e2e.cjs",
     "balance": "vite-node tools/balance.ts",
-    "data": "node tools/build-geo.mjs && node tools/build-countries.mjs && node tools/build-flags.mjs && python3 tools/build-images.py"
+    "data": "node tools/build-geo.mjs && node tools/build-provinces.mjs && node tools/build-countries.mjs && node tools/build-flags.mjs && python3 tools/build-images.py"
   },
   "dependencies": {
     "phaser": "3.90.0",

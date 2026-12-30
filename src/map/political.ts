@@ -14,6 +14,7 @@ function smooth(p: number[][], gap: number): number[][] {
   return q.map((_, i) => { const r = Math.min(4, i, q.length - 1 - i); let x = 0, y = 0; for (let k = i - r; k <= i + r; k++) { x += q[k][0]; y += q[k][1]; } return [x / (2 * r + 1), y / (2 * r + 1)]; });
 }
 
+const area = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]);
 export class PoliticalLayer {
   private cache: Cache = { model: null, borders: [], coast: [], halo: [], fronts: [] };
   private hatch: CanvasPattern | null = null; private depth: Record<number, number> = {}; private tmp = document.createElement('canvas');
@@ -75,6 +76,7 @@ export class PoliticalLayer {
     ctx.strokeStyle = 'rgba(5,10,16,.55)'; ctx.lineWidth = 2.2 * u; ctx.stroke(bd);
     ctx.strokeStyle = 'rgba(226,232,238,.42)'; ctx.lineWidth = 0.8 * u; ctx.stroke(bd);
     ctx.strokeStyle = 'rgba(190,206,220,.30)'; ctx.lineWidth = 0.7 * u; ctx.stroke(co);
+    this.provinces(ctx, v, m, L, ids, u);
     this.occupation(ctx, v, m, L, world);
     // halo dos blocos
     const cls = (id: string) => { const o = m.owner[id]; return o ? m.rel[o] : 'neutral'; };
@@ -105,6 +107,18 @@ export class PoliticalLayer {
       const l = m.marks[id], b = this.geo.main[id], x = (m.label[id][0] - v.x0) * S, y = (m.label[id][1] - v.y0) * S + ((b[3] - b[1]) * v.css > 26 ? 19 * px : 0), hw = l.length * R * 1.1;
       if (m.selected !== id && ((b[2] - b[0]) * v.css < 13 || done.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < R * 2.1))) continue; done.push([x, y, hw]);
       l.forEach((k, i) => { const cx = x + (i - (l.length - 1) / 2) * R * 2.15; ctx.fillStyle = 'rgba(8,16,26,.92)'; ctx.strokeStyle = k.c; ctx.lineWidth = 1.3 * px; ctx.beginPath(); ctx.arc(cx, y, R, 0, 7); ctx.fill(); ctx.stroke(); ctx.save(); ctx.translate(cx - R * 0.66, y - R * 0.66); ctx.scale((R * 1.32) / 24, (R * 1.32) / 24); ctx.fillStyle = k.c; ctx.fill((this.icons[k.p] ??= new Path2D(k.p)), 'evenodd'); ctx.restore(); });
+    }
+  }
+  /** Divisas aparecem quando o país ocupa boa parte da tela; recortadas pelo contorno dele. */
+  showsProvinces(id: string, css: number) { const b = this.geo.main[id]; return !!this.geo.prov?.of[id] && (b[2] - b[0]) * css > 210; }
+  private provinces(ctx: CanvasRenderingContext2D, v: View, m: MapModel, L: number, ids: string[], u: number) {
+    const P = this.geo.prov; if (!P) return;
+    for (const id of ids) {
+      const sel = m.provSel && m.prov[m.provSel]?.of === id ? m.provSel : null; if (!sel && !this.showsProvinces(id, v.css)) continue;
+      ctx.save(); ctx.clip(this.geo.lod[L].paths[id], 'evenodd');
+      if (this.showsProvinces(id, v.css)) { ctx.strokeStyle = 'rgba(5,10,16,.42)'; ctx.lineWidth = 2 * u; ctx.stroke(P.inner[id]); ctx.strokeStyle = 'rgba(240,244,248,.5)'; ctx.lineWidth = 0.7 * u; ctx.stroke(P.inner[id]); }
+      if (sel) { const p = P.lod.paths[sel]; ctx.fillStyle = 'rgba(255,255,255,.26)'; ctx.fill(p, 'evenodd'); ctx.strokeStyle = '#081420'; ctx.lineWidth = 4.4 * u; ctx.stroke(p); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2 * u; ctx.stroke(p); }
+      ctx.restore();
     }
   }
   private occupation(ctx: CanvasRenderingContext2D, v: View, m: MapModel, L: number, world: () => void) {
@@ -190,6 +204,15 @@ export class PoliticalLayer {
       boxes.push([x, y, hw, hh]); if (tiny && home) this.flag(ctx, id, x, y0, 14 * px);
       ctx.lineWidth = Math.max(2.4, fs * 0.15) * px; ctx.strokeStyle = 'rgba(5,9,15,.92)'; ctx.strokeText(s, x, y);
       ctx.fillStyle = !home ? 'rgba(255,255,255,.72)' : strong ? '#fff' : '#D5DBE0'; ctx.fillText(s, x, y);
+    }
+    // províncias: só onde o nome cabe, sem cobrir o do país
+    const P = this.geo.prov; if (!P) return;
+    for (const id of ids) if (this.showsProvinces(id, v.css)) for (const q of [...P.of[id]].sort((a, b) => +(b === m.provSel) - +(a === m.provSel) || area(P.geo.main[b]) - area(P.geo.main[a]))) {
+      const b = P.geo.main[q], n = m.prov[q], sel = q === m.provSel, x = (n.at[0] - v.x0) * S, y = (n.at[1] - v.y0) * S; if (x < 0 || y < 0 || x > v.w || y > v.h) continue;
+      const fs = sel ? 13 : Math.min(13, ((b[2] - b[0]) * v.css) / (n.name.length * 0.5), (b[3] - b[1]) * v.css * 0.5); if (fs < 10) continue;
+      ctx.font = `600 ${fs * px}px "Source Sans 3 Variable", system-ui, sans-serif`; const hw = ctx.measureText(n.name).width / 2 + 2 * px, hh = fs * px * 0.6;
+      if (!sel && boxes.some((k) => Math.abs(k[0] - x) < k[2] + hw && Math.abs(k[1] - y) < k[3] + hh)) continue; boxes.push([x, y, hw, hh]);
+      ctx.lineWidth = 2.6 * px; ctx.strokeStyle = 'rgba(5,9,15,.85)'; ctx.strokeText(n.name, x, y); ctx.fillStyle = sel ? '#fff' : '#E6EAEE'; ctx.fillText(n.name, x, y);
     }
   }
 }

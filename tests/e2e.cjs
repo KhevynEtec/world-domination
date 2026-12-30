@@ -76,7 +76,13 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     await p.evaluate(() => __store.open('mil')); await p.locator('.pal').first().scrollIntoViewIfNeeded(); await p.locator('.sheetb, .sheet').last().evaluate((e) => e.scrollTo(0, 0)); ok('aliados: lista na guerra', (await p.locator('.pal > li').count()) === 2 && await p.getByText('Luta com você').isVisible()); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + 'p3.png' }); await axe(p, 'aliados na guerra'); await layout(p, 'aliados na guerra');
     await p.evaluate(() => __store.act((g) => { g.s.infl['BRA>BOL'] = 88; })); await p.getByRole('button', { name: 'Chamar Bolívia' }).click(); ok('aliados: chamar depois', await p.evaluate(() => __store.g.s.wars.some((w) => w.attAllies.includes('BOL')))); ok('aliados: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
-  const T = [pals(), hint(), coal(), nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
+  const provs = async () => { // províncias: tocar no mapa, escolher na lista e desmarcar
+    const p = await open(390, 664, true); await p.evaluate(() => { __store.start('BRA'); __store.endTeach(); }); await p.waitForFunction(() => __map.geo.prov); await p.waitForTimeout(1200);
+    const [x, y] = await p.evaluate(() => __map.screenOf('BRA', 'BR-PA').map(Math.round)); await p.touchscreen.tap(x, y); await p.locator('.provnote').waitFor(); ok('províncias: toque mostra o Pará', (await p.locator('.provnote b').innerText()) === 'Pará'); await p.waitForTimeout(900); await axe(p, 'província'); await layout(p, 'província');
+    await p.locator('.provs summary').click(); ok('províncias: 27 na lista', (await p.locator('.provs .rowbtn').count()) === 27); await p.locator('.provs .rowbtn', { hasText: 'Minas Gerais' }).click(); ok('províncias: lista destaca no mapa', await p.evaluate(() => __map.model.provSel === 'BR-MG')); await p.waitForTimeout(900); await axe(p, 'lista de províncias'); await layout(p, 'lista de províncias');
+    await p.getByRole('button', { name: 'Fechar painel' }).click(); ok('províncias: fechar desmarca', await p.evaluate(() => !__store.ui.prov && !__map.model.provSel)); ok('províncias: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
+  };
+  const T = [provs(), pals(), hint(), coal(), nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
   for (const r of await Promise.allSettled(T)) if (r.status === 'rejected') ok('fluxo', false, String(r.reason).slice(0, 400));
   await b.close(); console.log(fails ? `${fails} falhas` : 'tudo certo'); process.exit(fails ? 1 : 0);
 })();
