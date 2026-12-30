@@ -79,6 +79,11 @@ Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. E
 ## Guerra por província
 Vale para invasões aos 9 países divididos (`src/military/occupation.ts`). O avanço da guerra, de 0 a 100, continua decidindo tudo (paz, rendição, perda de receita); as províncias dizem onde ele está. Cada uma pesa a raiz da sua área. A primeira cai na fronteira ou, por mar, no litoral; as outras, encostadas nas ocupadas, das mais próximas de quem invade para as mais distantes. O líder pode mirar uma província, e a frente anda na direção dela. Recuo devolve primeiro a última tomada, com folga de 30% do peso dela. A queda da capital tira 8 de estabilidade e soma 10 de cansaço, uma vez por guerra. Tomar província vira faixa no mapa, sem abrir o relatório.
 
+## Paz com divisão de províncias
+Com 20% de avanço ou rendição, o líder pode ficar com as províncias ocupadas (`src/military/cession.ts`): cada uma vai para ele, para um aliado que lutou ou volta ao país derrotado. A da capital sempre volta. "Dividir" dá metade da economia ao líder e o resto aos aliados. Quem recebe ganha ameaça conforme a economia tomada; aliado contemplado melhora a relação em 25, o esquecido piora em 12.
+A economia da província é uma **estimativa**: 90% pela população das cidades (Natural Earth), 10% pela área. Ela sai da economia do país de origem, então o total do mundo não aumenta; a guerra destrói 15%. Começa com 0% de integração. Jazidas, indústria militar e nível de recursos ficam com o país de origem. Uma revolta devolve a província; retomar a sua, em guerra com 20% de avanço, a reintegra na hora e serve de motivo de guerra. A IA pede até 35% da economia do vencido.
+Província só tem registro próprio (`s.t['BR-PR']`) enquanto o dono dela difere do dono do país de origem.
+
 ## Aliados na guerra
 Aliado de defesa com 80 ou mais de influência sua luta nas guerras que você declara (`canCall`, `declareWith` e `callAlly` em `src/military/war.ts`). Dá para escolher ao declarar ou chamar depois, no ataque e na defesa. Cada chamado gasta 10 de influência; o aliado entra com 35% da força, perde equipamento e cansa. Não vai quem tem aliança, pacto, trégua ou laço com o inimigo, já luta em 2 guerras, tem cansaço acima de 60 ou não alcança o alvo (vizinho seu por terra passa pelo seu território). Regra só do jogador: a IA ataca em grupo apenas em coalizões.
 

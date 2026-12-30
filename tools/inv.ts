@@ -1,4 +1,5 @@
 import { derive, type Game, atWar, treaty, warsOf, clientsOf, sideOf, key } from '../src/core/game';
+import { PROV } from '../src/core/provinces';
 import { IDS, TERRITORIES } from '../src/core/world';
 import { invest, buy, maxBuy } from '../src/economy/economy';
 import * as W from '../src/military/war';
@@ -11,6 +12,7 @@ export function check(g: Game, tag: string) {
   const fin = (x: any, p: string) => { if (typeof x === 'number') { if (!Number.isFinite(x)) hit('NaN/Inf', p); } else if (x && typeof x === 'object') for (const k in x) fin(x[k], p + '.' + k); };
   fin({ ...s, events: 0, rel: 0 }, 's'); for (const v of s.rel) if (!Number.isFinite(v)) hit('NaN rel', '');
   for (const t of TERRITORIES) { const o = s.t[t.id].owner; if (o && !s.c[o].alive) hit('território de país morto', t.id); if (s.t[t.id].integ < 0 || s.t[t.id].integ > 100) hit('integ', t.id); }
+  for (const t in s.t) if (PROV[t]) { const x = s.t[t], h = s.t[PROV[t].of]; if (!x.owner || !s.c[x.owner].alive) hit('província de país morto', t); if (x.owner === h.owner) hit('província não reunida', t); if (PROV[t].seat) hit('capital cedida', t); if (!(x.gdp > 0) || !(h.gdp > 0) || x.integ < 0 || x.integ > 100) hit('província inválida', t); if (!g.d.own[x.owner!].includes(t)) hit('província fora da lista', t); }
   const own: any = {}; for (const t of TERRITORIES) { const o = s.t[t.id].owner; if (o) own[o] = 1; }
   for (const id of IDS) { const c = s.c[id];
     if (c.alive && !own[id]) hit('vivo sem território', id); if (c.alive && s.t[id].owner !== id) hit('vivo sem território natal', id);
@@ -43,7 +45,7 @@ export function player(g: Game, r: () => number, war: number) {
   for (let i = 0; i < 12; i++) { const x = pick(); if (x === p || atWar(g, p, x)) continue; const k = r();
     act(() => k < .2 ? D.propose(g, 'trade', p, x) : k < .3 ? D.propose(g, 'nap', p, x) : k < .45 ? D.propose(g, 'ally', p, x) : k < .7 ? D.influence(g, p, x) : k < .8 ? invest(g, p, x) : k < .85 ? D.sanction(g, p, x) : k < .9 ? D.liftSanction(g, p, x) : D.gift(g, p, x)); }
   for (const x of clientsOf(g, p)) act(() => D.integrate(g, p, x));
-  for (const w of warsOf(g, p)) { if (!S.wars.includes(w)) continue; if (w.att === p || w.def === p) { for (const t of (['annex', 'liberate', 'vassal', 'reparation', 'white'] as const)) if (r() < 0.5 && !act(() => W.proposePeace(g, w, p, t))) break; if (S.wars.includes(w) && r() < 0.02 && (sideOf(w, p) === 'a' ? w.bar : -w.bar) < -15) act(() => W.surrender(g, w, p)); } else if (r() < 0.05) act(() => W.leaveWar(g, w, p)); }
+  for (const w of warsOf(g, p)) { if (!S.wars.includes(w)) continue; if (w.att === p || w.def === p) { for (const t of (['annex', 'cede', 'liberate', 'vassal', 'reparation', 'white'] as const)) if (r() < 0.5 && !act(() => W.proposePeace(g, w, p, t))) break; if (S.wars.includes(w) && r() < 0.02 && (sideOf(w, p) === 'a' ? w.bar : -w.bar) < -15) act(() => W.surrender(g, w, p)); } else if (r() < 0.05) act(() => W.leaveWar(g, w, p)); }
   if (r() < war) for (const x of g.d.adj[p].keys()) if (!W.canDeclare(g, p, x) && W.forecast(g, p, x).ratio > 1) { act(() => W.declareWith(g, p, x, W.readyAllies(g, p, x))); break; }
 }
 export const mul = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

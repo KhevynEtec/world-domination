@@ -4,7 +4,8 @@ import { startPrices } from '../economy/resources';
 import type { GameState } from '../core/types';
 import { NATION } from '../core/nations';
 import { FOCUS } from '../politics/focus';
-import { C, IDS, TERRITORIES, BASE_REL } from '../core/world';
+import { C, IDS, T, TERRITORIES, BASE_REL } from '../core/world';
+import { PROV, tidyProvinces } from '../core/provinces';
 const K = 'worlddom:'; export const SLOTS = ['1', '2', '3'];
 export interface Meta { seed?: number; slot: string; player: string; month: number; at: number }
 const MIGRATIONS: Record<number, (s: GameState) => GameState> = {
@@ -19,6 +20,8 @@ export function validate(x: unknown): GameState {
   if (!C[s.player] || !Array.isArray(s.rel) || s.rel.length !== BASE_REL.length || !Array.isArray(s.wars) || !Array.isArray(s.events) || !Array.isArray(s.treaties)) throw new Error('Partida danificada');
   for (const id of IDS) { const c = s.c?.[id]; if (!c || !Number.isFinite(c.treasury) || !Number.isFinite(c.stab)) throw new Error('Partida danificada'); }
   for (const t of TERRITORIES) if (!s.t?.[t.id] || !Number.isFinite(s.t[t.id].gdp)) throw new Error('Partida danificada');
+  for (const t in s.t) if (!T[t]) throw new Error('Partida danificada'); else if (PROV[t]) { const x = s.t[t]; if (!C[x.owner!] || !Number.isFinite(x.gdp) || !Number.isFinite(x.integ)) throw new Error('Partida danificada'); }
+  tidyProvinces(s);
   const obj = (v: unknown) => !!v && typeof v === 'object', bad = !Number.isInteger(s.month) || s.month < 0 || !Number.isFinite(s.rng) || ![s.offers, s.motives, s.projects, s.prices, s.hist].every(Array.isArray) || ![s.sanctions, s.infl, s.inflCd, s.invest].every(obj)
     || IDS.some((id) => { const c = s.c[id]; return !obj(c.army) || !Object.values(c.army).every(Number.isFinite) || !Array.isArray(c.queue) || !obj(c.budget) || (c.patron && !C[c.patron]); })
     || TERRITORIES.some((t) => { const o = s.t[t.id].owner; return o !== null && !C[o]; }) || s.wars.some((w) => !C[w.att] || !C[w.def] || !obj(w.orders)) || s.treaties.some((t) => !C[t.a] || !C[t.b]);

@@ -3,6 +3,7 @@ import { B, EQ } from '../core/balance';
 import { type Game, atWar, clientsOf, coastal, event, key, motive, popOf, rel, sanctioned, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import { EQS, type CountryId, type Eq } from '../core/types';
+import { PROV } from '../core/provinces';
 import { C } from '../core/world';
 import { depBonus, extraction } from './resources';
 import { armyCap, armyValue } from '../military/power';
@@ -83,7 +84,7 @@ export function ledger(g: Game, c: CountryId): Ledger {
   let occupation = 0;
   for (const t of g.d.own[c]) if (g.s.t[t].integ < 100) occupation += B.OCCUPATION * g.d.et[t] * (1 - g.s.t[t].integ / 100);
   const tax = taxOf(g, c), trade = tradeIncome(g, c), returns = investReturn(g, c);
-  const extra = g.d.own[c].filter((t) => t !== c && C[t]).length; // países conquistados
+  const extra = g.d.own[c].reduce((n, t) => n + (t === c ? 0 : C[t] ? 1 : PROV[t] ? 0.15 : 0), 0); // países conquistados; província pesa menos
   const admin = B.ADMIN * E * (1 + B.ADMIN_EXTRA * extra), up = upkeep(g, c);
   const invest = s.budget.inv * B.BUDGET_STEP * E, social = s.budget.soc * B.BUDGET_STEP * E, diplo = s.budget.dip * (0.4 + B.DIPLO_STEP * E);
   const ore = extraction(g, c) * (1 - warDamage(g, c)), debt = Math.max(0, -s.treasury), revenue = tax + ore + trade + returns + Math.max(0, tribute);

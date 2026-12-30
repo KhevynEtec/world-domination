@@ -7,6 +7,7 @@ export interface MapModel {
   fill: Record<string, [color: string, alpha: number]>; // por dono, já resolvido para o modo
   flag: Record<string, string>; // bandeira trocada: país ou território -> nação
   marks: Record<string, { p: string; c: string }[]>; // ícones de jazida por território
+  ceded: Record<string, string>; // província -> novo dono, só as que mudaram
   prov: Record<string, { of: string; name: string; at: [number, number] }>; provSel: string | null; // províncias dos países grandes
   wars: MapWar[]; selected: string | null; weight: Record<string, number>;
 }

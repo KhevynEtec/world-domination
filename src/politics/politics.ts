@@ -5,6 +5,7 @@ import { deficit, dependence, investCost, sanctionWeight, slots, tradeValue, led
 import { type Game, alliesOf, atWar, clientsOf, enemiesOf, event, key, motive, popOf, refresh, rel, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import type { CountryId, Factor, OfferType, Profile, Treaty, TreatyType, Verdict } from '../core/types';
+import { tidyProvinces } from '../core/provinces';
 import { C, baseFactors, BASE_REL, N, name, pairIx } from '../core/world';
 import { power } from '../military/power';
 
@@ -192,6 +193,7 @@ export function absorb(g: Game, a: CountryId, b: CountryId, integ: number) {
   for (const m of [s.sanctions, s.infl, s.inflCd, s.invest]) for (const k in m) if (k.startsWith(b + '>') || k.slice(4, 7) === b) delete m[k];
   for (const w of s.wars) { w.attAllies = w.attAllies.filter((x) => x !== b); w.defAllies = w.defAllies.filter((x) => x !== b); }
   s.wars = s.wars.filter((w) => w.att !== b && w.def !== b);
+  tidyProvinces(s);
   s.offers = s.offers.filter((x) => x.from !== b);
   for (const c of g.d.alive) if (s.c[c].patron === b) { s.c[c].patron = null; s.c[c].bond = null; }
   refresh(g);

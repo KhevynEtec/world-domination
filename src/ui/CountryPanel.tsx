@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { B, PROFILE, RES_NAMES } from '../core/balance';
-import { type Game, alliesOf, atWar, clientsOf, key, rel, sideOf, treaty } from '../core/game';
+import { type Game, alliesOf, atWar, clientsOf, key, rel, sideOf, sizeOf, treaty } from '../core/game';
 import { difficulty } from '../core/newgame';
 import { ao, o as art } from '../core/text';
 import type { CountryId, Factor } from '../core/types';
@@ -41,7 +41,7 @@ export function Profile({ id, g }: { id: CountryId; g: Game }) {
     <dl className="stats">
       <Stat k={started ? 'PIB (simulado)' : 'PIB'} v={usd(g.d.gdp[id] && started ? g.d.gdp[id] : c.gdp[0])} sub={started ? `início: ${usd(c.gdp[0])}` : `${SRC[c.gdp[2]]}, ${c.gdp[1]}`} />
       <Stat k="População" v={people(c.pop[0])} sub={`${SRC[c.pop[2]]}, ${c.pop[1]}`} />
-      <Stat k="Território" v={`${nf(c.km2)} km²`} sub={`área calculada${g.d.own[id].length > 1 ? `, ${g.d.own[id].length} territórios` : ''}`} />
+      <Stat k="Território" v={`${nf(sizeOf(g, id, 'km2'))} km²`} sub={`área calculada${g.d.own[id].length > 1 ? `, mais ${g.d.own[id].length - 1} ${g.d.own[id].length === 2 ? 'território' : 'territórios'}` : ''}`} />
       <Stat k="Capital" v={c.capital} sub={c.cont === 'North America' || c.cont === 'South America' ? 'Américas' : { Europe: 'Europa', Asia: 'Ásia', Africa: 'África', Oceania: 'Oceania' }[c.cont]} />
       <Stat k="Poder econômico" v={nf(g.d.e[id])} sub={`${rk}º do mundo`} /><Stat k="Força militar" v={nf(power(g, id))} sub={`${pw}º do mundo`} />
       <Stat k="Estabilidade" v={`${nf(s.stab)}/100`} tone={s.stab < 40 ? 'bad' : undefined} /><Stat k="Votos mundiais" v={D.votes(g, id)} sub={`perfil ${PROFILE[s.profile].name.toLowerCase()}`} />

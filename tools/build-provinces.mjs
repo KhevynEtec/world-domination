@@ -28,8 +28,11 @@ for (const p of list) {
   p.geo = { type: 'MultiPolygon', coordinates: p.ps }; const [[x0, y0], [x1, y1]] = geoBounds(p.geo);
   const inn = places.filter((c) => { const [x, y] = c.geometry.coordinates; return c.properties.ADM0_A3 === p.of && y >= y0 && y <= y1 && (x0 > x1 || (x >= x0 && x <= x1)) && geoContains(p.geo, [x, y]); }).sort((a, b) => b.properties.POP_MAX - a.properties.POP_MAX);
   const cap = inn.find((c) => /^Admin-[01] (region )?capital/.test(c.properties.FEATURECLA)) ?? inn[0]; p.cap = PROV_CAPS[p.id] ?? cap?.properties.NAME_PT ?? cap?.properties.NAME ?? null; p.capOk = !!cap && cap !== inn[0] || /capital/.test(cap?.properties.FEATURECLA ?? '');
+  p.urb = inn.reduce((s, c) => s + Math.max(0, c.properties.POP_MAX), 0);
   p.km2 = Math.round(geoArea(p.geo) * 6371.0088 ** 2);
 }
+// peso econômico (estimativa): 90% pela população das cidades do Natural Earth, 10% pela área; em milésimos, soma 1000 por país
+for (const of of new Set(list.map((p) => p.of))) { const l = list.filter((p) => p.of === of), U = l.reduce((s, p) => s + p.urb, 0), K = l.reduce((s, p) => s + p.km2, 0); for (const p of l) p.eco = Math.max(0.5, +((900 * p.urb) / U + (100 * p.km2) / K).toFixed(1)); }
 // a soma das províncias tem de bater com a área do país no mapa
 const land = Object.fromEntries(read('src/data/territories.json').map((t) => [t.id, t.km2]));
 for (const of of new Set(list.map((p) => p.of))) { const k = list.filter((p) => p.of === of).reduce((s, p) => s + p.km2, 0) / land[of]; if (Math.abs(k - 1) > 0.02) throw new Error(`área de ${of}: ${(k * 100).toFixed(1)}%`); }
@@ -61,6 +64,6 @@ list.forEach((p, i) => {
 list.forEach((p, i) => { if (!p.nb.length) list.forEach((q, j) => { if (i !== j && q.of === p.of && near(rim[i], rim[j]).reduce((a, b) => Math.min(a, b), 1e4) < 25) { p.nb.push(q.id); q.nb.push(p.id); } }); });
 for (const e of edges) for (const [a, b] of [[e[0], e[1]], [e[1], e[0]]]) { const l = list.filter((p) => p.of === a); if (l.length && !l.some((p) => p.out.includes(b))) console.log('fronteira sem província', a, b, Math.min(...l.map((p) => p.gap[b]))); }
 for (const of of new Set(list.map((p) => p.of))) if (list.filter((p) => p.of === of && p.seat).length !== 1) throw new Error('capital nacional: ' + of);
-fs.writeFileSync('src/data/provinces.json', '[\n' + list.map((p) => JSON.stringify({ id: p.id, of: p.of, name: p.name, cap: p.cap, km2: p.km2, at: wrap(p.at), nb: p.nb, out: p.out, ...(p.sea ? { sea: 1 } : {}), ...(p.seat ? { seat: 1 } : {}) })).join(',\n') + '\n]\n');
+fs.writeFileSync('src/data/provinces.json', '[\n' + list.map((p) => JSON.stringify({ id: p.id, of: p.of, name: p.name, cap: p.cap, km2: p.km2, eco: p.eco, at: wrap(p.at), nb: p.nb, out: p.out, ...(p.sea ? { sea: 1 } : {}), ...(p.seat ? { seat: 1 } : {}) })).join(',\n') + '\n]\n');
 if (process.argv.includes('-v')) for (const of of new Set(list.map((p) => p.of))) console.log(`\n${of}: ` + list.filter((p) => p.of === of).map((p) => `${p.name} (${p.cap}${p.capOk ? '' : '?'}, ${p.km2})`).join('; '));
 console.log('províncias', list.length, 'sem cidade', list.filter((p) => !p.cap).map((p) => p.id).join());

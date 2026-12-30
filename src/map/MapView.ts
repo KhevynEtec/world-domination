@@ -1,7 +1,7 @@
 // Compositor em Phaser 3: relevo, camada política (textura), rotas, aviões, fumaça e pulso.
 import Phaser from 'phaser';
 import { Camera, type Insets } from './camera';
-import { type Geo, WORLD, hit, hitProvince, loadDetail, loadGeo, loadProvinces } from './geometry';
+import { type Geo, WORLD, hit, loadDetail, loadGeo, loadProvinces } from './geometry';
 import { COLORS, type MapModel, type MapWar } from './model';
 import { type Flags, PoliticalLayer } from './political';
 import flagIx from '../data/flags.json';
@@ -21,7 +21,7 @@ export class MapView {
   private dpr = Math.min(2, window.devicePixelRatio || 1); private view = { x0: 0, y0: 0, scale: 1, w: 1, h: 1, css: 1 }; private dirty = true; private settle = 0; private model: MapModel | null = null;
   private ro: ResizeObserver; private puffs: { x: number; y: number; t: number; r: number }[] = []; private pulse = 0; stats = { redraw: 0, count: 0 };
   constructor(private el: HTMLElement, private h: MapHandlers, private base: string) {
-    this.cam = new Camera(el); this.cam.onChange = () => this.moved(); this.cam.onTap = (x, y) => { const ids = hit(this.geo, x, y, 20 / this.cam.z), t = ids[0]; this.h.onSelect(ids, t && this.pol.showsProvinces(t, this.cam.z) ? hitProvince(this.geo, t, x, y) : null); };
+    this.cam = new Camera(el); this.cam.onChange = () => this.moved(); this.cam.onTap = (x, y) => { const ids = hit(this.geo, x, y, 20 / this.cam.z), t = ids[0]; this.h.onSelect(ids, t ? this.pol.tapped(t, x, y, this.cam.z) : null); };
     this.ro = new ResizeObserver(() => this.resize());
   }
   async load(progress: (p: number) => void) {

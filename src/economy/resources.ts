@@ -1,11 +1,10 @@
 // Recursos naturais: exploração por níveis, prospecção e preços mundiais. As jazidas pertencem ao território, não ao dono.
 import { B } from '../core/balance';
 import { DEP, DEPS, type Dep, LEVEL0, RICH0 } from '../core/deposits';
-import { type Game, event, warsOf } from '../core/game';
+import { type Game, event, sizeOf, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { de, em } from '../core/text';
 import type { CountryId, GameState, TerritoryId } from '../core/types';
-import { T } from '../core/world';
 
 export const rich = (g: Game, t: TerritoryId, d: Dep) => Math.min(3, (RICH0[t]?.[d] ?? 0) + (g.s.t[t].found?.[d] ?? 0));
 export const level = (g: Game, t: TerritoryId, d: Dep) => (LEVEL0[t]?.[d] ?? 0) + (g.s.t[t].ex?.[d] ?? 0);
@@ -50,11 +49,11 @@ export function exploit(g: Game, c: CountryId, t: TerritoryId, d: Dep): string |
   g.s.c[c].treasury -= exploitCost(x); g.s.projects.push({ c, t, d, end: g.s.month + exploitMonths(x) }); return null;
 }
 export const prospectCost = (g: Game, c: CountryId) => 6 + 0.05 * g.d.e[c];
-export const prospectChance = (g: Game, c: CountryId) => clamp(0.12 + Math.log10(Math.max(1, g.d.own[c].reduce((a, t) => a + T[t].km2, 0) / 1e4)) * 0.16, 0.08, 0.6);
+export const prospectChance = (g: Game, c: CountryId) => clamp(0.12 + Math.log10(Math.max(1, g.d.own[c].reduce((a, t) => a + sizeOf(g, t, 'km2'), 0) / 1e4)) * 0.16, 0.08, 0.6);
 export function canProspect(g: Game, c: CountryId): string | null {
   const s = g.s.c[c];
   if (projects(g, c).some((p) => !p.d)) return 'Busca em andamento';
-  if (g.d.own[c].reduce((a, t) => a + T[t].km2, 0) < 2000) return 'Território pequeno demais para procurar jazidas';
+  if (g.d.own[c].reduce((a, t) => a + sizeOf(g, t, 'km2'), 0) < 2000) return 'Território pequeno demais para procurar jazidas';
   if ((s.finds ?? 0) >= B.DEP_FINDS) return 'O subsolo já foi todo mapeado';
   if (s.insolv > 0) return 'Contas em crise';
   if (freeCrews(g, c) < 1) return 'Todas as equipes estão ocupadas';

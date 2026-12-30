@@ -3,6 +3,7 @@ import countriesJson from '../data/countries.json';
 import territoriesJson from '../data/territories.json';
 import edgesJson from '../data/edges.json';
 import dip from '../data/diplomacy.json';
+import { PROVINCES } from './provinces';
 import type { CountryDef, CountryId, EdgeKind, TerritoryDef, TerritoryId } from './types';
 
 export const COUNTRIES = countriesJson as unknown as CountryDef[];
@@ -10,6 +11,8 @@ export const TERRITORIES = territoriesJson as unknown as TerritoryDef[];
 export const IDS: CountryId[] = COUNTRIES.map((c) => c.id).sort();
 export const C: Record<CountryId, CountryDef> = Object.fromEntries(COUNTRIES.map((c) => [c.id, c]));
 export const T: Record<TerritoryId, TerritoryDef> = Object.fromEntries(TERRITORIES.map((t) => [t.id, t]));
+// províncias só contam como território quando cedidas; aqui ficam nome, área e população estimada
+for (const p of PROVINCES) T[p.id] = { id: p.id, owner: p.of, name: p.name, label: p.at, cap: p.at, km2: p.km2, coastal: !!p.sea, gdp: 0, pop: (T[p.of].pop * p.eco) / 1000 };
 export const EDGES = edgesJson as [TerritoryId, TerritoryId, EdgeKind, number][];
 export const SUGGESTED = dip.suggested as CountryId[];
 export const START_ALLIES = dip.allies as [CountryId, CountryId][];

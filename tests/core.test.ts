@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PROV, PROVINCES, PROVS_OF } from '../src/core/provinces';
+import { PROV, PROVINCES, PROVS_OF, moveProvince } from '../src/core/provinces';
+import { badSplit, claimable, cost, fairSplit, modestSplit, worth } from '../src/military/cession';
 import { occupation, occupy, setAim } from '../src/military/occupation';
 import { derive, type Game, atWar, key, motive, rel, treaty } from '../src/core/game';
 import { newGame } from '../src/core/newgame';
@@ -8,7 +9,7 @@ import { C, IDS, TERRITORIES } from '../src/core/world';
 import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
 import { answerOffer } from '../src/ai/ai';
 import { canExploit, exploit, exploitMonths, level, sites } from '../src/economy/resources';
-import { callAlly, canCall, declareWith, readyAllies, sideForces, canDeclare, declareWar, forecast, joinWar, proposePeace, surrender, termVerdict } from '../src/military/war';
+import { applyTerm, callAlly, canCall, canTerm, declareWith, readyAllies, sideForces, canDeclare, declareWar, forecast, joinWar, justification, proposePeace, surrender, termVerdict } from '../src/military/war';
 import { mark, outcomes, pace, preview, refusal, stand, surrenderPreview, won } from '../src/military/ending';
 import { NATION, NATIONS } from '../src/core/nations';
 import { flagOf, name } from '../src/core/world';
@@ -218,4 +219,31 @@ describe('guerra por província', () => {
     expect(parse(serialize(g.s)).wars.at(-1)!.held).toEqual(h);
   });
   it('desembarque começa pelo litoral', () => { const { w, to } = war('USA', 'BRA'); expect(w.kind).toBe('sea'); expect(PROV[to(10)[0]].sea).toBe(1); });
+});
+
+describe('paz com divisão de províncias', () => {
+  const won = (me: string, foe: string, bar: number, pals: string[] = []) => { const g = newGame(me, 1); g.s.treaties = g.s.treaties.filter((x) => x.t === 'trade'); expect(declareWar(g, me, foe)).toBeNull(); const w = g.s.wars.find((x) => x.att === me)!; w.defAllies = []; w.attAllies = pals; for (const p of pals) w.orders[p] = { pct: 35, stance: 'atacar' }; g.d = derive(g.s); w.bar = bar; if (bar >= 100) w.capit = 1; occupy(g, w); return { g, w }; };
+  it('divide com o aliado, a capital volta e a economia do mundo não infla', () => {
+    const { g, w } = won('ARG', 'BRA', 100, ['PRY']), ids = claimable(g, w, 'ARG'); expect(ids).toHaveLength(26); expect(ids).not.toContain('BR-DF');
+    const e = g.d.et.BRA, gdp = g.s.t.BRA.gdp, sp = { 'BR-PR': 'ARG', 'BR-RS': 'ARG', 'BR-MS': 'PRY' }; expect(badSplit(g, w, 'ARG', { 'BR-DF': 'ARG' })).toBeTruthy(); expect(badSplit(g, w, 'ARG', { 'BR-PR': 'USA' })).toBeTruthy(); expect(badSplit(g, w, 'ARG', {})).toBeTruthy();
+    const tw = g.s.c.ARG.threat, tp = g.s.c.PRY.threat; expect(proposePeace(g, w, 'ARG', 'cede', sp)).toBeNull(); g.d = derive(g.s);
+    expect(g.d.own.ARG).toEqual(expect.arrayContaining(['ARG', 'BR-PR', 'BR-RS'])); expect(g.d.own.PRY).toContain('BR-MS'); expect(g.s.c.BRA.alive).toBe(true); expect(g.s.wars).toHaveLength(0);
+    const parts = ['BRA', 'BR-PR', 'BR-RS', 'BR-MS']; expect(parts.reduce((a, x) => a + g.s.t[x].gdp, 0)).toBeLessThan(gdp); expect(parts.reduce((a, x) => a + g.d.et[x], 0)).toBeLessThanOrEqual(e); expect(g.d.et.BRA).toBeGreaterThan(e * 0.8);
+    expect(g.s.c.ARG.threat).toBeGreaterThan(tw); expect(g.s.c.PRY.threat).toBeGreaterThan(tp); expect(g.d.adj.PRY.get('BRA')).toBe('land'); expect(g.d.adj.ARG.get('PRY')).toBe('land'); expect(g.d.adj.BRA.has('URY')).toBe(g.s.t['BR-RS'].owner === 'BRA' || g.d.adj.BRA.get('URY') === 'sea');
+    const h = parse(serialize(g.s)); expect(h.t['BR-PR'].owner).toBe('ARG'); for (let i = 0; i < 12; i++) advance(g); expect(g.s.t['BR-PR']?.integ ?? 100).toBeGreaterThan(0);
+  });
+  it('recupera o que era seu, e anexar o país reúne tudo', () => {
+    const { g, w } = won('BRA', 'ARG', 30); moveProvince(g.s, 'BR-PR', 'ARG'); g.d = derive(g.s); expect(claimable(g, w, 'BRA')).toEqual(['BR-PR']); const gdp = g.s.t.BRA.gdp; applyTerm(g, w, 'BRA', 'cede'); expect(g.s.t['BR-PR']).toBeUndefined(); expect(g.s.t.BRA.gdp).toBeGreaterThan(gdp); expect(g.s.t.BRA.integ).toBe(100);
+    const x = won('ARG', 'BRA', 100); moveProvince(x.g.s, 'BR-SC', 'ARG'); moveProvince(x.g.s, 'BR-SP', 'PRY'); x.g.d = derive(x.g.s); applyTerm(x.g, x.w, 'ARG', 'annex'); expect(x.g.s.t['BR-SC']).toBeUndefined(); expect(x.g.s.t['BR-SP'].owner).toBe('PRY'); expect(x.g.d.own.ARG).toContain('BRA');
+  });
+  it('divisão pronta reparte por economia; prever não altera; o desfecho conta quem ficou com o quê', () => {
+    const { g, w } = won('ARG', 'BRA', 100, ['PRY', 'URY']), sp = fairSplit(g, w, 'ARG'); expect(new Set(Object.values(sp)).size).toBe(3); const mine = Object.keys(sp).filter((x) => sp[x] === 'ARG').reduce((a, x) => a + worth(g, x), 0), all = Object.keys(sp).reduce((a, x) => a + worth(g, x), 0); expect(mine / all).toBeGreaterThan(0.4); expect(mine / all).toBeLessThan(0.6);
+    const s0 = serialize(g.s), m = mark(g); preview(g, w, 'ARG', 'cede', 'ARG', sp); expect(serialize(g.s)).toBe(s0); applyTerm(g, w, 'ARG', 'cede', { 'BR-PR': 'ARG', 'BR-SC': 'URY' }); g.d = derive(g.s); const o = outcomes(g, m)[0]; expect(o.kind).toBe('cede'); expect(o.moved.map((x) => x.id + x.to).sort()).toEqual(['BR-PRARG', 'BR-SCURY']);
+    expect(rel(g, 'ARG', 'URY')).toBeGreaterThan(rel(g, 'ARG', 'PRY'));
+  });
+  it('perder províncias tem desfecho próprio, e a IA pede no máximo parte da economia', () => {
+    const { g, w } = won('ARG', 'BRA', 100); g.s.player = 'BRA'; const sp = modestSplit(g, w, 'ARG'); expect(Object.keys(sp).length).toBeGreaterThan(0); expect(cost(g, 'BRA', Object.keys(sp))).toBeLessThanOrEqual(0.35);
+    const m = mark(g); applyTerm(g, w, 'ARG', 'cede', sp); g.d = derive(g.s); const o = outcomes(g, m)[0]; expect(o.kind).toBe('lostCede'); expect(o.moved).toHaveLength(Object.keys(sp).length); expect(justification(g, 'BRA', 'ARG')).toBeTruthy();
+  });
+  it('país sem divisão ou frente rasa não oferece a opção', () => { const a = won('BRA', 'URY', 100); expect(canTerm(a.g, a.w, 'BRA', 'cede')).toMatch(/não tem províncias/); const b = won('ARG', 'BRA', 10); expect(canTerm(b.g, b.w, 'ARG', 'cede')).toMatch(/20%/); });
 });

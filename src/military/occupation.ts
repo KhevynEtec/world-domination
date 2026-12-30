@@ -15,8 +15,8 @@ const far = (a: number[], b: number[]) => { const dx = Math.abs(a[0] - b[0]); re
 export const invaded = (w: War): CountryId => (w.bar >= 0 ? w.def : w.att);
 export const invader = (w: War): CountryId => (w.bar >= 0 ? w.att : w.def);
 /** Províncias em disputa, ou null se o país invadido não tem divisão. */
-export const arena = (g: Game, w: War): Province[] | null => { const c = invaded(w); return PROVS_OF[c] && g.s.t[c].owner === c ? PROVS_OF[c] : null; };
-export const heldOf = (g: Game, w: War): string[] => { const c = invaded(w); return arena(g, w) ? (w.held ?? []).filter((x) => PROV[x]?.of === c) : []; };
+export const arena = (g: Game, w: War): Province[] | null => { const c = invaded(w); return PROVS_OF[c] && g.s.t[c].owner === c ? PROVS_OF[c].filter((p) => !g.s.t[p.id]) : null; };
+export const heldOf = (g: Game, w: War): string[] => { const c = invaded(w); return arena(g, w) ? (w.held ?? []).filter((x) => PROV[x]?.of === c && !g.s.t[x]) : []; };
 
 /** Passos por terra de cada província até o alvo. */
 function steps(goal: string): Map<string, number> {
@@ -31,7 +31,7 @@ export function nextProvince(g: Game, w: War, held = heldOf(g, w)): Province | n
   const by = invader(w), from = CAP[by], mine = (c: CountryId) => (t: string) => g.s.t[t]?.owner === c;
   let open = rest.filter((p) => p.nb.some((n) => has.has(n)));
   if (!open.length && !held.length) {
-    if (w.kind === 'land') { open = rest.filter((p) => p.out.some(mine(by))); if (!open.length) open = rest.filter((p) => clientsOf(g, by).some((c) => p.out.some(mine(c)))); }
+    if (w.kind === 'land') { open = rest.filter((p) => p.out.some(mine(by)) || p.nb.some((n) => g.s.t[n]?.owner === by)); if (!open.length) open = rest.filter((p) => clientsOf(g, by).some((c) => p.out.some(mine(c)))); }
     if (!open.length) open = rest.filter((p) => p.sea);
   }
   if (!open.length) open = rest; // ilhas: desembarque na mais próxima
@@ -48,7 +48,7 @@ export function occupation(g: Game, w: War): Front | null {
 export function canAim(g: Game, w: War, by: CountryId, id: string): string | null {
   const q = PROV[id], foe = w.att === by ? w.def : w.def === by ? w.att : null;
   if (!foe) return 'Só o líder da guerra escolhe o alvo';
-  if (!q || q.of !== foe || g.s.t[foe].owner !== foe) return 'Não é província do inimigo';
+  if (!q || q.of !== foe || g.s.t[foe].owner !== foe || g.s.t[id]) return 'Não é província do inimigo';
   if (invaded(w) === foe && w.held?.includes(id)) return 'Já está ocupada';
   return null;
 }

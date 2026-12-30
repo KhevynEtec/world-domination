@@ -42,7 +42,7 @@ function MapHost({ onState }: { onState: (s: { p: number; err?: string }) => voi
       try {
         const { MapView: M } = await import('../map/MapView'); if (dead || !el.current) return;
         const m = new M(el.current, { parents: Object.fromEntries(PROVINCES.map((q) => [q.id, q.of])), onSelect: (ids, prov) => {
-          const t = ids.filter((i) => store.g.s.t[i]?.owner), owners = [...new Set(t.map((i) => store.g.s.t[i].owner!))];
+          const t = ids.filter((i) => store.g.s.t[i]?.owner), owners = [...new Set(t.map((i) => store.g.s.t[i].owner!))], got = prov ? store.g.s.t[prov]?.owner : null; if (got) { store.select(got, null, prov); return; }
           if (owners.length > 1) store.set({ ambiguous: owners }); else store.select(owners[0] ?? null, null, prov);
         } }, import.meta.env.BASE_URL);
         await m.load((p) => onState({ p })); if (dead) { m.destroy(); return; } map = m; setReady(true); const w = wide() ? { top: 0, bottom: 0, right: 0, left: document.querySelector('section.start')?.getBoundingClientRect().width ?? 0 } : { top: 0, left: 0, right: 0, bottom: innerHeight * 0.62 }; m.cam.frame([1500, 520, 2900, 1500], w, true);

@@ -8,6 +8,8 @@ import { best } from '../core/victory';
 import { EQS, type CountryId, type Offer, type OfferType, type Profile } from '../core/types';
 import { C, IX, name } from '../core/world';
 import { canInvest, buy, deficit, invest, investCost, ledger, quote, slots, tradeValue, unitCost } from '../economy/economy';
+import { PROV } from '../core/provinces';
+import { claimable, modestSplit } from '../military/cession';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, justification, leaveWar, termVerdict, type Term } from '../military/war';
 import { power } from '../military/power';
 import { canInfluence, canIntegrate, canPropose, canSanction, blocked, infl, inflCost, influence, integrate, liftSanction, propose, breakTreaty, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
@@ -86,8 +88,9 @@ function manageWars(g: Game, c: CountryId) {
     const surrendered = side === 'a' ? w.capit === 1 : w.capit === -1;
     if (surrendered || mine >= 85) { // vencedor escolhe os termos conforme o perfil
       const small = g.d.e[foe] < g.d.e[c] * 0.6, danger = x.threat > 45;
-      const order: Term[] = foe === s.player ? ['vassal', 'reparation'] : x.profile === 'exp' && small && !danger ? ['annex', 'vassal', 'reparation'] : ['vassal', 'reparation'];
-      for (const t of order) if (!canTerm(g, w, c, t) && (surrendered || termVerdict(g, w, c, t).score >= 0)) { applyTerm(g, w, c, t); break; }
+      const mineBack = claimable(g, w, c).some((x) => PROV[x].of === c), sp = modestSplit(g, w, c), wants = Object.keys(sp).length > 0 && (mineBack || (x.profile === 'exp' && !danger && (foe === s.player || !small)));
+      const order: Term[] = wants ? ['cede', 'vassal', 'reparation'] : foe === s.player ? ['vassal', 'reparation'] : x.profile === 'exp' && small && !danger ? ['annex', 'vassal', 'reparation'] : ['vassal', 'reparation'];
+      for (const t of order) if (!canTerm(g, w, c, t) && (surrendered || termVerdict(g, w, c, t, sp).score >= 0)) { applyTerm(g, w, c, t, sp); break; }
       if (s.wars.includes(w) && surrendered) applyTerm(g, w, c, 'reparation');
       continue;
     }

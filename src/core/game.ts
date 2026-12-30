@@ -2,6 +2,7 @@
 import { B } from './balance';
 import type { CountryId, EventKind, GameState, TerritoryId, Treaty, TreatyType, War } from './types';
 import { NATION } from './nations';
+import { PROV, PROVS_OF, cededOf } from './provinces';
 import { C, EDGES, IDS, T, TERRITORIES, pairIx, setAliases } from './world';
 
 export interface Derived {
@@ -19,11 +20,12 @@ export function derive(s: GameState): Derived {
   const e: Record<string, number> = {}, et: Record<string, number> = {}, gdp: Record<string, number> = {};
   const own: Record<string, string[]> = {}, adj: Derived['adj'] = {}, trade: Derived['trade'] = {};
   for (const id of IDS) { e[id] = 0; gdp[id] = 0; own[id] = []; adj[id] = new Map(); trade[id] = []; }
+  const cut = Object.keys(s.t).filter((t) => PROV[t]), split = new Set(cut.map((t) => PROV[t].of));
   for (const o of IDS) {
-    let sum = 0;
-    for (const t of ORIGIN[o]) sum += s.t[t].gdp;
+    let sum = 0; const parts = split.size ? ORIGIN[o].flatMap((t) => (split.has(t) ? [t, ...cededOf(s, t).map((p) => p.id)] : [t])) : ORIGIN[o];
+    for (const t of parts) sum += s.t[t].gdp;
     const E = B.E_K * Math.sqrt(sum); // calculado na origem e rateado: dividir em províncias não infla o total
-    for (const t of ORIGIN[o]) {
+    for (const t of parts) {
       const st = s.t[t], share = (E * st.gdp) / sum;
       et[t] = share;
       if (!st.owner) continue;
@@ -31,11 +33,16 @@ export function derive(s: GameState): Derived {
       gdp[st.owner] += st.gdp; own[st.owner].push(t);
     }
   }
+  const touch = (x: string | null, y: string | null, kind: 'land' | 'sea') => { if (x && y && x !== y && adj[x].get(y) !== 'land') { adj[x].set(y, kind); adj[y].set(x, kind); } };
+  /** Toda a divisa de a com b foi cedida. */
+  const lost = (a: string, b: string) => { if (!split.has(a)) return false; const l = PROVS_OF[a].filter((p) => p.out.includes(b)); return l.length > 0 && l.every((p) => s.t[p.id]); };
   for (const [a, b, k] of EDGES) {
-    const x = s.t[a].owner, y = s.t[b].owner;
-    if (!x || !y || x === y) continue;
-    const kind = k === 'land' ? 'land' : 'sea';
-    if (adj[x].get(y) !== 'land') { adj[x].set(y, kind); adj[y].set(x, kind); }
+    if (k === 'land' && split.size && (lost(a, b) || lost(b, a))) continue;
+    touch(s.t[a].owner, s.t[b].owner, k === 'land' ? 'land' : 'sea');
+  }
+  for (const id of cut) { // província cedida: faz divisa com o país de origem, com outras cedidas e com quem está do outro lado
+    const p = PROV[id], x = s.t[id].owner;
+    for (const n of p.nb) touch(x, (s.t[n] ?? s.t[p.of]).owner, 'land'); for (const t of p.out) touch(x, s.t[t].owner, 'land'); if (p.sea) touch(x, s.t[p.of].owner, 'sea');
   }
   for (const t of s.treaties) if (t.t === 'trade') { trade[t.a].push(t.b); trade[t.b].push(t.a); }
   const al: Parameters<typeof setAliases>[0] = {};
@@ -70,7 +77,9 @@ export const enemiesOf = (g: Game, c: CountryId) => new Set(warsOf(g, c).flatMap
 export const sanctioned = (g: Game, a: CountryId, b: CountryId) => key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions;
 export const clientsOf = (g: Game, c: CountryId) => g.d.alive.filter((x) => g.s.c[x].patron === c);
 export const coastal = (g: Game, c: CountryId) => g.d.own[c].some((t) => T[t].coastal);
-export const popOf = (g: Game, c: CountryId) => g.d.own[c].reduce((s, t) => s + T[t].pop, 0);
+export const popOf = (g: Game, c: CountryId) => g.d.own[c].reduce((s, t) => s + sizeOf(g, t, 'pop'), 0);
+/** Área ou população de um território, sem as províncias que ele perdeu. */
+export const sizeOf = (g: Game, t: TerritoryId, k: 'km2' | 'pop') => cededOf(g.s, t).reduce((a, p) => a - T[p.id][k], T[t][k]);
 
 export function event(g: Game, k: EventKind, ids: CountryId[], txt: string, w = 10) {
   g.s.events.push({ m: g.s.month, k, ids, txt, w });

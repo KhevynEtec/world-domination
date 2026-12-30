@@ -4,6 +4,7 @@ import { DILEMMAS } from '../ai/dilemmas';
 import { ledger } from '../economy/economy';
 import { type Game, event, refresh, warsOf } from '../core/game';
 import { rand, clamp } from '../core/rng';
+import { PROV, moveProvince } from '../core/provinces';
 import { C } from '../core/world';
 import { captives, revive } from '../military/war';
 
@@ -12,10 +13,14 @@ export function internalStep(g: Game) {
   for (const c of [...g.d.alive]) {
     const x = s.c[c];
     if (g.d.own[c].length <= C[c].terr && !captives(g, c).length) continue;
+    const risky = (t: string) => { const guard = (x.army.arm + x.army.bat) * 10 / (1 + g.d.et[t]); return clamp((45 - x.stab) / 45, 0, 1) * 0.12 + (guard < 0.6 ? 0.03 : 0); }; // guarnição relativa ao tamanho do ocupado
+    for (const t of g.d.own[c].filter((q) => PROV[q])) { // província cedida volta para casa, se a casa ainda existe
+      const h = PROV[t].of, r = s.t[t].integ >= 60 || !s.c[h].alive ? 0 : risky(t); if (!(r > 0 && rand(s) < r)) continue;
+      moveProvince(s, t, h); refresh(g); x.stab = Math.max(0, x.stab - 2); event(g, 'politica', [h, c], `Revolta em ${PROV[t].name}: a província volta ${ao(h)}`, 60);
+    }
     for (const t of captives(g, c)) {
       const it = s.t[t].integ; if (it >= 60) continue;
-      const guard = (x.army.arm + x.army.bat) * 10 / (1 + g.d.et[t]); // guarnição relativa ao tamanho do ocupado
-      const risk = clamp((45 - x.stab) / 45, 0, 1) * 0.12 + (guard < 0.6 ? 0.03 : 0);
+      const risk = risky(t);
       if (risk > 0 && rand(s) < risk) {
         revive(g, t, c); refresh(g); x.stab = Math.max(0, x.stab - 4);
         event(g, 'politica', [t, c], `Revolta: independência ${de(t)} em relação ${ao(c)}`, 60);
