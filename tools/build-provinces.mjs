@@ -1,6 +1,8 @@
 // Províncias: Natural Earth admin-1 50m (9 países grandes) -> public/data/provinces.json (formas) e src/data/provinces.json (ficha).
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { topology } from 'topojson-server';
+import { neighbors } from 'topojson-client';
 import { geoArea, geoContains, geoBounds } from 'd3-geo';
 import { fixLon, project, wrap } from './projection.mjs';
 import { PROV_NAMES, PROV_MERGE, PROV_CAPS } from './curated.mjs';
@@ -37,6 +39,28 @@ const t = read('public/data/provinces.json'); t.objects = { t: Object.values(t.o
 if (n !== list.length) throw new Error(`formas: ${n}/${list.length}`);
 for (const g of t.objects.t.geometries) delete g.properties;
 fs.writeFileSync('public/data/provinces.json', JSON.stringify(t));
-fs.writeFileSync('src/data/provinces.json', '[\n' + list.map((p) => JSON.stringify({ id: p.id, of: p.of, name: p.name, cap: p.cap, km2: p.km2, at: wrap(p.at) })).join(',\n') + '\n]\n');
+// vizinhança: entre províncias (divisa comum), com outros territórios (até 30 km da fronteira) e com o mar
+const T = topology({ c: { type: 'FeatureCollection', features: list.map((p) => ({ type: 'Feature', id: p.id, properties: {}, geometry: p.geo })) } }), G = T.objects.c.geometries, nb = neighbors(G), use = T.arcs.map(() => []);
+const walk = (a, fn) => (Array.isArray(a) ? a.forEach((x) => walk(x, fn)) : fn(a < 0 ? ~a : a)); G.forEach((g, j) => walk(g.arcs, (i) => use[i].push(list[j].of))); const inner = (a) => use[a].length === 2 && use[a][0] === use[a][1]; // divisa entre duas províncias do mesmo país
+const rad = Math.PI / 180, vec = ([x, y]) => [Math.cos(y * rad) * Math.cos(x * rad), Math.cos(y * rad) * Math.sin(x * rad), Math.sin(y * rad)];
+const dense = (l) => { const o = []; for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.15)); for (let k = 0; k < n; k++) o.push(vec([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])); } return o; };
+const near = (A, B) => { const g = new Map(), k = (p, d) => `${Math.floor(p[0] * 60) + d[0]},${Math.floor(p[1] * 60) + d[1]},${Math.floor(p[2] * 60) + d[2]}`; for (const q of B) { const c = k(q, [0, 0, 0]); (g.get(c) ?? g.set(c, []).get(c)).push(q); } // células de ~106 km
+  return A.map((p) => { let m = -1; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const q of g.get(k(p, [x, y, z])) ?? []) m = Math.max(m, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]); return m < 0 ? 1e4 : Math.acos(Math.min(1, m)) * 6371; }); };
+const world = Object.fromEntries(read('raw/ne_50m_admin_0_countries.geojson').features.map((f) => [f.properties.ADM0_A3, f])), edges = read('src/data/edges.json').filter((e) => e[2] === 'land'), seats = Object.fromEntries(places.filter((c) => c.properties.FEATURECLA === 'Admin-0 capital').reverse().map((c) => [c.properties.ADM0_A3, c.geometry.coordinates]));
+const lands = {}; const landOf = (t) => (lands[t] ??= polys(world[t].geometry).flatMap((q) => q.flatMap(dense)));
+world.GUF = { geometry: { type: 'MultiPolygon', coordinates: polys(world.FRA.geometry).filter((q) => q[0][0][0] < -50 && q[0][0][0] > -56 && q[0][0][1] > 0 && q[0][0][1] < 7) } }; // embutida na França, como em build-geo
+const rim = list.map((p) => polys(p.geo).flatMap((q) => q.flatMap(dense)));
+list.forEach((p, i) => {
+  p.nb = nb[i].filter((j) => list[j].of === p.of).map((j) => list[j].id);
+  const edge = []; walk(G[i].arcs, (a) => { if (!inner(a)) edge.push(...dense(T.arcs[a])); });
+  const by = edges.filter((e) => e[0] === p.of || e[1] === p.of).map((e) => (e[0] === p.of ? e[1] : e[0])).map((t) => [t, world[t] ? near(edge, landOf(t)) : edge.map(() => 1e4)]);
+  p.gap = Object.fromEntries(by.map(([t, d]) => [t, d.reduce((a, b) => Math.min(a, b), 1e4)])); p.out = by.filter(([t]) => p.gap[t] < 30).map(([t]) => t);
+  p.sea = edge.some((_, k) => by.every(([, d]) => d[k] > 60)); p.seat = p.of === 'ZAF' ? p.id === 'ZA-GT' : geoContains(p.geo, seats[p.of]); // África do Sul: Pretória, a capital usada no jogo
+});
+// ilhas e encaixes imperfeitos: liga ao que estiver a até 25 km
+list.forEach((p, i) => { if (!p.nb.length) list.forEach((q, j) => { if (i !== j && q.of === p.of && near(rim[i], rim[j]).reduce((a, b) => Math.min(a, b), 1e4) < 25) { p.nb.push(q.id); q.nb.push(p.id); } }); });
+for (const e of edges) for (const [a, b] of [[e[0], e[1]], [e[1], e[0]]]) { const l = list.filter((p) => p.of === a); if (l.length && !l.some((p) => p.out.includes(b))) console.log('fronteira sem província', a, b, Math.min(...l.map((p) => p.gap[b]))); }
+for (const of of new Set(list.map((p) => p.of))) if (list.filter((p) => p.of === of && p.seat).length !== 1) throw new Error('capital nacional: ' + of);
+fs.writeFileSync('src/data/provinces.json', '[\n' + list.map((p) => JSON.stringify({ id: p.id, of: p.of, name: p.name, cap: p.cap, km2: p.km2, at: wrap(p.at), nb: p.nb, out: p.out, ...(p.sea ? { sea: 1 } : {}), ...(p.seat ? { seat: 1 } : {}) })).join(',\n') + '\n]\n');
 if (process.argv.includes('-v')) for (const of of new Set(list.map((p) => p.of))) console.log(`\n${of}: ` + list.filter((p) => p.of === of).map((p) => `${p.name} (${p.cap}${p.capOk ? '' : '?'}, ${p.km2})`).join('; '));
 console.log('províncias', list.length, 'sem cidade', list.filter((p) => !p.cap).map((p) => p.id).join());

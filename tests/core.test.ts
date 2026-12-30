@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROV, PROVINCES, PROVS_OF } from '../src/core/provinces';
+import { occupation, occupy, setAim } from '../src/military/occupation';
 import { derive, type Game, atWar, key, motive, rel, treaty } from '../src/core/game';
 import { newGame } from '../src/core/newgame';
 import { advance } from '../src/core/turn';
@@ -198,4 +199,23 @@ describe('províncias', () => {
     for (const t in PROVS_OF) { const l = PROVS_OF[t]; expect(new Set(l.map((p) => p.name)).size).toBe(l.length); expect(l.every((p) => p.cap && p.km2 > 0)).toBe(true); expect(Math.abs(l.reduce((a, p) => a + p.km2, 0) / C[t].km2 - 1)).toBeLessThan(0.02); }
     expect(PROV['BR-BA'].cap).toBe('Salvador'); expect(PROV['RU-KR'].km2).toBeGreaterThan(1.5e5);
   });
+});
+
+describe('guerra por província', () => {
+  const war = (att: string, def: string) => { const g = newGame(att, 1); g.s.treaties = g.s.treaties.filter((x) => x.t === 'trade'); expect(declareWar(g, att, def)).toBeNull(); g.d = derive(g.s); const w = g.s.wars.find((x) => x.att === att)!; return { g, w, to: (b: number) => { w.bar = b; occupy(g, w); return w.held!; } }; };
+  it('começa na fronteira, cresce encostado e cai inteiro com 100', () => {
+    const { w, to, g } = war('ARG', 'BRA'); const a = [...to(12)]; expect(a.length).toBeGreaterThan(0); expect(PROV[a[0]].out).toContain('ARG');
+    const b = [...to(60)]; expect(b.slice(0, a.length)).toEqual(a); b.forEach((x, i) => { if (i) expect(b.slice(0, i).some((y) => PROV[x].nb.includes(y))).toBe(true); });
+    expect(to(100)).toHaveLength(27); expect(to(30).length).toBeLessThan(b.length); expect(to(0)).toEqual([]); expect(occupation(g, w)!.held).toEqual([]);
+  });
+  it('o alvo muda o caminho, e a queda da capital abala uma vez só', () => {
+    const x = war('ARG', 'BRA'), y = war('ARG', 'BRA'); expect(setAim(y.g, y.w.id, 'ARG', 'BR-DF')).toBeNull(); expect(setAim(y.g, y.w.id, 'ARG', 'US-TX')).toMatch(/Não é/); expect(setAim(y.g, y.w.id, 'BRA', 'BR-SP')).toMatch(/Não é/);
+    let bx = 0, by = 0; while (!x.to(bx).includes('BR-DF')) bx++; const st = y.g.s.c.BRA.stab, ex = y.g.s.c.BRA.exh; while (!y.to(by).includes('BR-DF')) by++; expect(by).toBeLessThan(bx); expect(y.w.aim?.ARG).toBeUndefined();
+    expect(y.g.s.c.BRA.stab).toBe(st - 8); expect(y.g.s.c.BRA.exh).toBe(ex + 10); y.to(0); y.to(100); expect(y.g.s.c.BRA.stab).toBe(st - 8);
+  });
+  it('defensor também invade, país sem divisão segue igual, e a partida salva guarda a frente', () => {
+    const { g, w, to } = war('BRA', 'URY'); to(40); expect(w.held).toBeUndefined(); expect(occupation(g, w)).toBeNull(); const h = to(-15); expect(h.length).toBeGreaterThan(0); expect(h.every((x) => PROV[x].of === 'BRA')).toBe(true); expect(PROV[h[0]].out).toContain('URY');
+    expect(parse(serialize(g.s)).wars.at(-1)!.held).toEqual(h);
+  });
+  it('desembarque começa pelo litoral', () => { const { w, to } = war('USA', 'BRA'); expect(w.kind).toBe('sea'); expect(PROV[to(10)[0]].sea).toBe(1); });
 });

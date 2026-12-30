@@ -76,6 +76,9 @@ Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, red
 ## IA
 Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, motivo e risco; o sorteio só desempata ou atrasa.
 
+## Guerra por província
+Vale para invasões aos 9 países divididos (`src/military/occupation.ts`). O avanço da guerra, de 0 a 100, continua decidindo tudo (paz, rendição, perda de receita); as províncias dizem onde ele está. Cada uma pesa a raiz da sua área. A primeira cai na fronteira ou, por mar, no litoral; as outras, encostadas nas ocupadas, das mais próximas de quem invade para as mais distantes. O líder pode mirar uma província, e a frente anda na direção dela. Recuo devolve primeiro a última tomada, com folga de 30% do peso dela. A queda da capital tira 8 de estabilidade e soma 10 de cansaço, uma vez por guerra. Tomar província vira faixa no mapa, sem abrir o relatório.
+
 ## Aliados na guerra
 Aliado de defesa com 80 ou mais de influência sua luta nas guerras que você declara (`canCall`, `declareWith` e `callAlly` em `src/military/war.ts`). Dá para escolher ao declarar ou chamar depois, no ataque e na defesa. Cada chamado gasta 10 de influência; o aliado entra com 35% da força, perde equipamento e cansa. Não vai quem tem aliança, pacto, trégua ou laço com o inimigo, já luta em 2 guerras, tem cansaço acima de 60 ou não alcança o alvo (vizinho seu por terra passa pelo seu território). Regra só do jogador: a IA ataca em grupo apenas em coalizões.
 

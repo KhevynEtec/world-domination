@@ -3,6 +3,9 @@ import { useSyncExternalStore } from 'react';
 import { type Outcome, mark, outcomes, wonWars } from '../military/ending';
 import { derive, enemiesOf, sideOf, warsOf, type Game } from '../core/game';
 import type { Dep } from '../core/deposits';
+import { PROV } from '../core/provinces';
+import { C } from '../core/world';
+import { arena, heldOf, invaded } from '../military/occupation';
 import { newGame } from '../core/newgame';
 import { advance } from '../core/turn';
 import type { CountryId } from '../core/types';
@@ -32,6 +35,17 @@ class Store {
   teach() { startTeach(this.g); this.open(null, null); }
   endTeach() { delete this.g.s.teach; try { localStorage.setItem(TAUGHT, '1'); } catch { /* sem armazenamento */ } this.emit(); }
   setGoal(p: Path) { this.g.s.goal = p; if (this.g.s.teach) { this.endTeach(); this.ui.fresh = true; } this.emit(true); }
+  /** Faixa com as províncias que mudaram de mãos nas guerras do jogador. */
+  private marched(was: Map<number, string[]>) {
+    const p = this.g.s.player;
+    for (const w of warsOf(this.g, p)) {
+      const old = was.get(w.id); if (!old || !arena(this.g, w)) continue;
+      const now = heldOf(this.g, w), win = now.filter((x) => !old.includes(x)), back = old.filter((x) => !now.includes(x)), foe = invaded(w), ours = sideOf(w, p) !== sideOf(w, foe), rival = sideOf(w, p) === 'a' ? w.def : w.att;
+      const cap = win.find((x) => PROV[x].seat);
+      if (win.length) return this.flash(p, rival, cap ? `${ours ? 'Capital tomada' : 'Capital perdida'}: ${C[foe].capital}` : `${ours ? 'Tomada' : 'Perdida'}: ${few(win)}`);
+      if (back.length) return this.flash(p, rival, `${ours ? 'Perdida' : 'Retomada'}: ${few(back)}`);
+    }
+  }
   /** Mostra como a guerra acabou: mapa no país, painel fechado, quadro com o antes e o depois. */
   private ended(end: Outcome[]) { Object.assign(this.ui, { after: [...this.ui.after, ...end], panel: null, sel: null, act: null, toast: null }); focusMap(end[0].foe); }
   closeAfter(panel: Panel = null) { const rest = this.ui.after.slice(1), g = this.g; this.ui.after = rest; if (rest.length) { focusMap(rest[0].foe); this.emit(); } else if (panel) this.open(panel); else if (wonWars(g, g.s.player).length) this.fate(); else if (g.s.offers.some((o) => URGENT.has(o.t))) this.open('report'); else this.emit(); }
@@ -55,7 +69,7 @@ class Store {
   next() {
     if (this.ui.busy) return; const g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
     if (had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }
-    const foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to]));
+    const foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to])), took = ground(g);
     this.ui.busy = true; this.ui.toast = null; this.ui.flash = null; this.ui.after = []; this.emit();
     setTimeout(() => {
       if (this.g !== g || this.ui.phase !== 'play') return; // trocou de partida no meio
@@ -66,8 +80,9 @@ class Store {
       if (this.ui.sel && !g.s.c[this.ui.sel]?.alive) this.ui.sel = null;
       // só interrompe por decisão que não pode esperar; o resto vira contador no resumo
       const end = outcomes(g, before), fresh = wonWars(g, p).some((w) => !had.has(w.id));
-      const urgent = g.s.offers.some((o) => URGENT.has(o.t)) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.ids.includes(p));
+      const urgent = g.s.offers.some((o) => URGENT.has(o.t)) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p)); // avanço de província vira faixa, não interrompe
       if (end.length) this.ended(end); else if (fresh) { const w = wonWars(g, p).find((x) => !had.has(x.id))!; this.fate(); this.flash(p, w.att === p ? w.def : w.att, 'Vitória!'); } else if (urgent) { this.ui.panel = 'report'; this.ui.size = 1; } else if (this.ui.panel === 'report' || this.ui.panel === 'fate' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
+      if (!end.length && !this.ui.flash) this.marched(took);
       if (foc && g.s.focusDone?.[foc] === g.s.month && !end.length && !this.ui.flash) this.flash(p, p, 'Foco cumprido!');
       if (err) this.toast(err, true); this.emit(true);
     }, 30);
@@ -78,6 +93,8 @@ const TAUGHT = 'wd-ensino', taught = () => { try { return !!localStorage.getItem
 const focusMap = (id: CountryId) => setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60);
 export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma']);
 /** Avanço do jogador em cada guerra: positivo quando ele ocupa. */
+const few = (ids: string[]) => PROV[ids[0]].name + (ids.length > 1 ? ` e mais ${ids.length - 1}` : '');
+const ground = (g: Game) => new Map(warsOf(g, g.s.player).map((w) => [w.id, heldOf(g, w)]));
 export const fronts = (g: Game) => warsOf(g, g.s.player).map((w) => { const a = sideOf(w, g.s.player) === 'a'; return { id: w.id, foe: a ? w.def : w.att, from: 0, to: a ? w.bar : -w.bar }; });
 export const monthEvents = (g: Game) => { const out = []; for (let i = g.s.events.length - 1; i >= 0 && g.s.events[i].m >= g.s.month - 1; i--) if (g.s.events[i].m === g.s.month) out.push(g.s.events[i]); return out; };
 /** Relevância para o jogador: ele próprio > aliados, associados e vizinhos > magnitude. */

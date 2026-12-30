@@ -42,7 +42,7 @@ export class MapView {
     this.game.canvas.setAttribute('aria-hidden', 'true');
     this.ro.observe(this.el); this.resize(); progress(1);
     loadDetail(this.geo, this.base).then(() => { this.dirty = true; }).catch(() => { /* segue com o nível mundial */ })
-      .then(() => loadProvinces(this.geo, this.base, this.h.parents)).then(() => { this.dirty = true; }).catch(() => { /* segue sem províncias */ });
+      .then(() => loadProvinces(this.geo, this.base, this.h.parents)).then(() => { if (this.model) this.pol.setModel(this.model); this.dirty = true; }).catch(() => { /* segue sem províncias */ });
   }
   private create(s: Phaser.Scene, relief: HTMLCanvasElement) {
     s.textures.addCanvas('relief', relief);
@@ -57,7 +57,7 @@ export class MapView {
   private moved() { this.settle = performance.now(); if (this.game && !this.game.loop.running) this.game.loop.wake(); }
   setModel(m: MapModel) {
     const r = this.geo.main.RUS; if (r) m.label = { ...m.label, RUS: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] }; // rótulo no centro, não em Moscou
-    const was = new Map(this.model?.wars.map((w) => [w.id, w.bar])); this.grow = still.matches ? [] : m.wars.filter((w) => was.has(w.id) && Math.abs(was.get(w.id)! - w.bar) > 0.5).map((w) => ({ w, from: was.get(w.id)!, to: w.bar })); this.growT = performance.now();
+    const was = new Map(this.model?.wars.map((w) => [w.id, w.bar])); this.grow = still.matches ? [] : m.wars.filter((w) => !w.occ && was.has(w.id) && Math.abs(was.get(w.id)! - w.bar) > 0.5).map((w) => ({ w, from: was.get(w.id)!, to: w.bar })); this.growT = performance.now();
     this.model = m; this.pol.setModel(m); for (const x of this.grow) x.w.bar = x.from; this.dirty = true; this.puffs = []; }
   select(id: string | null, prov: string | null = null) { if (this.model) { this.model.selected = id; this.model.provSel = prov; this.dirty = true; this.pulse = 0; } }
   focus(id: string, pad: Insets, instant = false) { const b = this.geo?.main[id]; if (b) this.cam.frame(b, pad, instant, 9); }

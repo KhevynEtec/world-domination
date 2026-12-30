@@ -23,7 +23,8 @@ export class PoliticalLayer {
   anchors: Record<number, [number, number][]> = {};
   front(m: MapModel, w: MapWar, l: number): Line[] {
     const c = (this.cache.fronts[l] ??= {}); if (c[w.id]) return c[w.id];
-    const o = m.owner;
+    const o = m.owner, P = this.geo.prov;
+    if (P && w.occ?.held.length) { const has = new Set(w.occ.held), t = w.occ.loser; return (c[w.id] = lines(P.lod, (a, b, coast) => !coast && m.prov[a].of === t && m.prov[b].of === t && has.has(a) !== has.has(b))); }
     return (c[w.id] = w.land ? lines(this.geo.lod[l], (a, b, coast) => !coast && ((o[a] === w.a && o[b] === w.d) || (o[a] === w.d && o[b] === w.a))) : []);
   }
   setModel(m: MapModel) {
@@ -31,6 +32,8 @@ export class PoliticalLayer {
     for (const w of m.wars) {
       const ls = this.front(m, w, 0), pts = ls.flat(), target = w.bar >= 0 ? w.d : w.a, foe = w.bar >= 0 ? w.a : w.d;
       const terr = this.geo.ids.filter((i) => m.owner[i] === target), home = this.geo.main[target] ? target : terr[0];
+      const occ = this.geo.prov && w.occ;
+      if (occ && occ.held.length && pts.length < 2) { this.anchors[w.id] = [m.prov[occ.held[occ.held.length - 1]].at]; this.depth[w.id] = 0; continue; } // ilha ou país inteiro ocupado
       if (!home) { this.anchors[w.id] = [m.cap[target] ?? [0, 0]]; continue; }
       if (pts.length > 1) {
         const long = [...ls].sort((a, b) => b.length - a.length), an: [number, number][] = [];
@@ -45,7 +48,7 @@ export class PoliticalLayer {
       let far = 4; const an = pts.length > 1 ? pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 24)) === 0) : this.anchors[w.id];
       const mb = this.geo.main[home];
       for (const p of this.geo.outline[home]) { if (p[0] < mb[0] - 1 || p[0] > mb[2] + 1 || p[1] < mb[1] - 1 || p[1] > mb[3] + 1) continue; let d = 1e9; for (const q of an) d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); far = Math.max(far, d); }
-      this.depth[w.id] = far;
+      this.depth[w.id] = occ ? 0 : far;
     }
   }
   private pattern(ctx: CanvasRenderingContext2D) {
@@ -121,9 +124,21 @@ export class PoliticalLayer {
       ctx.restore();
     }
   }
+  /** Províncias ocupadas com a cor de quem tomou; a próxima, em disputa, com listras. */
+  private taken(ctx: CanvasRenderingContext2D, v: View, m: MapModel, w: MapWar, L: number) {
+    const P = this.geo.prov!, { loser, held, next, p } = w.occ!, winner = loser === w.d ? w.a : w.d, rel = m.rel[winner] ?? 'neutral', col = rel === 'neutral' ? (m.rel[loser] === 'neutral' ? '#C9574A' : COLORS.enemy) : COLORS[rel], u = 1 / v.css;
+    const all = new Path2D(); for (const id of held) all.addPath(P.lod.paths[id]);
+    const stripes = (path: Path2D) => { const pat = this.pattern(ctx); if (!pat) return; ctx.save(); ctx.clip(path, 'evenodd'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = pat; ctx.fillRect(0, 0, v.w, v.h); ctx.restore(); };
+    ctx.save(); ctx.clip(this.geo.lod[L].paths[loser], 'evenodd');
+    // o país invadido pode estar hachurado como inimigo: a cor de quem tomou cobre a hachura
+    if (held.length) { ctx.globalAlpha = 0.88; ctx.fillStyle = col; for (const id of held) ctx.fill(P.lod.paths[id], 'evenodd'); ctx.globalAlpha = 1; if (rel === 'enemy') stripes(all); ctx.strokeStyle = 'rgba(5,10,16,.5)'; ctx.lineWidth = 1.1 * u; for (const id of held) ctx.stroke(P.lod.paths[id]); }
+    if (next && p > 0.02) { const q = P.lod.paths[next]; ctx.globalAlpha = 0.2 + 0.35 * p; ctx.fillStyle = col; ctx.fill(q, 'evenodd'); ctx.globalAlpha = 1; stripes(q); ctx.setLineDash([5 * u, 3 * u]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5 * u; ctx.stroke(q); }
+    ctx.restore();
+  }
   private occupation(ctx: CanvasRenderingContext2D, v: View, m: MapModel, L: number, world: () => void) {
     for (const w of m.wars) {
       if (!w.active || Math.abs(w.bar) < 2) continue;
+      if (w.occ && this.geo.prov) { this.taken(ctx, v, m, w, L); continue; }
       const loser = w.bar >= 0 ? w.d : w.a, winner = w.bar >= 0 ? w.a : w.d, depth = (this.depth[w.id] ?? 10) * Math.min(1, Math.abs(w.bar) / 96), ls = this.front(m, w, L);
       const t = this.tmp; if (t.width !== v.w || t.height !== v.h) { t.width = v.w; t.height = v.h; }
       const x = t.getContext('2d')!, S = v.scale, u = 1 / v.css; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, t.width, t.height); x.setTransform(S, 0, 0, S, -v.x0 * S, -v.y0 * S);
@@ -144,6 +159,8 @@ export class PoliticalLayer {
       const fw = (w.mine ? Math.min(18, 12 + v.css * 0.5) : Math.min(13, 8.5 + v.css * 0.5)) * px, gap = fw * 1.12;
       if (!w.mine && v.css < 3) { const a = sx(this.anchors[w.id][0]); if (a[0] > -40 && a[1] > -40 && a[0] < v.w + 40 && a[1] < v.h + 40) { this.flag(ctx, w.a, a[0] - 6.5 * px, a[1], 11 * px); this.flag(ctx, w.d, a[0] + 6.5 * px, a[1], 11 * px); } continue; } // guerra alheia de longe: um par basta
       const depth = (this.depth[w.id] ?? 0) * Math.min(1, Math.abs(w.bar) / 96) * S * (w.active ? 1 : 0), owns = (id: string, x: number, y: number) => this.geo.ids.some((i) => m.owner[i] === id && x > this.geo.bbox[i][0] - 1 && x < this.geo.bbox[i][2] + 1 && inside(this.geo.lod[L].paths[i], x, y));
+      const P = this.geo.prov, occ = P && w.occ?.held.length ? w.occ : null, held = occ ? occ.held.map((i) => P!.lod.paths[i]) : [];
+      const dSide = (x: number, y: number) => { if (!occ) return owns(w.d, x, y); const free = owns(occ.loser, x, y) && !held.some((h) => inside(h, x, y)); return occ.loser === w.d ? free : !free; }; // de que lado da frente está o defensor
       const placed: number[][] = [], seen: Record<string, number> = {}, put = (id: string, x: number, y: number, sz: number) => { if (x < -fw || y < -fw || x > v.w + fw || y > v.h + fw) return; for (const q of placed) if (Math.abs(q[0] - x) < gap * 0.92 && Math.abs(q[1] - y) < gap * 0.7) return; placed.push([x, y]); const n = (seen[id] = (seen[id] ?? 0) + 1), h = w.with[id] ?? []; this.flag(ctx, h.length && n % 2 === 0 ? h[(n / 2 - 1) % h.length] : id, x, y, sz); }; // aliados dividem a frente com o líder
       const rows = (f: number) => Math.max(1, Math.min(2, Math.round(0.6 + Math.log10(1 + f) * 0.85)));
       const ra = rows(w.fa), rd = rows(w.fd), ls = this.front(m, w, L);
@@ -170,7 +187,7 @@ export class PoliticalLayer {
               const x = p0[0] + ((p1[0] - p0[0]) * pos) / d, y = p0[1] + ((p1[1] - p0[1]) * pos) / d; pos += gap;
               if (x < -80 || y < -80 || x > v.w + 80 || y > v.h + 80) continue;
               let nx = -(p1[1] - p0[1]) / d, ny = (p1[0] - p0[0]) / d; const e = 3 * px;
-              if (!owns(w.d, (x + nx * e) / S + v.x0, (y + ny * e) / S + v.y0)) { nx = -nx; ny = -ny; }
+              if (!dSide((x + nx * e) / S + v.x0, (y + ny * e) / S + v.y0)) { nx = -nx; ny = -ny; }
               const bx = x + nx * depth * adv, by = y + ny * depth * adv;
               for (let r = 0; r < ra; r++) put(w.a, bx - nx * (fw * 0.62 + r * fw * 0.86), by - ny * (fw * 0.62 + r * fw * 0.86), fw * 0.94);
               for (let r = 0; r < rd; r++) { const qx = bx + nx * (fw * 0.62 + r * fw * 0.86), qy = by + ny * (fw * 0.62 + r * fw * 0.86); put(w.d, qx, qy, fw * 0.94); }

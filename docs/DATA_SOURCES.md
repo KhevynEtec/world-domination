@@ -2,7 +2,7 @@
 | Dado | Fonte | Data | Licença |
 |---|---|---|---|
 | Fronteiras, territórios, cidades | Natural Earth (1:50 mi e 1:10 mi) | versão do repositório `nvkelso/natural-earth-vector` ao baixar | domínio público |
-| Províncias (293, em 9 países) | Natural Earth admin-1 1:50 mi; capitais da lista de cidades 1:10 mi, com 36 corrigidas à mão | idem | domínio público |
+| Províncias (293, em 9 países) | Natural Earth admin-1 1:50 mi; capitais da lista de cidades 1:10 mi, com 36 corrigidas à mão; vizinhança, litoral e fronteiras calculados da geometria | idem | domínio público |
 | Relevo | Natural Earth II, 1:50 mi, recolorido | idem | domínio público |
 | PIB e população | Banco Mundial, via `datasets/gdp` e `datasets/population` | ano mais recente de cada país (2025 em 186 PIBs e 195 populações) | CC BY 4.0 |
 | Bandeiras | flag-icons, reduzidas; Somalilândia e Chipre do Norte são versões simplificadas próprias | pacote npm | MIT |

@@ -48,6 +48,7 @@ export interface War {
   id: number; att: CountryId; def: CountryId; attAllies: CountryId[]; defAllies: CountryId[];
   why: string; start: number; kind: 'land' | 'sea'; q: number; bar: number; delta: number;
   orders: Record<CountryId, Order>; fa: number; fd: number; lossA: number; lossD: number; mark: number; capit: 0 | 1 | -1;
+  held?: string[]; seat?: boolean; aim?: Record<CountryId, string>; // províncias ocupadas, em ordem; capital já caiu; província que cada líder mira
 }
 export type EventKind = 'guerra' | 'paz' | 'tratado' | 'economia' | 'politica' | 'influencia' | 'militar' | 'sistema';
 export interface GameEvent { m: number; k: EventKind; ids: CountryId[]; txt: string; w: number }

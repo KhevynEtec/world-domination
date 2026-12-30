@@ -6,6 +6,7 @@ import { EQS, type CountryId, type Factor, type Verdict, type War } from '../cor
 import { C } from '../core/world';
 import { absorb, drop, infl, setPatron, sign, breakTreaty, dropOffers } from '../politics/politics';
 import { claims } from '../politics/nations';
+import { occupy } from './occupation';
 import { ledger } from '../economy/economy';
 import { attackPower, defensePower, power } from './power';
 
@@ -201,10 +202,10 @@ export function warStep(g: Game) {
     w.lossA += la * fa; w.lossD += ld * fd;
     for (const c of [w.att, ...w.attAllies]) { applyLoss(g, c, Math.max(0, la - 0.015) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.att ? 2 + (w.kind === 'sea' ? 0.5 : 0) + (db <= 0 ? 1 : 0) + 30 * la : 1), 0, 100); }
     for (const c of [w.def, ...w.defAllies]) { applyLoss(g, c, Math.max(0, ld - 0.02) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.def ? 1 + 0.03 * Math.max(0, w.bar) + 25 * ld : 1), 0, 100); }
-    const lvl = Math.sign(w.bar) * Math.floor(Math.abs(w.bar) / 25);
+    const named = occupy(g, w), lvl = Math.sign(w.bar) * Math.floor(Math.abs(w.bar) / 25);
     if (Math.abs(lvl) > Math.abs(w.mark)) {
       const inA = w.bar > 0 ? w.att : w.def, inB = w.bar > 0 ? w.def : w.att, n = Math.abs(lvl);
-      if (n < 4) event(g, 'guerra', [inA, inB], n === 1 ? `Avanço ${de(inA)}: 25% ${de(inB)} ocupado` : n === 2 ? `Tropas ${de(inA)} ameaçam ${C[inB].capital}, capital ${de(inB)}` : `Defesa ${de(inB)} à beira do colapso`, 45);
+      if (n < 4 && !named) event(g, 'guerra', [inA, inB], n === 1 ? `Avanço ${de(inA)}: 25% ${de(inB)} ocupado` : n === 2 ? `Tropas ${de(inA)} ameaçam ${C[inB].capital}, capital ${de(inB)}` : `Defesa ${de(inB)} à beira do colapso`, 45);
       w.mark = lvl;
     }
     if (w.bar >= 100 || (w.bar >= 60 && D.exh >= 75)) w.capit = 1;
