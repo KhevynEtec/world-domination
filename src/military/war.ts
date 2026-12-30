@@ -238,11 +238,15 @@ export function proposePeace(g: Game, w: War, by: CountryId, term: Term): string
   if (v.score < 0) return `Recusado: faltam ${-v.score} pontos`;
   applyTerm(g, w, by, term); return null;
 }
+/** O que o inimigo impõe se o líder se render agora. */
+export function surrenderTerm(g: Game, w: War, by: CountryId): 'vassal' | 'reparation' {
+  const side = sideOf(w, by), bar = side === 'a' ? -w.bar : w.bar, foe = side === 'a' ? w.def : w.att;
+  return bar >= 50 && g.d.e[by] <= g.d.e[foe] * 1.5 ? 'vassal' : 'reparation';
+}
 /** Rendição do próprio lado, para encerrar uma guerra perdida. */
 export function surrender(g: Game, w: War, by: CountryId): string | null {
-  const side = sideOf(w, by); if (by !== w.att && by !== w.def) return 'Só o líder da guerra negocia';
-  const bar = side === 'a' ? -w.bar : w.bar, foe = side === 'a' ? w.def : w.att;
-  applyTerm(g, w, foe, bar >= 50 && g.d.e[by] <= g.d.e[foe] * 1.5 ? 'vassal' : 'reparation'); return null;
+  if (by !== w.att && by !== w.def) return 'Só o líder da guerra negocia';
+  applyTerm(g, w, w.att === by ? w.def : w.att, surrenderTerm(g, w, by)); return null;
 }
 export function leaveWar(g: Game, w: War, by: CountryId) {
   if (w.att === by || w.def === by) return;

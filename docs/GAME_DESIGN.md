@@ -15,7 +15,7 @@ As metas militar e econômica crescem com o tamanho inicial do país, para que L
 Impostos, comércio, retorno de investimentos e tributos pagam administração, forças, investimento público, gasto social, diplomacia, ocupação e juros. Quatro recursos: energia, alimentos, minerais, tecnologia. Déficit prejudica indústria, estabilidade ou preço de equipamentos, e se cobre com acordos comerciais. Dívida longa leva à austeridade.
 
 ## Militar
-Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. Conquistar gera ameaça; ameaça alta forma coalizões.
+Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. O inimigo se rende com 100% de ocupação, ou com 60% se sua exaustão passar de 75; então o vencedor escolhe o destino do país vendo saldo, estabilidade e ameaça de antes e depois. Adiar mantém a guerra. Conquistar gera ameaça; ameaça alta forma coalizões.
 
 ## Recursos naturais
 Dez jazidas: petróleo, gás, carvão, ferro, cobre, lítio, terras raras, ouro, terras férteis e madeira. Riqueza de 1 a 3 por território (`src/core/deposits.ts`), valor de jogo inspirado em quem são os grandes produtores.

@@ -6,7 +6,8 @@ import { IDS, TERRITORIES } from '../src/core/world';
 import { buy, canInvest, invest, ledger, maxBuy, quote } from '../src/economy/economy';
 import { answerOffer } from '../src/ai/ai';
 import { canExploit, exploit, exploitMonths, level, sites } from '../src/economy/resources';
-import { canDeclare, declareWar, joinWar, proposePeace, termVerdict } from '../src/military/war';
+import { canDeclare, declareWar, joinWar, proposePeace, surrender, termVerdict } from '../src/military/war';
+import { mark, outcomes, pace, preview, refusal, stand, surrenderPreview, won } from '../src/military/ending';
 import * as D from '../src/politics/politics';
 import { armyCap, armyValue, power } from '../src/military/power';
 import { parse, serialize } from '../src/save/save';
@@ -90,4 +91,15 @@ describe('brechas achadas pelo revisor independente', () => {
   it('dilema ignorado tem custo', () => { const g = newGame('BRA', 1), run1 = (d: boolean) => { const h = newGame('BRA', 1); if (d) h.s.offers.push({ id: 9001, t: 'dilemma', from: 'BRA', until: h.s.month, d: 0 }); advance(h); advance(h); return h.s.c.BRA.stab; }; expect(g.s.month).toBe(0); expect(run1(true)).toBeLessThan(run1(false) - 2); });
   it('agressor temido enfrenta guerra ou sanções', () => { const g = newGame('BRA', 1); let hits = 0; const seen = new Set<number>(); for (let i = 0; i < 90; i++) { g.s.c.BRA.threat = 100; advance(g); for (const w of g.s.wars) if (w.def === 'BRA' && !seen.has(w.id)) { seen.add(w.id); hits++; } } expect(hits + Object.keys(g.s.sanctions).filter((k) => k.endsWith('>BRA')).length).toBeGreaterThan(0); });
   it('vassalo pode negociar a independência', () => { const g = newGame('BRA', 1), x = g.s.c.BRA; D.setPatron(g, 'BRA', 'USA', 'vassal'); expect(D.canFree(g, 'BRA')).toMatch(/24 meses/); g.s.month += 30; x.stab = 70; x.pi = 30; x.treasury = 1e4; expect(D.buyFreedom(g, 'BRA')).toBeNull(); expect(x.patron).toBeNull(); });
+});
+
+describe('fim da guerra', () => {
+  const fight = (bar: number) => { const g = newGame('BRA', 1); expect(declareWar(g, 'BRA', 'PRY')).toBeNull(); const w = g.s.wars.find((x) => x.att === 'BRA')!; g.s.month = w.start + 3; w.bar = bar; w.capit = bar >= 100 ? 1 : bar <= -100 ? -1 : 0; g.d = derive(g.s); return { g, w }; };
+  it('a previsão não altera a partida e acerta o resultado', () => {
+    for (const t of ['annex', 'vassal', 'reparation'] as const) { const { g, w } = fight(100), s0 = serialize(g.s); expect(won(w, 'BRA')).toBe(true); expect(refusal(g, w, 'BRA', t)).toBeNull(); const p = preview(g, w, 'BRA', t); expect(serialize(g.s)).toBe(s0); const m = mark(g); expect(proposePeace(g, w, 'BRA', t)).toBeNull(); g.d = derive(g.s); expect(stand(g, 'BRA')).toEqual(p); expect(outcomes(g, m).map((x) => [x.foe, x.kind])).toEqual([['PRY', t]]); }
+  });
+  it('derrota é reconhecida e a rendição cumpre a previsão', () => {
+    for (const [bar, kind] of [[-30, 'lostReparation'], [-60, 'lostVassal']] as const) { const { g, w } = fight(bar); g.s.t.PRY.gdp = 1e5; g.d = derive(g.s); const p = surrenderPreview(g, w, 'BRA'), m = mark(g); expect(surrender(g, w, 'BRA')).toBeNull(); g.d = derive(g.s); expect(outcomes(g, m)[0].kind).toBe(kind); expect(stand(g, 'BRA')).toEqual(p); }
+  });
+  it('guerra em curso não gera resultado e o ritmo tem sinal', () => { const { g, w } = fight(40); expect(outcomes(g, mark(g))).toEqual([]); w.delta = 10; expect(pace(w, 'BRA')).toBe(6); expect(pace(w, 'PRY')).toBe(-6); w.delta = 0; expect(pace(w, 'BRA')).toBeNull(); });
 });

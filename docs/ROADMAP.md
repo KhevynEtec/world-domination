@@ -5,6 +5,10 @@ Seleção de país, mapa com 5 modos, economia, compras, guerras com frentes e p
 ## Pronto (0.3)
 Recursos naturais (exploração, prospecção, preços, camada no mapa), painel em três alturas, resumo do mês, sugestão do próximo passo, loja em cartões, correções da revisão independente: integração pacífica limitada, coalizões contra agressores, reserva defensiva, pactos limitados, omissão com custo, independência negociada.
 
+## Em andamento (0.4, para iniciantes)
+- Feito: fim claro da guerra. A rendição abre a decisão, com o efeito exato de cada destino; o resultado fica no mapa até fechar; derrota e vassalagem têm aviso fixo; rendição pede confirmação.
+- Falta: ensino em três passos, foco nacional com recompensa, crise antes da guerra, aviso de coalizão, palavras simples, escala de letras.
+
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |
 |---|---|

@@ -10,7 +10,7 @@ import { power } from '../military/power';
 import { canDeclare, declareWar, forecast, justification, outlook } from '../military/war';
 import * as D from '../politics/politics';
 import { DepRow } from './ResourcesPanel';
-import { WarCard } from './panels';
+import { WarCard } from './war';
 import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
 import { store, useStore } from './store';
 const SRC = { o: 'Banco Mundial', e: 'estimativa', j: 'valor de jogo' };

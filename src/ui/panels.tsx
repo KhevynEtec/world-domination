@@ -1,23 +1,24 @@
 import { useState } from 'react';
 import { B, EQ, RES_NAMES } from '../core/balance';
-import { alliesOf, clientsOf, dateOf, key, rel, sideOf, treaty, warsOf } from '../core/game';
-import { EQS, type Eq, type EventKind, type Offer, type War } from '../core/types';
+import { alliesOf, clientsOf, dateOf, key, rel, treaty, warsOf } from '../core/game';
+import { EQS, type Eq, type EventKind, type Offer } from '../core/types';
 import { C, name } from '../core/world';
 import { progress } from '../core/victory';
 import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
 import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
-import { TERM_DESC, TERM_NAME, type Term, canTerm, joinWar, leaveWar, outlook, proposePeace, sideForces, surrender, termVerdict, threatShield, declareWar, canDeclare } from '../military/war';
+import { canDeclare, declareWar, joinWar } from '../military/war';
+import { won } from '../military/ending';
 import * as D from '../politics/politics';
 import { answerDilemma } from '../politics/internal';
 import { answerOffer } from '../ai/ai';
 import { DILEMMAS, type Effect } from '../ai/dilemmas';
 import { SLOTS, metas, removeSlot, saveSlot, serialize } from '../save/save';
 import type { Mode } from '../map/model';
-import { Bar, Factors, Flag, Icon, Stat, Steps, Who, cr, nf, sgn } from './bits';
-import { DepRow } from './ResourcesPanel';
+import { Bar, Flag, Icon, Stat, Steps, Who, cr, nf, sgn } from './bits';
+import { FateButton, WarCard } from './war';
 import { EQ_ICON } from './icons';
 import { fronts, monthEvents, score, store, useStore } from './store';
-import { de, o as art } from '../core/text';
+import { de } from '../core/text';
 
 // ---------- economia ----------
 export function EconomyPanel() {
@@ -38,31 +39,6 @@ export function EconomyPanel() {
 }
 
 // ---------- militar ----------
-const DONE: Record<Term, (n: string) => string> = { white: (n) => `Paz com ${n}`, reparation: (n) => `${n} pagará reparações`, liberate: (n) => `${n} liberta territórios`, vassal: (n) => `${n} é seu vassalo`, annex: (n) => `${n} agora é seu` };
-/** Fecha a paz e celebra o que foi conquistado. */
-function signPeace(w: War, t: Term) {
-  const p = store.g.s.player, foe = sideOf(w, p) === 'a' ? w.def : w.att;
-  if (store.act((x) => proposePeace(x, x.s.wars.find((y) => y.id === w.id)!, p, t))) { store.flash(p, foe, DONE[t](name(foe))); if (store.ui.panel === 'country') store.select(null); else if (!warsOf(store.g, p).length && !store.g.s.offers.length) store.open(null); }
-}
-function Fallen({ w }: { w: War }) {
-  const { g } = useStore(), p = g.s.player, a = sideOf(w, p) === 'a', foe = a ? w.def : w.att, ok = (['annex', 'vassal'] as Term[]).filter((t) => !canTerm(g, w, p, t) && termVerdict(g, w, p, t).score >= 0);
-  if ((a ? w.bar : -w.bar) < 95 || (w.att !== p && w.def !== p) || !ok.length) return null;
-  return <article className="fallen"><header><Flag id={foe} w={44} /><h3>{name(foe)} caiu</h3></header><p>Você controla o país inteiro. O que fazer com ele?</p>{ok.includes('annex') && <DepRow id={foe} />}<div className="two">{ok.map((t) => <button key={t} className={t === 'annex' ? 'primary' : 'ghost'} onClick={() => signPeace(w, t)}>{t === 'annex' ? 'Anexar' : 'Tornar vassalo'}</button>)}</div></article>;
-}
-export function WarCard({ w }: { w: War }) {
-  const { g } = useStore(), p = g.s.player, side = sideOf(w, p)!, lead = w.att === p || w.def === p, foe = side === 'a' ? w.def : w.att, bar = side === 'a' ? w.bar : -w.bar, F = sideForces(g, w), [term, setTerm] = useState<Term | null>(null);
-  const ratio = side === 'a' ? F.fa / F.fd / threatShield(g, w.att) : (F.fd * 1.1) / F.fa, ord = w.orders[p], waiting = g.s.month < w.start, terms: Term[] = ['white', 'reparation', 'liberate', 'vassal', 'annex'];
-  return <article className="war"><Fallen w={w} />
-    <header><Flag id={p} w={36} /><div><b>Guerra contra {art(foe)}</b><small>{w.why}. {waiting ? 'Combates começam no próximo mês' : `${g.s.month - w.start + 1}º mês`}{(side === 'a' ? w.defAllies : w.attAllies).length ? `. Também enfrenta ${(side === 'a' ? w.defAllies : w.attAllies).map(name).join(', ')}` : ''}</small></div><Flag id={foe} w={36} /></header>
-    <div className="warbar" role="img" aria-label={`Avanço ${nf(bar)} de 100`}><i style={bar >= 0 ? { left: '50%', width: `${bar / 2}%` } : { right: '50%', width: `${-bar / 2}%` }} className={bar >= 0 ? 'fwd' : 'back'} /><span>{bar >= 0 ? `Você ocupa ${nf(bar)}%` : `Inimigo ocupa ${nf(-bar)}%`}{!waiting && w.delta ? ` (${sgn(side === 'a' ? w.delta : -w.delta)} no mês)` : ''}</span></div>
-    <p className={'outlook l' + outlook(ratio).lvl}>{outlook(ratio).label}. Exaustão: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[foe].exh)}.</p>
-    {ord && <div className="orders"><Steps label="Força nesta frente" v={Math.round(ord.pct / 10)} max={10} names={Array.from({ length: 11 }, (_, i) => i * 10 + '%')} set={(n) => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].pct = Math.max(10, n * 10); })} desc="Metade do restante defende se o inimigo entrar" />
-      <div className="seg" role="group" aria-label="Postura">{(['atacar', 'conter'] as const).map((st) => <button key={st} aria-pressed={ord.stance === st} onClick={() => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].stance = st; })}>{st === 'atacar' ? 'Atacar' : 'Conter'}<small>{st === 'atacar' ? 'avança, perde mais' : 'segura, poupa forças'}</small></button>)}</div></div>}
-    {lead ? <><h4>Encerrar a guerra</h4><ul className="acts">{terms.filter((t) => t !== 'liberate' || !canTerm(g, w, p, t)).map((t) => { const e = canTerm(g, w, p, t), v = termVerdict(g, w, p, t); return <li key={t} className={'act' + (term === t ? ' open' : '')}><button className="acthead" aria-expanded={term === t} onClick={() => setTerm(term === t ? null : t)}><span className="t">{TERM_NAME[t]}<small>{TERM_DESC[t]}</small></span>{!e && <span className={'chip ' + (v.score >= 0 ? 'good' : 'bad')}>{v.score >= 0 ? 'Aceitaria' : `Recusaria (${sgn(v.score)})`}</span>}</button>{term === t && <div className="actbody">{e ? <p className="why">{e}</p> : <><Factors f={v.factors} total={v.score} />{v.score >= 0 ? <button className="primary" onClick={() => signPeace(w, t)}>Assinar</button> : <p className="why">O inimigo recusaria hoje.</p>}</>}</div>}</li>; })}</ul>
-      {bar < -15 && <button className="ghost danger" onClick={() => store.act((x) => surrender(x, x.s.wars.find((y) => y.id === w.id)!, p), 'Rendição assinada')}>{-bar >= 50 ? 'Render-se: virar vassalo e sobreviver' : 'Render-se e pagar reparações'}</button>}</>
-      : <button className="ghost" onClick={() => store.act((x) => leaveWar(x, x.s.wars.find((y) => y.id === w.id)!, p), 'Você deixou a guerra')}>Deixar a guerra (relação com {name(w.def)} piora)</button>}
-  </article>;
-}
 export function MilitaryPanel() {
   const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useState<'war' | 'buy' | 'force'>(wars.length ? 'war' : 'buy'), t = tab === 'war' && !wars.length ? 'buy' : tab;
   return <>
@@ -145,7 +121,7 @@ function OfferCard({ o }: { o: Offer }) {
 const RANK: Record<string, number> = { white: 0, vassal: 0, reparation: 0, call: 1, dilemma: 2, ally: 3, nap: 4, trade: 5 };
 export function ReportPanel() {
   const { g, ui } = useStore(), p = g.s.player, ev = monthEvents(g).sort((a, b) => score(g, b) - score(g, a)), top = ev.filter((e) => score(g, e) >= 30).slice(0, 6), L = ledger(g, p), wars = warsOf(g, p), r = ui.recap;
-  return <>{wars.map((w) => { const f = r?.fronts.find((x) => x.id === w.id); if (!f) return null; const now = fronts(g).find((x) => x.id === w.id)!.to, d = now - f.from; return <div key={w.id}><Fallen w={w} /><button className="front" onClick={() => store.open('mil')}><Flag id={p} w={36} /><span><b>{now >= 0 ? `Você ocupa ${nf(now)}% ${de(f.foe)}` : `${name(f.foe)} ocupa ${nf(-now)}% do seu país`}</b><i className={'fbar' + (now < 0 ? ' lose' : '')} aria-hidden="true"><i style={{ width: Math.abs(now) + '%', ['--from' as string]: Math.min(100, Math.abs(f.from)) + '%' }} /></i><small>{Math.abs(d) < 0.5 ? 'frente parada' : `${sgn(d)}% neste mês`}. Exaustão: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[f.foe].exh)}.</small></span><Flag id={f.foe} w={36} /></button></div>; })}
+  return <>{wars.map((w) => { const f = r?.fronts.find((x) => x.id === w.id); if (!f) return null; const now = fronts(g).find((x) => x.id === w.id)!.to, d = now - f.from; return <div key={w.id}>{won(w, p) && <FateButton w={w} />}<button className="front" onClick={() => store.open('mil')}><Flag id={p} w={36} /><span><b>{now >= 0 ? `Você ocupa ${nf(now)}% ${de(f.foe)}` : `${name(f.foe)} ocupa ${nf(-now)}% do seu país`}</b><i className={'fbar' + (now < 0 ? ' lose' : '')} aria-hidden="true"><i style={{ width: Math.abs(now) + '%', ['--from' as string]: Math.min(100, Math.abs(f.from)) + '%' }} /></i><small>{Math.abs(d) < 0.5 ? 'frente parada' : `${sgn(d)}% neste mês`}. Exaustão: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[f.foe].exh)}.</small></span><Flag id={f.foe} w={36} /></button></div>; })}
     {[...g.s.offers].sort((a, b) => RANK[a.t] - RANK[b.t]).map((o) => <OfferCard key={o.id} o={o} />)}
     <div className="reshead"><div><b className={g.s.c[p].treasury < 0 ? 'bad' : ''}>{cr(g.s.c[p].treasury)} Cr</b><small>no tesouro{r ? `, ${sgn(r.cash)} no mês` : ''}</small></div><div><b className={L.net < 0 ? 'bad' : 'good'}>{sgn(L.net, 1)} Cr</b><small>previsto para o próximo</small></div></div>
     {top.length > 0 && <><h3>No mundo</h3><ul className="events">{top.map((e, i) => <EventRow key={i} e={e} />)}</ul></>}{ev.length > top.length && <button className="ghost" onClick={() => store.open('hist')}>Mais {ev.length - top.length} acontecimentos</button>}</>;
