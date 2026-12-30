@@ -21,11 +21,11 @@ export const FOCI: Focus[] = [
   { id: 'mercados', name: 'Abrir mercados', goal: 'Tenha 2 acordos comerciais a mais', path: 'economica', need: 2, months: 12, prize: { pi: 10 }, now: (g) => g.d.trade[P(g)].length, no: (g) => (slots(g, P(g)) - g.d.trade[P(g)].length < 2 ? 'Exige 2 vagas de acordo comercial livres' : null) },
   { id: 'capital', name: 'Investir no exterior', goal: 'Faça 3 investimentos em outros países', path: 'economica', need: 3, months: 12, prize: { pi: 8, stab: 2 }, now: levels },
   { id: 'jazidas', name: 'Explorar riquezas', goal: 'Conclua 2 níveis de exploração', path: 'economica', need: 2, months: 24, prize: { rev: 1 }, now: opened, no: (g) => (sites(g, P(g)).reduce((n, x) => n + 3 - x.lvl, 0) < 2 ? 'Não há jazidas a explorar no seu território' : null) },
-  { id: 'esfera', name: 'Ampliar a esfera', goal: 'Ganhe 1 Estado associado ou vassalo', path: 'diplomatica', need: 1, months: 24, prize: { rev: 1, stab: 3 }, now: (g) => clientsOf(g, P(g)).length, no: (g) => (g.s.c[P(g)].patron ? 'Livre-se da tutela antes' : null) },
+  { id: 'esfera', name: 'Liderar outro país', goal: 'Ganhe 1 país associado ou vassalo', path: 'diplomatica', need: 1, months: 24, prize: { rev: 1, stab: 3 }, now: (g) => clientsOf(g, P(g)).length, no: (g) => (g.s.c[P(g)].patron ? 'Antes, deixe de seguir outro país' : null) },
   { id: 'alianca', name: 'Buscar um aliado', goal: 'Assine 1 aliança defensiva', path: 'diplomatica', need: 1, months: 18, prize: { pi: 10 }, now: allies },
   { id: 'rearmar', name: 'Reforçar as forças', goal: 'Aumente sua força militar em 30%', path: 'militar', need: 30, months: 18, prize: { stab: 5 }, now: (g) => power(g, P(g)) },
-  { id: 'territorio', name: 'Ampliar o território', goal: 'Incorpore 1 território, por guerra ou acordo', path: 'militar', need: 1, months: 36, prize: { stab: 6, threat: -5 }, now: (g) => g.d.own[P(g)].length },
-  { id: 'ordem', name: 'Pacificar o país', goal: 'Leve a estabilidade a 65', path: null, need: 65, months: 18, prize: { rev: 1 }, now: (g) => g.s.c[P(g)].stab, no: (g) => (g.s.c[P(g)].stab >= 60 ? 'Seu país já está estável' : null) },
+  { id: 'territorio', name: 'Ampliar o território', goal: 'Ganhe 1 território, por guerra ou acordo', path: 'militar', need: 1, months: 36, prize: { stab: 6, threat: -5 }, now: (g) => g.d.own[P(g)].length },
+  { id: 'ordem', name: 'Acalmar o país', goal: 'Leve a estabilidade a 65', path: null, need: 65, months: 18, prize: { rev: 1 }, now: (g) => g.s.c[P(g)].stab, no: (g) => (g.s.c[P(g)].stab >= 60 ? 'Seu país já está estável' : null) },
 ];
 export const FOCUS: Record<string, Focus> = Object.fromEntries(FOCI.map((f) => [f.id, f]));
 /** Quanto já foi feito, na unidade da meta. */

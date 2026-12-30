@@ -7,7 +7,7 @@ Mundo de janeiro de 2026, 199 países jogáveis, um mês por turno. Ninguém com
 ## Vitória (basta uma)
 - **Militar:** controlar uma fatia do poder econômico mundial por 6 meses. Vassalos contam 75%.
 - **Econômica:** sua economia somada à dos dependentes atinge a meta, com 14 países dependentes, por 12 meses. Dependência vem de comércio e investimento.
-- **Diplomática:** chegar a 80 de mandato. O mandato cresce com votos de associados e aliados.
+- **Diplomática:** chegar a 80 de apoio mundial. O apoio cresce com votos de associados e aliados.
 
 As metas militar e econômica crescem com o tamanho inicial do país, para que Luxemburgo e Estados Unidos tenham desafio próprio. Rivais avançam mais devagar, e o jogador vê a corrida.
 
@@ -15,7 +15,7 @@ As metas militar e econômica crescem com o tamanho inicial do país, para que L
 Impostos, comércio, retorno de investimentos e tributos pagam administração, forças, investimento público, gasto social, diplomacia, ocupação e juros. Quatro recursos: energia, alimentos, minerais, tecnologia. Déficit prejudica indústria, estabilidade ou preço de equipamentos, e se cobre com acordos comerciais. Dívida longa leva à austeridade.
 
 ## Militar
-Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, exaustão e aliados chamados. Termina por acordo (paz branca, reparações, vassalagem, anexação) ou rendição. O inimigo se rende com 100% de ocupação, ou com 60% se sua exaustão passar de 75; então o vencedor escolhe o destino do país vendo saldo, estabilidade e ameaça de antes e depois. Adiar mantém a guerra. Conquistar gera ameaça; ameaça alta forma coalizões.
+Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, cansaço e aliados chamados. Termina por acordo (paz branca, indenização, vassalagem, anexação) ou rendição. O inimigo se rende com 100% de ocupação, ou com 60% se sua exaustão passar de 75; então o vencedor escolhe o destino do país vendo saldo, estabilidade e ameaça de antes e depois. Adiar mantém a guerra. Conquistar gera ameaça; ameaça alta forma coalizões.
 
 ## Primeiros passos
 Três passos na própria partida (`src/ui/guide.ts`, `src/ui/Teach.tsx`): criar uma renda (o melhor acordo que aceitam hoje), passar o mês e escolher o caminho (comércio, diplomacia ou força). O motivo fica atrás de "Por quê?" e dá para pular. Quem conclui ou pula não vê de novo; volta pelo menu. O caminho (`goal`) não muda regra nenhuma: orienta a sugestão no alto da tela e se troca em Vitória.
@@ -38,7 +38,7 @@ Dez jazidas: petróleo, gás, carvão, ferro, cobre, lítio, terras raras, ouro,
 - **Exploração:** nível 0 a 3. Cada nível custa, demora e rende por mês. O país tem de 1 a 3 equipes, conforme a economia.
 - **Abastecimento:** cada 2 níveis abertos de energia, alimentos ou minerais somam +1 ao índice correspondente.
 - **Poluição:** petróleo, carvão, terras raras e madeira no nível máximo aberto pelo jogador tiram 2 de estabilidade cada, até 6.
-- **Prospecção:** 6 meses, chance pelo tamanho do território, até 3 descobertas. Territórios abaixo de 2.000 km² não prospectam.
+- **Procurar jazidas:** 6 meses, chance pelo tamanho do território, até 3 descobertas. Territórios abaixo de 2.000 km² não podem procurar.
 - **Preço mundial:** oscila de 0,5 a 2,2 e sobe quando grandes produtores entram em guerra.
 - A jazida pertence ao território: quem conquista leva, e só pode abrir obras com 50% de integração.
 
@@ -60,10 +60,26 @@ Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por i
 `npx vite-node tools/farm.ts VAT 480` joga essa exploração e mostra se ela voltou a funcionar.
 
 ## Diplomacia
-Relação de -100 a 100 com fatores visíveis. Tratados: comércio, não agressão, aliança. Com 50 de influência e boa relação, um país vira Estado associado, que depois pode ser integrado sem guerra. Sanções, ajuda e quebra de tratado têm custo. Toda proposta mostra antes se seria aceita e por quê.
+Relação de -100 a 100 com fatores visíveis. Tratados: comércio, não agressão, aliança. Com 50 de influência e boa relação, um país vira país associado, que depois pode ser integrado sem guerra. Sanções, ajuda e quebra de tratado têm custo. Toda proposta mostra antes se seria aceita e por quê.
 
 ## Estabilidade
 Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, reduz receita e abre caminho a revoltas. Dilemas internos aparecem de tempos em tempos.
 
 ## IA
-Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, justificativa e risco; o sorteio só desempata ou atrasa.
+Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, motivo e risco; o sorteio só desempata ou atrasa.
+
+## Palavras e letras
+O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do código não mudam.
+
+| Na tela | No código | Evitar |
+|---|---|---|
+| Cansaço | `exh` | exaustão |
+| Preparo das tropas | `budget.mil` | prontidão |
+| Contas em crise | `insolv` | insolvência, austeridade |
+| Indenização | `reparation` | reparações |
+| Apoio mundial | `mandate` | mandato |
+| País associado | `assoc` | Estado associado, esfera, órbita |
+| Motivo (de guerra) | `why` | justificativa |
+| Procurar jazidas | `prospect` | prospecção |
+
+Letras: só `--f1` a `--f6` em `style.css` (detalhe, apoio, texto, destaque, título, abertura). O teste de navegador recusa tamanho avulso.

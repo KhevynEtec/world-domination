@@ -128,7 +128,7 @@ function Flash() { const { ui } = useStore(), f = ui.flash; return f ? <div clas
 function End() {
   const { g, ui } = useStore(), r = g.s.result, p = g.s.player, dead = !g.s.c[p].alive; if ((!r && !dead) || ui.seenResult) return null;
   const WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' }, by = dead ? g.s.t[p]?.owner ?? p : r!.who;
-  return <div className="modal" role="dialog" aria-modal="true" aria-labelledby="fim"><div><Flag id={by} w={96} /><h2 id="fim">{dead ? 'Seu país caiu' : r!.win ? 'O mundo é seu' : 'Outro chegou primeiro'}</h2><p>{dead ? `${name(p)} perdeu a soberania em ${dateOf(g.s.month)}. O território está sob controle ${de(by)}.` : `${name(r!.who)} alcançou a vitória ${WAY[r!.path]} em ${dateOf(r!.m)}.`}</p><button className="primary big" autoFocus onClick={() => store.quit()}>Nova partida</button>{!dead && <button className="ghost" onClick={() => { g.s.endless = true; store.set({ seenResult: true }); }}>Continuar jogando</button>}</div></div>;
+  return <div className="modal" role="dialog" aria-modal="true" aria-labelledby="fim"><div><Flag id={by} w={96} /><h2 id="fim">{dead ? 'Seu país caiu' : r!.win ? 'O mundo é seu' : 'Outro chegou primeiro'}</h2><p>{dead ? `${name(p)} perdeu a independência em ${dateOf(g.s.month)}. O território está sob controle ${de(by)}.` : `${name(r!.who)} alcançou a vitória ${WAY[r!.path]} em ${dateOf(r!.m)}.`}</p><button className="primary big" autoFocus onClick={() => store.quit()}>Nova partida</button>{!dead && <button className="ghost" onClick={() => { g.s.endless = true; store.set({ seenResult: true }); }}>Continuar jogando</button>}</div></div>;
 }
 
 export function App() {

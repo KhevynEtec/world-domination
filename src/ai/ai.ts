@@ -169,7 +169,7 @@ function coalition(g: Game, c: CountryId) {
     if (treaty(g, 'nap', c, o)) { breakTreaty(g, 'nap', c, o); return; } // aviso: a guerra só pode vir depois da trégua
     if (canDeclare(g, c, o)) continue;
     const x = plan(g, c, o); if (!x.strong || rand(s) > 0.3) continue;
-    refresh(g); declareWar(g, c, o, 'Conter hegemonia', x.pals); return;
+    refresh(g); declareWar(g, c, o, 'Frear quem domina', x.pals); return;
   }
 }
 function considerWar(g: Game, c: CountryId) {

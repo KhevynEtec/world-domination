@@ -20,7 +20,7 @@ export function NationsPanel() {
       <ul className="lands">{q.need.map((t) => { const ok = holds(g, p, t, q), own = g.s.t[t].owner; return <li key={t}><button className={ok ? 'ok' : ''} onClick={() => { if (own) { store.select(own); store.show(own); } }}><Flag id={t} w={24} /><span>{name(t)}{own && own !== t && !ok && <small>com {name(own)}</small>}</span>{ok && <><Icon n="ok" s={16} /><span className="vh">controlado</span></>}</button></li>; })}</ul>
       {!done && <><p>{q.kind === 'province' ? 'O território muda de nome e a integração sobe para 50%: ocupação mais barata.' : 'O país muda de nome. Estabilidade +6 agora e por 48 meses, territórios da lista com 60% de integração e motivo para reunificar o que falta. A ameaça sobe 8.'}</p>
         {no ? <p className="why">{no}.</p> : <button className="primary" onClick={() => found(q)}>{q.kind === 'province' ? 'Criar província' : 'Fundar'} ({c.cr} Cr e {c.pi} de influência)</button>}</>}</div>}</li>; })}</ul>
-    <p className="fine">Vassalos e Estados associados também contam para nações. Inspiração histórica ou hipotética; regras e efeitos são valores de jogo, sem posição política. Bandeiras históricas, versões simplificadas ou invenções do jogo.</p></>;
+    <p className="fine">Vassalos e países associados também contam para nações. Inspiração histórica ou hipotética; regras e efeitos são valores de jogo, sem posição política. Bandeiras históricas, versões simplificadas ou invenções do jogo.</p></>;
 }
 /** Mostra para que serve tomar este país. */
 export function NationHint({ id }: { id: CountryId }) {

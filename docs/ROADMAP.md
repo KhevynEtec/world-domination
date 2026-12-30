@@ -10,7 +10,8 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito: porcentagem de vitória honesta, exigências, disputa por parceiros, rivais que vencem, nações e províncias formáveis (32) com bandeiras; ensino em três passos com "Por quê?" e caminho de vitória que guia as sugestões.
 - Feito: foco nacional (8 objetivos com prazo e recompensa).
 - Feito: aviso de coalizão (no mapa, em Forças, antes da guerra e antes da anexação).
-- Falta: palavras simples, escala de letras.
+- Feito: vocabulário simples e único, seis tamanhos de letra.
+- Falta: confirmar antes de apagar partida salva, verificar se as coalizões estão raras demais, teste em celular de verdade.
 
 ## Equilíbrio medido (robôs, `npm run balance`)
 | Caminho | Resultado |

@@ -40,7 +40,7 @@ export function canExploit(g: Game, c: CountryId, t: TerritoryId, d: Dep): strin
   if (x.lvl >= 3) return 'Exploração no máximo';
   if (g.s.projects.some((p) => p.t === t && p.d === d)) return 'Obra em andamento';
   if (g.s.t[t].integ < 50) return 'Território ainda não integrado (mínimo 50%)';
-  if (s.insolv > 0) return 'País em austeridade';
+  if (s.insolv > 0) return 'Contas em crise';
   if (freeCrews(g, c) < 1) return 'Todas as equipes estão ocupadas';
   if (s.treasury < exploitCost(x)) return 'Tesouro insuficiente';
   return null;
@@ -53,10 +53,10 @@ export const prospectCost = (g: Game, c: CountryId) => 6 + 0.05 * g.d.e[c];
 export const prospectChance = (g: Game, c: CountryId) => clamp(0.12 + Math.log10(Math.max(1, g.d.own[c].reduce((a, t) => a + T[t].km2, 0) / 1e4)) * 0.16, 0.08, 0.6);
 export function canProspect(g: Game, c: CountryId): string | null {
   const s = g.s.c[c];
-  if (projects(g, c).some((p) => !p.d)) return 'Prospecção em andamento';
-  if (g.d.own[c].reduce((a, t) => a + T[t].km2, 0) < 2000) return 'Território pequeno demais para prospectar';
+  if (projects(g, c).some((p) => !p.d)) return 'Busca em andamento';
+  if (g.d.own[c].reduce((a, t) => a + T[t].km2, 0) < 2000) return 'Território pequeno demais para procurar jazidas';
   if ((s.finds ?? 0) >= B.DEP_FINDS) return 'O subsolo já foi todo mapeado';
-  if (s.insolv > 0) return 'País em austeridade';
+  if (s.insolv > 0) return 'Contas em crise';
   if (freeCrews(g, c) < 1) return 'Todas as equipes estão ocupadas';
   if (s.treasury < prospectCost(g, c)) return 'Tesouro insuficiente';
   return null;
@@ -77,7 +77,7 @@ export function resourceStep(g: Game) {
       const min = DEPS.filter((d) => !DEP[d].renew && rich(g, p.t, d) < 3), d = min[Math.floor(rand(s) * min.length)]; if (!d) continue;
       const t = s.t[p.t]; t.found = { ...t.found, [d]: (t.found?.[d] ?? 0) + 1 }; s.c[p.c].finds = (s.c[p.c].finds ?? 0) + 1;
       event(g, 'economia', [p.c], `Descoberta ${de(p.c)}: nova jazida de ${DEP[d].name.toLowerCase()}`, 30);
-    } else if (p.c === s.player) event(g, 'economia', [p.c], `Prospecção ${de(p.c)} não encontrou jazida viável`, 5);
+    } else if (p.c === s.player) event(g, 'economia', [p.c], `Busca ${de(p.c)} não encontrou jazida`, 5);
   }
   s.projects = s.projects.filter((x) => x.end > s.month && s.t[x.t].owner === x.c);
   // preço: volta à média, treme, e sobe quando grandes produtores estão em guerra

@@ -19,7 +19,7 @@ const num = (v: number, d: number) => nf(v, d).replace('-', '−');
 /** Antes e depois, lado a lado: o mesmo quadro vale para prever e para contar o que houve. */
 function Shift({ a, b }: { a: Stand; b: Stand }) {
   const row = (n: string, x: number, y: number, up: boolean, d = 0) => { const k = 10 ** d, dif = Math.round(y * k) - Math.round(x * k); return <li key={n}><span>{n}</span><b className={!dif ? '' : dif > 0 === up ? 'good' : 'bad'}>{dif ? <><span className="vh">de </span>{num(x, d)} <span aria-hidden="true">→</span><span className="vh">para</span> {num(y, d)}</> : 'não muda'}</b></li>; };
-  return <ul className="shift">{row('Saldo por mês, em Cr', a.net, b.net, true, 1)}{row('Estabilidade tende a', a.stab, b.stab, true)}{row('Ameaça ao mundo', a.threat, b.threat, false)}</ul>;
+  return <ul className="shift">{row('Saldo por mês, em Cr', a.net, b.net, true, 1)}{row('Estabilidade caminha para', a.stab, b.stab, true)}{row('Ameaça ao mundo', a.threat, b.threat, false)}</ul>;
 }
 
 /** Atalho para a decisão, onde quer que a guerra apareça. */
@@ -27,10 +27,10 @@ export const FateButton = ({ w }: { w: War }) => { const f = foeOf(w, store.g.s.
 
 const PLAIN: Record<Term, string> = {
   annex: 'O território vira seu. Dá mais recursos, mas a ocupação custa caro e assusta o mundo.', vassal: 'O país continua existindo, obedece a você e paga 12% da receita.',
-  reparation: 'Você sai do país e recebe 15% da receita dele por 24 meses.', liberate: 'Devolve a soberania dos países que ele conquistou. O mundo passa a temer menos você.', white: 'A guerra acaba e nada muda.',
+  reparation: 'Você sai do país e recebe 15% da receita dele por 24 meses.', liberate: 'Os países que ele conquistou voltam a ser independentes. O mundo passa a temer menos você.', white: 'A guerra acaba e nada muda.',
 };
-const SHORT: Record<Term, string> = { annex: 'Anexar', vassal: 'Vassalo', reparation: 'Reparações', liberate: 'Libertar', white: 'Paz' };
-const DO: Record<Term, string> = { annex: 'Anexar o país', vassal: 'Tornar vassalo', reparation: 'Cobrar reparações e sair', liberate: 'Libertar os conquistados', white: 'Assinar a paz' };
+const SHORT: Record<Term, string> = { annex: 'Anexar', vassal: 'Vassalo', reparation: 'Indenização', liberate: 'Libertar', white: 'Paz' };
+const DO: Record<Term, string> = { annex: 'Anexar o país', vassal: 'Tornar vassalo', reparation: 'Cobrar indenização e sair', liberate: 'Libertar os conquistados', white: 'Assinar a paz' };
 export function FatePanel() {
   const { g, mapV } = useStore(), [pick, setPick] = useState<Term | null>(null), p = g.s.player, w = wonWars(g, p)[0];
   const list = useMemo(() => { if (!w) return []; const foe = foeOf(w, p); return (['annex', 'vassal', 'reparation', 'liberate'] as Term[]).filter((t) => t !== 'liberate' || captives(g, foe).length).map((t) => { const no = refusal(g, w, p, t), x = no ? null : peaceGame(g, w, p, t); return { t, no, to: no ? null : stand(x!, p), r: x && risk(x, p) }; }); }, [g, w, mapV]);
@@ -42,7 +42,7 @@ export function FatePanel() {
     <p>{PLAIN[cur.t]}</p>
     {cur.r && <CoalitionNote r={cur.r} alt={calm ? `${SHORT[calm.t]}: ameaça ${nf(calm.r!.threat)}, com menos risco.` : undefined} />}
     {cur.to && <><small>Agora, em guerra, e depois da paz:</small><Shift a={stand(g, p)} b={cur.to} /></>}
-    {cur.t === 'annex' && <DepRow id={foe} />}<NationHint id={foe} /><small>Se deixar para depois, a guerra continua e a exaustão sobe.</small>
+    {cur.t === 'annex' && <DepRow id={foe} />}<NationHint id={foe} /><small>Se deixar para depois, a guerra continua e o cansaço sobe.</small>
     <div className="dock">{cur.to ? <button className="primary" onClick={() => signPeace(w.id, cur.t)}>{DO[cur.t]}</button> : <p className="why">{cur.no}.</p>}</div></div>;
 }
 
@@ -67,7 +67,7 @@ export function EndCard() {
 
 function Surrender({ w }: { w: War }) {
   const { g } = useStore(), [ask, setAsk] = useState(false), p = g.s.player, foe = foeOf(w, p), t = surrenderTerm(g, w, p);
-  if (!ask) return <button className="ghost danger" onClick={() => setAsk(true)}>{t === 'vassal' ? 'Render-se: virar vassalo e sobreviver' : 'Render-se e pagar reparações'}</button>;
+  if (!ask) return <button className="ghost danger" onClick={() => setAsk(true)}>{t === 'vassal' ? 'Render-se: virar vassalo e sobreviver' : 'Render-se e pagar indenização'}</button>;
   return <div className="offer"><h3>Render-se {ao(foe)}?</h3><p>{t === 'vassal' ? `Você vira vassalo ${de(foe)} e paga 12% da receita.` : 'Você paga 15% da receita por 24 meses.'} A guerra termina agora.</p><Shift a={stand(g, p)} b={surrenderPreview(g, w, p)} /><div className="two"><button className="ghost" onClick={() => setAsk(false)}>Continuar lutando</button><button className="ghost danger" onClick={() => store.act((x) => surrender(x, x.s.wars.find((y) => y.id === w.id)!, p))}>Render-se</button></div></div>;
 }
 const PACE = (m: number | null) => { const n = Math.abs(m ?? 0), k = `${n} ${n > 1 ? 'meses' : 'mês'}`; return m === null ? 'A frente está parada.' : n > 60 ? 'Neste ritmo, a guerra não acaba tão cedo.' : m > 0 ? `Estimativa neste ritmo: vitória em ${k}.` : `Estimativa neste ritmo: derrota em ${k}.`; };
@@ -77,10 +77,10 @@ export function WarCard({ w }: { w: War }) {
   return <article className="war">{won(w, p) && <FateButton w={w} />}
     <header><Flag id={p} w={36} /><div><b>Guerra contra {art(foe)}</b><small>{w.why}. {waiting ? 'Combates começam no próximo mês' : `${g.s.month - w.start + 1}º mês`}{(side === 'a' ? w.defAllies : w.attAllies).length ? `. Também enfrenta ${(side === 'a' ? w.defAllies : w.attAllies).map(name).join(', ')}` : ''}</small></div><Flag id={foe} w={36} /></header>
     <div className="warbar" role="img" aria-label={`Avanço ${nf(bar)} de 100`}><i style={bar >= 0 ? { left: '50%', width: `${bar / 2}%` } : { right: '50%', width: `${-bar / 2}%` }} className={bar >= 0 ? 'fwd' : 'back'} /><span>{bar >= 0 ? `Você ocupa ${nf(bar)}%` : `Inimigo ocupa ${nf(-bar)}%`}{!waiting && w.delta ? ` (${sgn(side === 'a' ? w.delta : -w.delta)} no mês)` : ''}</span></div>
-    <p className={'outlook l' + outlook(ratio).lvl}>{outlook(ratio).label}. Exaustão: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[foe].exh)}.</p>
-    {!waiting && lead && !won(w, p) && <p className="fine">{PACE(pace(w, p))} A rendição vem com 100% de ocupação, ou com 60% se a exaustão do ocupado passar de 75.</p>}
+    <p className={'outlook l' + outlook(ratio).lvl}>{outlook(ratio).label}. Cansaço: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[foe].exh)}.</p>
+    {!waiting && lead && !won(w, p) && <p className="fine">{PACE(pace(w, p))} A rendição vem com 100% de ocupação, ou com 60% se o cansaço do ocupado passar de 75.</p>}
     {ord && <div className="orders"><Steps label="Força nesta frente" v={Math.round(ord.pct / 10)} max={10} names={Array.from({ length: 11 }, (_, i) => i * 10 + '%')} set={(n) => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].pct = Math.max(10, n * 10); })} desc="Metade do restante defende se o inimigo entrar" />
-      <div className="seg" role="group" aria-label="Postura">{(['atacar', 'conter'] as const).map((st) => <button key={st} aria-pressed={ord.stance === st} onClick={() => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].stance = st; })}>{st === 'atacar' ? 'Atacar' : 'Conter'}<small>{st === 'atacar' ? 'avança, perde mais' : 'segura, poupa forças'}</small></button>)}</div></div>}
+      <div className="seg" role="group" aria-label="Postura">{(['atacar', 'conter'] as const).map((st) => <button key={st} aria-pressed={ord.stance === st} onClick={() => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].stance = st; })}>{st === 'atacar' ? 'Atacar' : 'Segurar'}<small>{st === 'atacar' ? 'avança, perde mais' : 'defende, perde menos'}</small></button>)}</div></div>}
     {lead ? <><h4>Encerrar a guerra</h4><ul className="acts">{terms.filter((t) => t !== 'liberate' || !canTerm(g, w, p, t)).map((t) => { const e = canTerm(g, w, p, t), v = termVerdict(g, w, p, t); return <li key={t} className={'act' + (term === t ? ' open' : '')}><button className="acthead" aria-expanded={term === t} onClick={() => setTerm(term === t ? null : t)}><span className="t">{TERM_NAME[t]}<small>{TERM_DESC[t]}</small></span>{!e && <span className={'chip ' + (v.score >= 0 ? 'good' : 'bad')}>{v.score >= 0 ? 'Aceitaria' : `Recusaria (${sgn(v.score)})`}</span>}</button>{term === t && <div className="actbody">{e ? <p className="why">{e}</p> : <><Factors f={v.factors} total={v.score} />{v.score >= 0 && <CoalitionNote r={risk(peaceGame(g, w, p, t), p)} />}{v.score >= 0 ? <button className="primary" onClick={() => signPeace(w.id, t)}>Assinar</button> : <p className="why">O inimigo recusaria hoje.</p>}</>}</div>}</li>; })}</ul>
       {bar < -15 && <Surrender w={w} />}</>
       : <button className="ghost" onClick={() => store.act((x) => leaveWar(x, x.s.wars.find((y) => y.id === w.id)!, p), 'Você deixou a guerra')}>Deixar a guerra (relação com {name(w.def)} piora)</button>}

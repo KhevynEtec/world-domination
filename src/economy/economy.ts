@@ -104,7 +104,7 @@ export function quote(g: Game, c: CountryId, q: Eq, n: number): Quote {
   const cost = u * home + u * (1 + B.IMPORT_EXTRA) * imported;
   const partner = g.d.trade[c].length > 0;
   let error: string | null = null;
-  if (s.insolv > 0) error = 'País em austeridade: compras suspensas';
+  if (s.insolv > 0) error = 'Contas em crise: compras suspensas';
   else if (n < 1) error = 'Escolha a quantidade';
   else if (armyValue(g, c, true) + n * EQ[q].cost > armyCap(g, c)) error = 'Capacidade militar no limite: faltam pessoal e bases para mais equipamento';
   else if (q === 'nav' && !coastal(g, c)) error = 'País sem litoral';
@@ -135,7 +135,7 @@ export function canInvest(g: Game, a: CountryId, b: CountryId): string | null {
   if (atWar(g, a, b)) return 'Países em guerra';
   if (sanctioned(g, a, b)) return 'Há sanção em vigor';
   if (rel(g, a, b) < -20) return 'Relação ruim demais (mínimo −20)';
-  if (g.s.c[a].insolv > 0) return 'País em austeridade';
+  if (g.s.c[a].insolv > 0) return 'Contas em crise';
   if (g.s.c[a].treasury < investCost(g, a, b, l)) return 'Tesouro insuficiente';
   const cd = (g.s.inflCd[key(a, b) + '#'] ?? 0) - g.s.month; if (cd > 0) return `Obras em andamento: próximo nível em ${cd} ${cd > 1 ? 'meses' : 'mês'}`;
   if (portfolio(g, a) + investCost(g, a, b, l) > portfolioCap(g, a)) return 'Sua economia não sustenta mais investimentos no exterior';
@@ -186,7 +186,7 @@ export function economyStep(g: Game) {
       s.treasury = -3 * L.revenue; s.stab = Math.max(0, s.stab - 15); s.insolv = 18;
       for (const q of EQS) s.army[q] *= 0.8;
       s.budget = { inv: 0, soc: Math.min(1, s.budget.soc), dip: 0, mil: 0 };
-      event(g, 'economia', [c], `Insolvência ${de(c)}: começa um período de austeridade`, 35);
+      event(g, 'economia', [c], `Crise nas contas ${de(c)}: compras suspensas por um tempo`, 35);
     }
   }
   for (const k in g.s.invest) { const [a, b] = k.split('>'); if (!g.s.c[a].alive || !g.s.c[b].alive || atWar(g, a, b)) delete g.s.invest[k]; }

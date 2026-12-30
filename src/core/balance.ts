@@ -29,13 +29,13 @@ export const RES_NAMES = ['Energia', 'Alimentos', 'Minerais', 'Tecnologia'] as c
 export interface EqDef { id: Eq; name: string; cost: number; atk: number; def: number; keep: number; months: number; desc: string }
 export const EQ: Record<Eq, EqDef> = {
   arm: { id: 'arm', name: 'Blindados', cost: 10, atk: 10, def: 8, keep: 0.006, months: 2, desc: 'Os únicos que ocupam território. Sem eles a ofensiva não avança.' },
-  air: { id: 'air', name: 'Aviação', cost: 14, atk: 16, def: 7, keep: 0.010, months: 4, desc: 'Ataque mais forte, mas as baterias inimigas a neutralizam.' },
+  air: { id: 'air', name: 'Aviação', cost: 14, atk: 16, def: 7, keep: 0.010, months: 4, desc: 'Ataque mais forte, mas as baterias inimigas derrubam.' },
   bat: { id: 'bat', name: 'Baterias', cost: 6, atk: 0, def: 9, keep: 0.004, months: 1, desc: 'Defesa barata e antiaérea. Não atacam.' },
-  nav: { id: 'nav', name: 'Navios', cost: 18, atk: 6, def: 8, keep: 0.009, months: 6, desc: 'Transportam a força além-mar e protegem a costa.' },
+  nav: { id: 'nav', name: 'Navios', cost: 18, atk: 6, def: 8, keep: 0.009, months: 6, desc: 'Levam a força pelo mar e protegem a costa.' },
 };
 export const PROFILE: Record<Profile, { name: string; desc: string; minR: number; mil: number; mix: Record<Eq, number>; budget: [inv: number, soc: number, dip: number, mil: number]; tired: number }> = {
   exp: { name: 'Expansionista', desc: 'Forte diante dos vizinhos; busca território.', minR: 1.35, mil: 0.7, mix: { arm: 0.5, air: 0.25, bat: 0.1, nav: 0.15 }, budget: [1, 2, 1, 2], tired: 75 },
-  equ: { name: 'Equilibrado', desc: 'Sem prioridade dominante.', minR: 1.8, mil: 0.45, mix: { arm: 0.35, air: 0.2, bat: 0.3, nav: 0.15 }, budget: [2, 2, 1, 1], tired: 60 },
+  equ: { name: 'Equilibrado', desc: 'Faz um pouco de tudo.', minR: 1.8, mil: 0.45, mix: { arm: 0.35, air: 0.2, bat: 0.3, nav: 0.15 }, budget: [2, 2, 1, 1], tired: 60 },
   eco: { name: 'Econômico', desc: 'Prioriza comércio, indústria e investimento.', minR: 2.8, mil: 0.3, mix: { arm: 0.2, air: 0.2, bat: 0.4, nav: 0.2 }, budget: [3, 2, 1, 1], tired: 45 },
   dip: { name: 'Diplomático', desc: 'Busca influência, alianças e acordos.', minR: 9, mil: 0.3, mix: { arm: 0.25, air: 0.2, bat: 0.4, nav: 0.15 }, budget: [2, 2, 3, 1], tired: 40 },
   def: { name: 'Defensivo', desc: 'Cercado por vizinhos mais fortes; prioriza proteção.', minR: 9, mil: 0.6, mix: { arm: 0.2, air: 0.1, bat: 0.6, nav: 0.1 }, budget: [2, 2, 1, 2], tired: 70 },

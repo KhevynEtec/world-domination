@@ -62,6 +62,7 @@ const layout = async (p, n) => { const r = await p.evaluate(() => ({ over: docum
     await p.getByRole('button', { name: 'Fazer agora' }).click(); ok('foco: leva à ação', await p.evaluate(() => __store.ui.panel === 'country' && __store.ui.act === 'inv')); await p.evaluate(() => { __store.open(null); __store.g.s.wars = []; __store.g.s.offers = []; __store.g.s.invest['BRA>PRY'] = 3; __store.act(() => null); }); await month(p); ok('foco: cumprido e pago', await p.evaluate(() => __store.g.s.focusDone?.capital === __store.g.s.month));
     ok('nações: sem erros', !p.errs.length, p.errs.join('|')); await p.context().close();
   };
+  const css = fs.readFileSync(path.join(__dirname, '../src/ui/style.css'), 'utf8'), stray = css.match(/font-size:(?!var\(--f[1-6]\))[^;}]*/g); ok('letras: só os seis tamanhos da escala', !stray, String(stray));
   const T = [coal(), nations(), flow('390x664', 390, 664, true), flow('320x568', 320, 568, true), flow('750x340', 750, 340, true), flow('1440x900', 1440, 900, false), touch(), keys(), war()];
   for (const r of await Promise.allSettled(T)) if (r.status === 'rejected') ok('fluxo', false, String(r.reason).slice(0, 400));
   await b.close(); console.log(fails ? `${fails} falhas` : 'tudo certo'); process.exit(fails ? 1 : 0);

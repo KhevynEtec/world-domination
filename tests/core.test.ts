@@ -122,7 +122,7 @@ describe('nações e pressão', () => {
   it('Brasil com o Uruguai cria a Cisplatina', () => { const g = newGame('BRA', 1), q = NATION.cisplatina, x = g.s.c.BRA; x.treasury = 500; x.pi = 40; expect(canForm(g, 'BRA', q)).toMatch(/Uruguai/); D.absorb(g, 'BRA', 'URY', 0); expect(form(g, 'BRA', q)).toBeNull(); expect(name('URY')).toBe('Cisplatina'); expect(flagOf('URY')).toBe('cisplatina'); expect(flagOf('BRA')).toBe('BRA'); expect(g.s.t.URY.integ).toBe(50); expect(form(g, 'BRA', q)).toBe('Já formada'); });
   it('Rússia com oito repúblicas funda a União Soviética, salva e continua', () => {
     const g = newGame('RUS', 1), q = NATION.urss, x = g.s.c.RUS; x.treasury = 1e4; x.pi = 40; x.stab = 80; for (const t of ['BLR', 'KAZ', 'UZB', 'TKM', 'KGZ', 'TJK', 'GEO']) D.absorb(g, 'RUS', t, 0); expect(canForm(g, 'RUS', q)).toMatch(/mais 1/);
-    D.setPatron(g, 'ARM', 'RUS', 'vassal'); x.treasury = 1e4; expect(form(g, 'RUS', q)).toBeNull(); expect(de('RUS')).toBe('da União Soviética'); if (!canDeclare(g, 'RUS', 'LTU')) { declareWar(g, 'RUS', 'LTU'); expect(g.s.wars[0].why).not.toBe('Sem justificativa'); }
+    D.setPatron(g, 'ARM', 'RUS', 'vassal'); x.treasury = 1e4; expect(form(g, 'RUS', q)).toBeNull(); expect(de('RUS')).toBe('da União Soviética'); if (!canDeclare(g, 'RUS', 'LTU')) { declareWar(g, 'RUS', 'LTU'); expect(g.s.wars[0].why).not.toBe('Sem motivo'); }
     const s = parse(serialize(g.s)), h = { s, d: derive(s) }; expect(name('RUS')).toBe('União Soviética'); run(h, 6); expect(allFinite(h.s)).toEqual([]); newGame('BRA', 1); expect(name('RUS')).toBe('Rússia');
   });
   it('exigência: pagar custa, recusar marca a relação, calar é recusar', () => {

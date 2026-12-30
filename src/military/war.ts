@@ -26,10 +26,10 @@ export function reach(g: Game, a: CountryId, b: CountryId): { kind: 'land' | 'se
 export function justification(g: Game, a: CountryId, b: CountryId): string | null {
   if (g.s.c[a].patron === b) return 'Independência';
   if (key(b, a) in g.s.sanctions) return 'Sanções sofridas';
-  if (g.s.c[b].threat >= 40) return 'Conter agressor';
+  if (g.s.c[b].threat >= 40) return 'Parar um agressor';
   if (alliesOf(g, a).some((x) => atWar(g, x, b))) return 'Defesa de aliado';
   if (claims(g, a, b)) return 'Reunificação';
-  if (rel(g, a, b) <= -45) return 'Hostilidade declarada';
+  if (rel(g, a, b) <= -45) return 'Inimizade aberta';
   return null;
 }
 export function canDeclare(g: Game, a: CountryId, b: CountryId): string | null {
@@ -38,7 +38,7 @@ export function canDeclare(g: Game, a: CountryId, b: CountryId): string | null {
   if (treaty(g, 'truce', a, b)) return `Trégua até o fim do prazo`;
   if (treaty(g, 'nap', a, b)) return 'Há pacto de não agressão: rompa antes';
   if (treaty(g, 'ally', a, b)) return 'É seu aliado: rompa a aliança antes';
-  if (g.s.c[b].patron === a) return 'É seu Estado associado ou vassalo';
+  if (g.s.c[b].patron === a) return 'É seu país associado ou vassalo';
   if (g.s.c[a].bond === 'vassal' && g.s.c[a].patron !== b) return 'Vassalos só podem lutar por independência';
   if (g.s.c[a].stab < 40) return 'Estabilidade mínima: 40';
   if (g.s.c[a].treasury < 0 && g.s.c[a].treasury < -B.DEBT_WAR * ledger(g, a).revenue) return `Dívida alta demais: acima de ${B.DEBT_WAR} meses de receita`;
@@ -70,7 +70,7 @@ export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, 
   const s = g.s, why = cause ?? justification(g, a, b), r = reach(g, a, b)!;
   const defs = likelyDefenders(g, a, b);
   const w: War = {
-    id: s.nextId++, att: a, def: b, attAllies: partners, defAllies: defs.filter((x) => x !== s.player), why: why ?? 'Sem justificativa', start: s.month + B.WAR_WARNING, kind: r.kind,
+    id: s.nextId++, att: a, def: b, attAllies: partners, defAllies: defs.filter((x) => x !== s.player), why: why ?? 'Sem motivo', start: s.month + B.WAR_WARNING, kind: r.kind,
     q: Math.exp((rand(s) - 0.5) * 0.7), bar: 0, delta: 0, orders: {}, fa: 0, fd: 0, lossA: 0, lossD: 0, mark: 0, capit: 0,
   };
   const busy = (c: CountryId) => warsOf(g, c).length;
@@ -83,8 +83,8 @@ export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, 
   motive(g, a, b, -40, 'Guerra declarada');
   if (!why) {
     s.c[a].stab = Math.max(0, s.c[a].stab - 10); s.c[a].threat = Math.min(100, s.c[a].threat + 9); s.c[a].trust = Math.max(0, s.c[a].trust - 10);
-  } else if (why === 'Hostilidade declarada') s.c[a].threat = Math.min(100, s.c[a].threat + 5);
-  event(g, 'guerra', [a, b, ...w.defAllies, ...partners], `Guerra ${de(a)}${partners.length ? ` com ${list(partners)}` : ''} contra ${o(b)} (${(why ?? 'sem justificativa').toLowerCase()})${w.defAllies.length ? '. Em defesa: ' + list(w.defAllies) : ''}`, 60 + Math.min(30, g.d.e[b] / 20));
+  } else if (why === 'Inimizade aberta') s.c[a].threat = Math.min(100, s.c[a].threat + 5);
+  event(g, 'guerra', [a, b, ...w.defAllies, ...partners], `Guerra ${de(a)}${partners.length ? ` com ${list(partners)}` : ''} contra ${o(b)} (${(why ?? 'sem motivo').toLowerCase()})${w.defAllies.length ? '. Em defesa: ' + list(w.defAllies) : ''}`, 60 + Math.min(30, g.d.e[b] / 20));
   if (defs.includes(s.player)) s.offers.push({ id: s.nextId++, t: 'call', from: b, until: s.month + 2, war: w.id });
   return null;
 }
@@ -179,10 +179,10 @@ export function warStep(g: Game) {
 
 // ---------- paz ----------
 export type Term = 'white' | 'reparation' | 'vassal' | 'annex' | 'liberate';
-export const TERM_NAME: Record<Term, string> = { white: 'Paz sem vencedores', reparation: 'Exigir reparações', vassal: 'Tornar vassalo', annex: 'Anexar', liberate: 'Libertar territórios' };
+export const TERM_NAME: Record<Term, string> = { white: 'Paz sem vencedores', reparation: 'Exigir indenização', vassal: 'Tornar vassalo', annex: 'Anexar', liberate: 'Libertar territórios' };
 export const TERM_DESC: Record<Term, string> = {
   white: 'Encerra a guerra; nada muda.', reparation: '15% da receita por 24 meses.', vassal: 'O país continua existindo, paga 12% da receita e obedece.',
-  annex: 'Todos os territórios passam a você. Ocupação cara, instável e assusta o mundo.', liberate: 'Devolve a soberania dos países que ele conquistou.',
+  annex: 'Todos os territórios passam a você. Ocupar custa caro, gera revoltas e assusta o mundo.', liberate: 'Os países que ele conquistou voltam a ser independentes.',
 };
 const TERM_COST: Record<Term, number> = { white: 14, reparation: 38, vassal: 78, annex: 118, liberate: 45 };
 /** Países extintos cujos territórios natais estão com c. */
@@ -190,7 +190,7 @@ export const captives = (g: Game, c: CountryId) => g.d.own[c].filter((t) => t !=
 export function termVerdict(g: Game, w: War, by: CountryId, term: Term): Verdict {
   const side = sideOf(w, by)!, foe = side === 'a' ? w.def : w.att, bar = side === 'a' ? w.bar : -w.bar;
   const f: Factor[] = [
-    { n: 'Avanço militar', v: Math.round(bar * 0.8) }, { n: 'Exaustão do inimigo', v: Math.round(g.s.c[foe].exh * 0.5) }, { n: 'Sua exaustão', v: -Math.round(g.s.c[by].exh * 0.2) },
+    { n: 'Avanço militar', v: Math.round(bar * 0.8) }, { n: 'Cansaço do inimigo', v: Math.round(g.s.c[foe].exh * 0.5) }, { n: 'Seu cansaço', v: -Math.round(g.s.c[by].exh * 0.2) },
     { n: 'Força restante', v: Math.round(clamp(Math.log2((power(g, by) + 1) / (power(g, foe) + 1)) * 6, -15, 15)) }, { n: `Exigência: ${TERM_NAME[term].toLowerCase()}`, v: -TERM_COST[term] },
   ];
   if ((side === 'a' && w.capit === 1) || (side === 'd' && w.capit === -1)) f.push({ n: 'Rendição', v: 200 });
@@ -203,7 +203,7 @@ export function canTerm(g: Game, w: War, by: CountryId, term: Term): string | nu
   if (by !== w.att && by !== w.def) return 'Só o líder da guerra negocia';
   if (term === 'annex' && bar < 85 && !(side === 'a' ? w.capit === 1 : w.capit === -1)) return 'Exige 85% de avanço ou rendição';
   if (term === 'vassal' && bar < 50) return 'Exige 50% de avanço';
-  if (term === 'vassal' && g.d.e[foe] > g.d.e[by] * 1.5) return 'País grande demais para vassalagem';
+  if (term === 'vassal' && g.d.e[foe] > g.d.e[by] * 1.5) return 'País grande demais para virar vassalo';
   if (term === 'reparation' && bar < 20) return 'Exige 20% de avanço';
   if (term === 'liberate' && (bar < 30 || !captives(g, foe).length)) return captives(g, foe).length ? 'Exige 30% de avanço' : 'Não há territórios conquistados';
   return null;
@@ -228,7 +228,7 @@ export function applyTerm(g: Game, w: War, by: CountryId, term: Term) {
   endWar(g, w);
   const fear = (v: number) => { X.threat = Math.min(100, X.threat + v); };
   if (term === 'white') event(g, 'paz', [by, foe], `Paz sem vencedores entre ${o(by)} e ${o(foe)}`, 45);
-  if (term === 'reparation') { sign(g, 'reparation', by, foe, 24); X.stab = Math.min(100, X.stab + 4); fear(4); event(g, 'paz', [by, foe], `Rendição ${de(foe)}: reparações ${ao(by)} por 24 meses`, 50); }
+  if (term === 'reparation') { sign(g, 'reparation', by, foe, 24); X.stab = Math.min(100, X.stab + 4); fear(4); event(g, 'paz', [by, foe], `Rendição ${de(foe)}: indenização ${ao(by)} por 24 meses`, 50); }
   if (term === 'vassal') { setPatron(g, foe, by, 'vassal'); X.stab = Math.min(100, X.stab + 6); s.infl[key(by, foe)] = 60; s.c[foe].exh *= 0.5; fear(10); event(g, 'paz', [by, foe], `Rendição ${de(foe)}: país vira vassalo ${de(by)}`, 65); }
   if (term === 'liberate') { for (const c of captives(g, foe)) { revive(g, c, foe); motive(g, by, c, 50, 'Libertador'); event(g, 'paz', [by, c, foe], `Independência ${de(c)} restaurada pela vitória ${de(by)}`, 60); } X.threat = Math.max(0, X.threat - 20); }
   if (term === 'annex') { const e = g.d.e[foe]; absorb(g, by, foe, 0); fear(13 + clamp((e / g.d.total) * 350, 0, 22)); event(g, 'guerra', [by, foe], `Anexação ${de(foe)} ${ao(by)}`, 85); }

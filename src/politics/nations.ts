@@ -7,7 +7,7 @@ import { name } from '../core/world';
 import { ledger } from '../economy/economy';
 
 export const PROV_PI = 4, NATION_PI = 20;
-/** Vale território próprio e, para nações, também o de vassalo ou Estado associado. */
+/** Vale território próprio e, para nações, também o de vassalo ou país associado. */
 export const holds = (g: Game, c: CountryId, t: TerritoryId, q: Nation) => { const o = g.s.t[t].owner; return o === c || (q.kind === 'nation' && !!o && o === t && g.s.c[o].patron === c); };
 export const have = (g: Game, c: CountryId, q: Nation) => q.need.filter((t) => holds(g, c, t, q)).length;
 export const formCost = (g: Game, c: CountryId, q: Nation) => (q.kind === 'province' ? { pi: PROV_PI, cr: Math.round(ledger(g, c).revenue * 0.5) } : { pi: NATION_PI, cr: Math.round(ledger(g, c).revenue * 4) });

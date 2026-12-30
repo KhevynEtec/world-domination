@@ -10,13 +10,13 @@ import { power } from '../military/power';
 
 // ---------- relações ----------
 export const TREATY_REL: Record<TreatyType, number> = { trade: 10, nap: 5, ally: 25, truce: 0, reparation: -10 };
-export const TREATY_NAME: Record<TreatyType, string> = { trade: 'Acordo comercial', nap: 'Não agressão', ally: 'Aliança defensiva', truce: 'Trégua', reparation: 'Reparações de guerra' };
+export const TREATY_NAME: Record<TreatyType, string> = { trade: 'Acordo comercial', nap: 'Não agressão', ally: 'Aliança defensiva', truce: 'Trégua', reparation: 'Indenização de guerra' };
 /** Parcelas que explicam a relação ao jogador. */
 export function relationFactors(g: Game, a: CountryId, b: CountryId): Factor[] {
   const f: Factor[] = baseFactors(a, b);
   for (const t of g.s.treaties) if ((t.a === a && t.b === b) || (t.a === b && t.b === a)) if (TREATY_REL[t.t]) f.push({ n: TREATY_NAME[t.t], v: TREATY_REL[t.t] });
   if (key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions) f.push({ n: 'Sanção', v: -25 });
-  if (g.s.c[a].patron === b || g.s.c[b].patron === a) { const x = g.s.c[a].patron === b ? a : b; f.push(g.s.c[x].bond === 'assoc' ? { n: 'Estado associado', v: 20 } : { n: 'Vassalagem imposta', v: -10 }); }
+  if (g.s.c[a].patron === b || g.s.c[b].patron === a) { const x = g.s.c[a].patron === b ? a : b; f.push(g.s.c[x].bond === 'assoc' ? { n: 'País associado', v: 20 } : { n: 'Virou vassalo à força', v: -10 }); }
   const th = Math.round(g.s.c[a].threat * 0.4 + g.s.c[b].threat * 0.4);
   if (th) f.push({ n: 'Ameaça à ordem mundial', v: -th });
   for (const m of g.s.motives) if ((m.a === a && m.b === b) || (m.a === b && m.b === a)) f.push({ n: m.why, v: Math.round(m.v) });
@@ -54,16 +54,16 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   f.push({ n: 'Gasto social', v: s.budget.soc * 4 });
   f.push({ n: 'Crescimento', v: Math.round(clamp((s.growth - 2) * 3, -12, 8)) });
   if (warsOf(g, c).length === 0) f.push({ n: 'Paz', v: 4 });
-  if (s.exh > 1) f.push({ n: 'Exaustão de guerra', v: -Math.round(s.exh * 0.4) });
+  if (s.exh > 1) f.push({ n: 'Cansaço da guerra', v: -Math.round(s.exh * 0.4) });
   const food = deficit(g, c, 1); if (food) f.push({ n: 'Falta de alimentos', v: -4 * food });
   const pol = pollution(g, c); if (pol) f.push({ n: 'Impacto da exploração', v: -pol });
   const sw = sanctionWeight(g, c); if (sw > 0.02) f.push({ n: 'Sanções sofridas', v: -Math.round(sw * 15) });
   let occ = 0; for (const t of g.d.own[c]) occ += g.d.et[t] * (1 - g.s.t[t].integ / 100);
   if (occ > 0) f.push({ n: 'Territórios ocupados', v: -Math.round(clamp((occ / Math.max(1, g.d.e[c])) * 30, 1, 26)) });
   if (s.nationAt !== undefined && g.s.month - s.nationAt < B.PRIDE_MONTHS) f.push({ n: 'Orgulho da nova nação', v: B.PRIDE });
-  if (s.insolv) f.push({ n: 'Austeridade', v: -15 });
+  if (s.insolv) f.push({ n: 'Contas em crise', v: -15 });
   else if (s.treasury < 0) f.push({ n: 'Dívida pública', v: -Math.round(clamp(4 - (s.treasury / Math.max(3, ledger(g, c).revenue)) * 2, 4, 20)) });
-  if (s.bond === 'vassal') f.push({ n: 'Vassalagem', v: -5 });
+  if (s.bond === 'vassal') f.push({ n: 'Ser vassalo', v: -5 });
   return f;
 }
 export const stabilityTarget = (g: Game, c: CountryId) => clamp(stabilityFactors(g, c).reduce((a, f) => a + f.v, 0), 0, 100);
@@ -125,11 +125,11 @@ export function influenceStep(g: Game) {
     const s = g.s.c[c];
     if (s.patron && !g.s.c[s.patron].alive) setPatron(g, c, null, null);
     if (s.bond === 'assoc' && s.patron && infl(g, s.patron, c) < B.ASSOC_LOSE) {
-      event(g, 'influencia', [c, s.patron], `Fim do vínculo: ${o(c)} deixa a órbita ${de(s.patron)}`, 25);
+      event(g, 'influencia', [c, s.patron], `Fim da associação: ${o(c)} deixa de seguir ${o(s.patron)}`, 25);
       setPatron(g, c, null, null);
     }
     if (s.bond === 'vassal' && s.patron && g.s.c[s.patron].stab < 25 && s.stab > 30) {
-      event(g, 'politica', [c, s.patron], `Fim da vassalagem ${de(c)} em relação ${ao(s.patron)}`, 40);
+      event(g, 'politica', [c, s.patron], `Independência ${de(c)}: não é mais vassalo ${de(s.patron)}`, 40);
       setPatron(g, c, null, null);
     }
     const b = best[c];
@@ -137,7 +137,7 @@ export function influenceStep(g: Game) {
     if (c === g.s.player) continue; // o jogador nunca vira associado contra a vontade
     if (!s.patron || (s.patron !== b[0] && b[1] >= infl(g, s.patron, c) + 10)) {
       const old = s.patron; setPatron(g, c, b[0], 'assoc');
-      event(g, 'influencia', old ? [c, b[0], old] : [c, b[0]], `Novo Estado associado ${de(b[0])}: ${name(c)}`, 30);
+      event(g, 'influencia', old ? [c, b[0], old] : [c, b[0]], `Novo país associado ${de(b[0])}: ${name(c)}`, 30);
     }
   }
   for (const k in g.s.inflCd) if (g.s.inflCd[k] <= g.s.month) delete g.s.inflCd[k];
@@ -160,8 +160,8 @@ export function buyFreedom(g: Game, c: CountryId): string | null {
 export const integrateCost = (g: Game, b: CountryId) => Math.max(5, 1.5 * g.d.e[b]);
 export function canIntegrate(g: Game, a: CountryId, b: CountryId): string | null {
   const t = g.s.c[b], s = g.s.c[a];
-  if (t.patron !== a) return 'Precisa ser seu Estado associado ou vassalo';
-  if (g.s.month - t.bondSince < B.INTEGRATE_MONTHS) return `Vínculo precisa de ${B.INTEGRATE_MONTHS} meses (faltam ${B.INTEGRATE_MONTHS - g.s.month + t.bondSince})`;
+  if (t.patron !== a) return 'Precisa ser seu país associado ou vassalo';
+  if (g.s.month - t.bondSince < B.INTEGRATE_MONTHS) return `Precisa seguir você há ${B.INTEGRATE_MONTHS} meses (faltam ${B.INTEGRATE_MONTHS - g.s.month + t.bondSince})`;
   if (infl(g, a, b) < B.INTEGRATE) return `Influência precisa chegar a ${B.INTEGRATE}`;
   if (g.d.gdp[b] > g.d.gdp[a] * B.INTEGRATE_GDP) return `Economia grande demais para integrar (máx. ${B.INTEGRATE_GDP * 100}% da sua)`;
   if (s.integAt !== undefined && g.s.month - s.integAt < B.INTEGRATE_GAP) return `Integração anterior ainda em curso (faltam ${B.INTEGRATE_GAP - g.s.month + s.integAt} meses)`;
