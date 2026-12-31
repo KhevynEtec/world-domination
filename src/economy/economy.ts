@@ -1,6 +1,6 @@
 import { de, em } from '../core/text';
 import { B, DIFF, EQ } from '../core/balance';
-import { type Game, atWar, clientsOf, coastal, event, investedBy, key, motive, popOf, rel, sanctioned, stir, treaty, warsOf } from '../core/game';
+import { type Game, atWar, clientsOf, coastal, event, investedBy, key, law, motive, popOf, rel, sanctioned, stir, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import { EQS, type CountryId, type Eq } from '../core/types';
 import { PROV } from '../core/provinces';
@@ -65,7 +65,7 @@ export const upkeep = (g: Game, c: CountryId) => {
 };
 export const sanctionCount = (g: Game, c: CountryId) => Object.keys(g.s.sanctions).filter((k) => k.endsWith('>' + c));
 export function sanctionWeight(g: Game, c: CountryId): number { // 0..1: parte do mundo que sanciona
-  return clamp(sanctionCount(g, c).reduce((s, k) => s + g.d.e[k.slice(0, 3)], 0) / g.d.total / 0.25, 0, 1);
+  return clamp(sanctionCount(g, c).reduce((s, k) => s + g.d.e[k.slice(0, 3)], 0) / g.d.total / 0.25 + (law(g, 'sancao', c) ? B.CON_WEIGHT : 0), 0, 1);
 }
 const taxOf = (g: Game, c: CountryId) => {
   const s = g.s.c[c], st = s.stab;
@@ -100,7 +100,7 @@ export function ledger(g: Game, c: CountryId): Ledger {
 // ---------- compras ----------
 export const industry = (g: Game, c: CountryId) => B.INDUSTRY * g.d.e[c] * (1 - 0.15 * deficit(g, c, 0)) * (1 + 0.1 * clamp(resource(g, c, 3), -2, 2)) * (has(g, c, 'industria') ? 1.25 : 1) * (1 - warDamage(g, c));
 export const industryCap = (g: Game, c: CountryId) => Math.max(20, industry(g, c) * 6);
-export const unitCost = (g: Game, c: CountryId, q: Eq) => EQ[q].cost * (1 + 0.1 * deficit(g, c, 2)) * (q === 'air' || q === 'nav' ? 1 + 0.1 * deficit(g, c, 3) : 1);
+export const unitCost = (g: Game, c: CountryId, q: Eq) => EQ[q].cost * (law(g, 'armas') ? 1 + B.CON_ARMS : 1) * (1 + 0.1 * deficit(g, c, 2)) * (q === 'air' || q === 'nav' ? 1 + 0.1 * deficit(g, c, 3) : 1);
 export interface Quote { n: number; cost: number; home: number; imported: number; months: number; error: string | null }
 export function quote(g: Game, c: CountryId, q: Eq, n: number): Quote {
   const s = g.s.c[c], u = unitCost(g, c, q);
@@ -164,6 +164,7 @@ export function growthRate(g: Game, c: CountryId): number {
   if (s.insolv) r -= 3;
   r -= 2.5 * sanctionWeight(g, c);
   if (s.stab < 30) r -= 2;
+  if (C[c].inc !== 2 && law(g, 'fundo')) r += C[c].inc >= 3 ? B.CON_FUND : -B.CON_FUND_RICH;
   return r - crisisDrag(g, c) - warDamage(g, c) * 15;
 }
 /** Passos 1 a 3: caixa, produção, crescimento e comércio. */

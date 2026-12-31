@@ -22,7 +22,7 @@ import { type Prefs, prefs, savePrefs } from './prefs';
 
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
-export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | 'doct' | 'grp' | 'feats' | 'book' | 'shelf' | null;
+export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | 'doct' | 'grp' | 'feats' | 'book' | 'shelf' | 'council' | null;
 export interface UI { medal: string | null; phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null; run: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
@@ -124,7 +124,8 @@ class Store {
       // só interrompe por decisão que não pode esperar; o resto vira contador no resumo
       const end = outcomes(g, before), fresh = wonWars(g, p).some((w) => !had.has(w.id));
       const ult = ultsOf(g).some((u) => (u.b === p && u.start === g.s.month) || (u.a === p && u.ready === g.s.month + 2)), said = monthEvents(g).find((e) => /^Ultimato (aceito|abandonado)/.test(e.txt) && (e.ids[0] === p || e.ids[1] === p));
-      const urgent = ult || g.s.offers.some((o) => URGENT.has(o.t) && (!live || !seen.has(o.id))) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p) && (!live || prefs.pWar)) || (live && prefs.pOffer && g.s.offers.some((o) => !seen.has(o.id))); // avanço de província vira faixa, não interrompe
+      const con = !!g.s.council?.orders.some((x) => x.who === p && x.until === g.s.month + 2) || (g.s.council?.motion?.start === g.s.month && [g.s.council.motion.a, g.s.council.motion.b].includes(p));
+      const urgent = ult || con || g.s.offers.some((o) => URGENT.has(o.t) && (!live || !seen.has(o.id))) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p) && (!live || prefs.pWar)) || (live && prefs.pOffer && g.s.offers.some((o) => !seen.has(o.id))); // avanço de província vira faixa, não interrompe
       if (end.length) this.ended(end); else if (fresh) { const w = wonWars(g, p).find((x) => !had.has(x.id))!; this.fate(); this.flash(p, w.att === p ? w.def : w.att, 'Vitória!'); } else if (urgent) { this.ui.panel = 'report'; this.ui.size = 1; } else if (this.ui.panel === 'report' || this.ui.panel === 'fate' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
       if (said && !end.length && !this.ui.flash) this.flash(said.ids[0], said.ids[1], said.txt.startsWith('Ultimato aceito') ? 'Ultimato aceito' : 'Ultimato abandonado');
       if (!end.length && !this.ui.flash) this.marched(took);

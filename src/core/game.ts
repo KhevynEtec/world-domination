@@ -1,6 +1,6 @@
 // Game = estado salvo (s) + derivados recalculáveis (d). Utilitários de leitura usados por todos os módulos.
 import { B } from './balance';
-import type { CountryId, EventKind, GameState, TerritoryId, Treaty, TreatyType, War } from './types';
+import type { CountryId, EventKind, GameState, Law, TerritoryId, Treaty, TreatyType, War } from './types';
 import { NATION } from './nations';
 import { PROV, PROVS_OF, cededOf } from './provinces';
 import { C, EDGES, IDS, T, TERRITORIES, pairIx, setAliases } from './world';
@@ -96,6 +96,8 @@ export const sizeOf = (g: Game, t: TerritoryId, k: 'km2' | 'pop') => cededOf(g.s
 export function event(g: Game, k: EventKind, ids: CountryId[], txt: string, w = 10) {
   g.s.events.push({ m: g.s.month, k, ids, txt, w });
 }
+/** Regra do conselho mundial em vigor. */
+export const law = (g: Game, k: Law['k'], a?: CountryId) => { const l = g.s.council?.laws; return l?.length ? l.find((x) => x.k === k && x.a === a && x.until > g.s.month) : undefined; };
 /** Conta um feito do jogador, para as conquistas. */
 export function tally(g: Game, k: string) { if (g.s.did) g.s.did[k] = (g.s.did[k] ?? 0) + 1; }
 /** Motivo temporário que pesa na relação e some 1 ponto por mês. */

@@ -15,6 +15,7 @@ import { de } from './text';
 import { nationStep } from '../politics/nations';
 import { doctrineStep } from '../politics/doctrines';
 import { spyStep } from '../politics/spies';
+import { councilStep } from '../politics/council';
 import { focusStep } from '../politics/focus';
 import { worldStep } from '../politics/world';
 import { missionStep } from '../politics/missions';
@@ -52,6 +53,7 @@ export function* monthParts(g: Game): Generator<void, void> {
   spyStep(g);          // espiões voltam com o resultado; a IA manda os dela
   pressureStep(g);     // o mundo reage a quem fica parado
   yield; refresh(g); ultStep(g); // ultimatos: lados, respostas e guerras que saem deles
+  refresh(g); councilStep(g); // conselho mundial: pautas, votos e ordens
   refresh(g);
   yield; victoryStep(g);
   raceNews(g);

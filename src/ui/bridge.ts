@@ -5,6 +5,7 @@ import { mapAt } from '../core/dominion';
 import { forecast } from '../military/war';
 import { ultsOf } from '../military/ultimatum';
 import { infl } from '../politics/politics';
+import { motion, poll } from '../politics/council';
 import { rebels } from '../politics/rebels';
 import { DEP, DEPS } from '../core/deposits';
 import { PROV, PROVS_OF } from '../core/provinces';
@@ -29,11 +30,13 @@ export function buildModel(g: Game, mode: Mode, sel: string | null, playing: boo
   const shot = replay === null ? null : mapAt(g.s, replay), patron = (c: string) => (shot ? shot.patron[c] ?? null : g.s.c[c].patron), grown = new Set<string>();
   if (mode === 'dominio' || shot) { for (const t of TERRITORIES) { const o = shot ? shot.owner[t.id] : g.s.t[t.id].owner; if (o && o !== t.owner) grown.add(o); } for (const c of IDS) { const o = patron(c); if (o) grown.add(o); } for (const o of shot ? Object.values(shot.ceded) : Object.keys(g.s.t).filter((x) => PROV[x]).map((x) => g.s.t[x].owner!)) grown.add(o); }
   const p = g.s.player, r: Record<string, Rel> = {}, fill: MapModel['fill'] = {}, al = new Set(alliesOf(g, p)), en = enemiesOf(g, p), pal = politicalColors(g);
+  const mot = mode === 'conselho' && playing && !shot ? motion(g) : undefined, V = mot && poll(g, mot).of;
   const eMax = g.d.e[g.d.rank[0]];
   for (const id of IDS) {
     const k: Rel = !playing ? 'neutral' : id === p ? 'self' : !shot && en.has(id) ? 'enemy' : patron(id) === p ? 'client' : !shot && (al.has(id) || g.s.c[p].patron === id) ? 'ally' : 'neutral'; r[id] = k;
     if (playing && (shot || mode === 'dominio')) { const o = patron(id); fill[id] = k === 'self' ? [COLORS.self, 0.66] : k === 'client' ? [COLORS.client, 0.48] : o ? [pal[o], 0.36] : grown.has(id) ? [pal[id], 0.5] : [COLORS.neutral, 0.04]; if (!shot && k !== 'self' && k !== 'client' && g.d.adj[p].has(id) && g.s.c[id].alive) { const v = Math.max(-1, Math.min(1, Math.log2(Math.max(0.1, forecast(g, p, id).ratio) / 1.2))); fill[id] = [mix(GREY, v < 0 ? RED : TEAL, Math.abs(v)), 0.42]; } }
-    else if (mode === 'politico' || !playing) fill[id] = k === 'self' ? [COLORS.self, 0.62] : k === 'client' ? [COLORS.client, 0.44] : [pal[id], playing ? 0.52 : 0.4];
+    else if (V) { const x = V[id]; fill[id] = !x || !x.s ? [mix(GREY, GREY, 0), 0.3] : [mix(GREY, x.s > 0 ? TEAL : RED, 0.55 + 0.45 * Math.min(1, Math.abs(x.v) / 50)), 0.6]; }
+    else if (mode === 'politico' || mode === 'conselho' || !playing) fill[id] = k === 'self' ? [COLORS.self, 0.62] : k === 'client' ? [COLORS.client, 0.44] : [pal[id], playing ? 0.52 : 0.4];
     else if (mode === 'estrategia') fill[id] = k === 'neutral' ? [COLORS.neutral, 0] : [COLORS[k], k === 'self' ? 0.46 : k === 'client' ? 0.32 : 0.42];
     else if (mode === 'relacoes') { const v = id === p ? 0 : rel(g, p, id); fill[id] = id === p ? [COLORS.self, 0.6] : [mix(GREY, v < 0 ? RED : TEAL, Math.min(1, Math.abs(v) / 70)), 0.28 + 0.36 * Math.min(1, Math.abs(v) / 70)]; }
     else if (mode === 'influencia') { const v = infl(g, p, id), o = g.s.c[id].patron; fill[id] = id === p ? [COLORS.self, 0.7] : v > 0 ? [mix(GREY, AMB, Math.min(1, v / 60)), 0.2 + (0.5 * Math.min(100, v)) / 100] : o ? [pal[o], 0.4] : [COLORS.neutral, 0.08]; }

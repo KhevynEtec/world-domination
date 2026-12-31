@@ -47,6 +47,14 @@ export function validate(x: unknown): GameState {
   if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => (o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]) && (o.t !== 'ask' || !!ASKS[o.d ?? -1]));
   if (s.grp) { const x = s.grp; if (!obj(x) || !obj(x.mood) || !(['mil', 'emp', 'povo'] as const).every((k) => Number.isFinite(x.mood[k])) || !Number.isFinite(x.next)) delete s.grp; else { if (x.vow && !(ASKS[x.vow.d] && Number.isFinite(x.vow.until) && Number.isFinite(x.vow.n) && Number.isFinite(x.vow.got))) delete x.vow; if (x.court && !obj(x.court)) delete x.court; } }
   if (s.rebels) s.rebels = Array.isArray(s.rebels) ? s.rebels.filter((x) => (C[x?.t] || PROV[x?.t]) && C[x.c] && Number.isFinite(x.v) && Number.isFinite(x.start)) : [];
+  if (s.council) {
+    const x = s.council, ok = (c: unknown) => c === undefined || !!C[c as string], num = Number.isFinite, K = ['sancao', 'paz', 'livre', 'armas', 'fundo', 'apoio'];
+    if (!num(x.again) || ![x.orders, x.laws, x.log].every(Array.isArray)) delete s.council;
+    else {
+      const m = x.motion; if (m && !(K.includes(m.k) && C[m.by] && ok(m.a) && ok(m.b) && num(m.start) && num(m.end) && m.sway && Object.entries(m.sway).every(([c, v]) => C[c] && Array.isArray(v) && C[v[0]] && num(v[1])))) delete x.motion;
+      x.orders = x.orders.filter((r) => (r?.k === 'paz' || r?.k === 'livre') && C[r.who] && C[r.b] && num(r.until)); x.laws = x.laws.filter((l) => ['sancao', 'armas', 'fundo'].includes(l?.k) && ok(l.a) && num(l.until)); x.log = x.log.filter((l) => K.includes(l?.k) && C[l.by] && ok(l.a) && ok(l.b) && num(l.m) && num(l.yes) && num(l.no)).slice(0, 12);
+    }
+  }
   if (s.gens) s.gens = Array.isArray(s.gens) ? s.gens.filter((x) => typeof x?.n === 'string' && !!TRAIT[x.tr] && [x.id, x.xp, x.win, x.at].every(Number.isFinite) && (x.foe === undefined || !!C[x.foe])).slice(-40) : [];
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;

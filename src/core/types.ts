@@ -80,7 +80,15 @@ export type GenTrait = 'audaz' | 'muralha' | 'cerco' | 'mar' | 'ordem' | 'tropa'
 /** General do jogador. f: mulher. war: guerra que comanda. foe: último inimigo. hurt: volta neste mês. warn: mês do aviso de ambição. gone: como saiu, e end, quando. */
 export interface General { id: number; n: string; f?: 1; tr: GenTrait; xp: number; win: number; at: number; war?: number; foe?: CountryId; hurt?: number; warn?: number; gone?: 'honra' | 'fora' | 'morto' | 'golpe'; end?: number }
 export interface Spy { id: number; a: CountryId; b: CountryId; k: SpyKind; end: number }
+export type MotionKind = 'sancao' | 'paz' | 'livre' | 'armas' | 'fundo' | 'apoio';
+/** Pauta do conselho mundial. a: alvo; b: outro país envolvido; by: quem propôs; mine: voto do jogador; sway: país -> quem pediu o voto e quanto pesou. */
+export interface Motion { k: MotionKind; a?: CountryId; b?: CountryId; war?: number; by: CountryId; start: number; end: number; mine?: 1 | 0 | -1; sway: Record<CountryId, [CountryId, number]> }
+export interface Order_ { k: 'paz' | 'livre'; who: CountryId; b: CountryId; war?: number; until: number }
+export interface Law { k: 'sancao' | 'armas' | 'fundo'; a?: CountryId; until: number }
+export interface Voted { k: MotionKind; a?: CountryId; b?: CountryId; by: CountryId; m: number; yes: number; no: number; mine: 1 | 0 | -1 }
+export interface Council { motion?: Motion; again: number; movedAt?: number; orders: Order_[]; laws: Law[]; log: Voted[] } // again: mês em que o mundo levanta a próxima pauta
 export interface GameState {
+  council?: Council;
   gens?: General[];
   grp?: Groups; rebels?: Rebel[];
   spies?: Spy[]; intel?: Record<string, number>; proof?: Record<string, number>; // operações em curso; 'A>B' -> mês até o qual A conhece as intenções de B; até quando A tem motivo de guerra contra B

@@ -1,3 +1,4 @@
+import { CouncilLink, CouncilNote, Orders } from './council';
 import { useState } from 'react';
 import { B, EQ, RES_NAMES } from '../core/balance';
 import { alliesOf, clientsOf, dateOf, key, rel, treaty, warsOf } from '../core/game';
@@ -82,7 +83,7 @@ export function DiplomacyPanel() {
   return <>
     <dl className="stats three"><Stat k="Pontos de influência" v={`${nf(s.pi, 1)}`} sub={`+${nf(D.piIncome(g, p), 1)}/mês, máx. 40`} /><Stat k="Votos com você" v={`${nf(M.share * 100, 1)}%`} sub={`meta: ${nf(M.ref * 100, 1)}%`} /><Stat k="Confiança" v={nf(s.trust)} sub="cumpra tratados" /></dl>
     {s.patron && <p className="alert">Você é vassalo {de(s.patron)} e paga 12% da receita. {canDeclare(g, p, s.patron) ? `Para se libertar: ${canDeclare(g, p, s.patron)!.toLowerCase()}.` : <button className="link" onClick={() => { const x = s.patron!; if (store.act((y) => declareWar(y, p, x), 'Guerra de independência!')) store.open('mil'); }}>Lutar pela independência</button>} {D.canFree(g, p) ? `Sem guerra: ${D.canFree(g, p)!.toLowerCase()}.` : <button className="link" onClick={() => store.act((y) => D.buyFreedom(y, p), 'Independência conquistada')}>Negociar a independência ({cr(D.freedomCost(g, p))} Cr e 20 de influência)</button>}</p>}
-    {myUlts().map((u) => <UltCard key={u.id} u={u} />)}<WorldUlts /><SpyDesk />
+    {myUlts().map((u) => <UltCard key={u.id} u={u} />)}<WorldUlts /><Orders /><CouncilLink /><SpyDesk />
     {trade.length > 0 && <><h3>Aceitariam comércio agora</h3><ul className="rows">{trade.map((x) => <Row key={x} x={x} r={`${sgn(tradeValue(g, p, x), 1)} Cr/mês`} />)}</ul></>}
     {ally.length > 0 && <><h3>Aceitariam aliança agora</h3><ul className="rows">{ally.map((x) => <Row key={x} x={x} r={`força ${nf(power(g, x))}`} />)}</ul></>}
     <h3>Bons alvos para influência</h3><ul className="rows">{inf.map((x) => <Row key={x} x={x} r={`${nf(D.infl(g, p, x))}/50 · ${D.votes(g, x)} voto${D.votes(g, x) > 1 ? 's' : ''}`} />)}</ul>
@@ -138,6 +139,7 @@ const RANK: Record<string, number> = { white: 0, vassal: 0, reparation: 0, deman
 export function ReportPanel() {
   const { g, ui } = useStore(), p = g.s.player, ev = monthEvents(g).sort((a, b) => score(g, b) - score(g, a)), top = ev.filter((e) => score(g, e) >= 30).slice(0, 6), L = ledger(g, p), wars = warsOf(g, p), r = ui.recap;
   return <>{wars.map((w) => { const f = r?.fronts.find((x) => x.id === w.id); if (!f) return null; const now = fronts(g).find((x) => x.id === w.id)!.to, d = now - f.from; return <div key={w.id}>{won(w, p) && <FateButton w={w} />}<button className="front" onClick={() => store.open('mil')}><Flag id={p} w={36} /><span><b>{now >= 0 ? `Você ocupa ${nf(now)}% ${de(f.foe)}` : `${name(f.foe)} ocupa ${nf(-now)}% do seu país`}</b><i className={'fbar' + (now < 0 ? ' lose' : '')} aria-hidden="true"><i style={{ width: Math.abs(now) + '%', ['--from' as string]: Math.min(100, Math.abs(f.from)) + '%' }} /></i><small>{Math.abs(d) < 0.5 ? 'frente parada' : `${sgn(d)}% neste mês`}. Cansaço: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[f.foe].exh)}.</small></span><Flag id={f.foe} w={36} /></button></div>; })}
+    <Orders /><CouncilNote />
     {rebelsOf(g, p).map((x) => <RebelCard key={x.t} x={x} />)}
     {myUlts().map((u) => <UltCard key={u.id} u={u} />)}
     {[...g.s.offers].sort((a, b) => RANK[a.t] - RANK[b.t]).map((o) => <OfferCard key={o.id} o={o} />)}

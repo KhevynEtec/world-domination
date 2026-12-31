@@ -1,5 +1,6 @@
 import { DILEMMAS } from '../src/ai/dilemmas';
 // Jogadores automáticos simples, um por caminho de vitória.
+import { askVote, canAsk, canMove, defy, items, motion, move as moveCouncil, myOrders, obey, poll, setVote, swing, trial } from '../src/politics/council';
 import { type Game, clientsOf, key, rel, warsOf } from '../src/core/game';
 import { buy, canInvest, dependence, invest, investCost, ledger, maxBuy, slots, tradeValue } from '../src/economy/economy';
 import { canExploit, canProspect, exploit, exploitCost, perLevel, prospect, prospectCost, sites } from '../src/economy/resources';
@@ -37,7 +38,15 @@ function extras(g: Game, war: boolean, l: Doct[]) {
   if (war && g.s.c[p].pi > 20 && g.s.c[p].threat < 24) { const t = [...g.d.adj[p].keys()].filter((b) => g.s.c[b]?.alive && !canSpy(g, p, b, 'motivo') && spyOdds(g, p, b, 'motivo').p > 45 && forecast(g, p, b).ratio > 1.5).sort((a, b) => g.d.e[b] - g.d.e[a])[0]; if (t) sendSpy(g, p, t, 'motivo'); }
 }
 const ROAD: [Doct[], Doct[], Doct[]] = [['expansao', 'terra', 'industria', 'mar'], ['comercio', 'dialogo', 'mar', 'fortaleza'], ['dialogo', 'comercio', 'fortaleza', 'mar']];
-function common(g: Game) { replyUlt(g); inside(g);
+/** Conselho: vota pelo próprio interesse, pede os votos que faltam e propõe quando ganha. */
+function assembly(g: Game, dip: boolean) {
+  if (process.env.SEM_CONSELHO) { g.s.council = { again: 1e9, orders: [], laws: [], log: [] }; return; }
+  const p = g.s.player; for (const r of myOrders(g)) (dip ? obey : defy)(g, r);
+  if (dip && !motion(g)) { const k = items(g, 'apoio')[0]; if (k && !canMove(g, p, k) && poll(g, trial(g, k, p)).ok) moveCouncil(g, p, k); }
+  const m = motion(g); if (!m) return; if (m.mine === undefined) setVote(g, m.a === p && m.k !== 'apoio' ? -1 : m.k === 'apoio' ? -1 : m.k === 'armas' ? (dip ? 1 : -1) : m.a && rel(g, p, m.a) > 20 ? -1 : 1);
+  if (dip || m.a === p || m.by === p) for (let i = 0; i < 6; i++) { const P = poll(g, m); if ((m.mine! > 0) === P.ok && Math.abs(P.yes - P.no) > 8) break; const t = swing(g, P).find((x) => !canAsk(g, x.c)); if (!t || askVote(g, t.c)) break; }
+}
+function common(g: Game) { replyUlt(g); inside(g); assembly(g, false);
   if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
   for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, pickOpt(g, o.d!)); if (o.t === 'bid') { answerBid(g, o, x.treasury > (o.n ?? 0) * 1.5); continue; } g.s.offers = g.s.offers.filter((y) => y !== o); }
@@ -58,7 +67,7 @@ export const bots: Record<Bot, (g: Game) => void> = {
     const near = (o: string) => dependence(g, o, p) + (infl(g, p, o) >= 50 ? -1 : infl(g, p, o) / 200), t = g.d.alive.filter((o) => o !== p && !canInfluence(g, p, o) && infl(g, p, o) < 60 && dependence(g, o, p) > 0.09).sort((a, b) => near(b) - near(a))[0]; if (t && x.pi > 12) influence(g, p, t); // influência segura parceiros e soma dependência
   },
   dip(g) {
-    common(g); extras(g, false, ROAD[2]); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;
+    if (g.s.month >= 9) assembly(g, true); common(g); extras(g, false, ROAD[2]); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;
     for (let i = 0; i < 3; i++) { const t = g.d.alive.filter((o) => o !== p && g.d.e[o] * 1.2 < g.d.e[p] && !canInfluence(g, p, o) && infl(g, p, o) < 65).sort((a, b) => (infl(g, p, b) / 20 + (votes(g, b) / inflCost(g, b)) * 2 + rel(g, p, b) / 60) - (infl(g, p, a) / 20 + (votes(g, a) / inflCost(g, a)) * 2 + rel(g, p, a) / 60))[0]; if (t) influence(g, p, t); }
     const al = g.d.alive.find((o) => o !== p && !canPropose(g, 'ally', p, o) && verdict(g, 'ally', p, o).score >= 0); if (al) propose(g, 'ally', p, al);
   },
