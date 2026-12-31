@@ -19,6 +19,8 @@ import { AllyPick } from './allies';
 import { ProvinceList, ProvinceNote } from './provinces';
 import { WarCard } from './war';
 import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
+import { UltCard, UltPick } from './ultimatum';
+import { ultBetween } from '../military/ultimatum';
 import { store, useStore } from './store';
 const SRC = { o: 'Banco Mundial', e: 'estimativa', j: 'valor de jogo' };
 
@@ -64,7 +66,7 @@ const ActionBody = ({ a }: { a: Action }) => <>{!a.err && a.extra}{a.info && <p>
 const QUICK = [['trade', 'Comércio', 'eco'], ['inf', 'Influência', 'dip'], ['inv', 'Investir', 'plus'], ['war', 'Guerra', 'mil']] as const;
 const QSHORT = (t: string) => t.replace(/ \(.*/, '').replace('Vantagem esmagadora', 'Esmagadora');
 export function CountryPanel({ id }: { id: CountryId }) {
-  const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useState<'act' | 'info'>('act'), [solo, setSolo] = useState<CountryId[]>([]);
+  const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useState<'act' | 'info'>('act'), [solo, setSolo] = useState<CountryId[]>([]), [hard, setHard] = useState(false);
   const c = g.s.c[id];
   if (!c.alive) { const own = g.s.t[id]?.owner; return <p>{name(id)} perdeu a independência{own ? `. O território é controlado por ${name(own)}.` : '.'}</p>; }
   if (id === p) return <><ProvinceNote id={id} /><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<Profile id={id} g={g} /><h3>Por que a estabilidade caminha para {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}</h3><p>Conquistas assustam o mundo. A ameaça cai sozinha com a paz.</p><CoalitionNote r={risk(g, p)} /></>}</>;
@@ -89,12 +91,14 @@ export function CountryPanel({ id }: { id: CountryId }) {
     const ready = readyAllies(g, p, id), pals = ready.filter((x) => !solo.includes(x)), f = forecast(g, p, id, pals), out = outlook(f.ratio), why = justification(g, p, id), err = canDeclare(g, p, id);
     acts.push({ id: 'war', title: 'Declarar guerra', danger: true, err, chip: err ? undefined : { t: ['', 'Derrota', 'Desvantagem', 'Incerto', 'Vantagem', 'Vantagem'][out.lvl], ok: out.lvl >= 4 }, info: `${why ? `Motivo: ${why.toLowerCase()}.` : 'Sem motivo: estabilidade −10 e ameaça +9.'}${!why && g.s.c[p].threat + 9 >= limitOf(g, p) ? ' Isso basta para uma coalizão contra você.' : ''} ${f.defs.length ? `Defenderiam o alvo: ${f.defs.map(name).join(', ')}.` : 'Ninguém deve defender o alvo.'} ${f.reach?.kind === 'sea' ? 'Ataque por mar: só parte da força chega.' : ''} Combates começam no mês seguinte. O preparo real do inimigo é desconhecido.`, extra: ready.length ? <AllyPick ready={ready} on={pals} toggle={(x) => setSolo(solo.includes(x) ? solo.filter((y) => y !== x) : [...solo, x])} /> : undefined, cta: `Declarar guerra ${ao(id)}`, go: () => { if (store.act((x) => declareWith(x, p, id, pals))) { store.open(null); setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60); store.flash(p, id, `Guerra contra ${art(id)}`); } } });
   }
+  const ult = ultBetween(g, p, id);
   const fight = war ? g.s.wars.find((w) => [w.att, w.def].includes(p) && [w.att, w.def].includes(id)) ?? g.s.wars.find((w) => sideOf(w, p) && sideOf(w, id)) : undefined, cur = QUICK.some((q) => q[0] === open) ? acts.find((a) => a.id === open) : undefined;
   return <>
     <ProvinceNote id={id} />
     <div className="relrow"><div><span>Relação</span><b className={r < 0 ? 'bad' : r > 0 ? 'good' : ''}>{sgn(r)}</b><Bar v={(r + 100) / 200} label="Relação" tone={r < 0 ? 'red' : 'teal'} /></div><div><span>Sua influência</span><b>{nf(i)}</b><Bar v={i / 100} label="Influência" /></div><div><span>Depende de você</span><b>{nf(dep * 100)}%</b><Bar v={dep} label="Dependência" /></div></div>
+    {ult && !fight && <UltCard u={ult} />}
     {fight ? <WarCard w={fight} /> : <div className="quick">{QUICK.map(([k, t, ic]) => { const a = acts.find((x) => x.id === k); return a && <button key={k} aria-expanded={open === k} className={k === 'war' ? 'danger' : ''} onClick={() => toggle(k)}><Icon n={ic} /><b>{treaty(g, 'trade', p, id) && k === 'trade' ? 'Romper' : t}</b><small className={a.chip ? (a.chip.ok ? 'good' : 'bad') : ''}>{k === 'inv' ? a.cost : a.err && k !== 'trade' ? 'indisponível' : a.chip ? QSHORT(a.chip.t) : 'em vigor'}</small></button>; })}</div>}
-    {cur && !fight && <div className="actbody pick"><ActionBody a={cur} />{cur.id === 'war' && <><b>O que há para ganhar</b><DepRow id={id} /></>}</div>}
+    {cur && !fight && <div className="actbody pick">{cur.id === 'war' && !ult && !cur.err && <div className="seg" role="group" aria-label="Como agir"><button aria-pressed={!hard} onClick={() => setHard(false)}>Ultimato</button><button aria-pressed={hard} onClick={() => setHard(true)}>Guerra direta</button></div>}{cur.id === 'war' && !ult && !cur.err && !hard ? <UltPick id={id} /> : <ActionBody a={cur} />}{cur.id === 'war' && <><b>O que há para ganhar</b><DepRow id={id} /></>}</div>}
     {c.patron && c.patron !== p && <p className="note">{c.bond === 'vassal' ? 'Vassalo' : 'País associado'} de {name(c.patron)}. Supere a influência dele em 10 para trazê-lo ao seu lado.</p>}
     {c.patron === p && <p className="note">{c.bond === 'vassal' ? 'Seu vassalo: paga 12% da receita.' : 'Seu país associado: soma votos e receita.'}</p>}
     <NationHint id={id} />

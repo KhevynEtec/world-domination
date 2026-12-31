@@ -25,6 +25,7 @@ import { PROV, PROVINCES } from '../core/provinces';
 import { Clock, LiveDate, PlayButton } from './clock';
 import { prefs } from './prefs';
 import { SettingsPanel } from './settings';
+import { UltChips } from './ultimatum';
 import { FocusChip, FocusPanel } from './focus';
 import { Teach } from './Teach';
 import { type Panel, fronts, monthEvents, score, store, useStore } from './store';
@@ -118,6 +119,7 @@ function Strip() {
     {ui.mode === 'recursos' && <button className="chipb" onClick={() => store.set({ mode: 'politico', dep: null })}>{ui.dep ? <DepIcon d={ui.dep} s={18} /> : null}{ui.dep ? DEP[ui.dep].name : 'Recursos'} no mapa <Icon n="x" s={16} /><span className="vh">Voltar ao mapa normal</span></button>}
     {won.map((w) => { const f = foeOf(w, g.s.player); return <button key={w.id} className="chipb hot" onClick={() => store.fate()}><Flag id={f} w={22} />Rendição {de(f)}: decida</button>; })}
     {o > 0 && <button className="chipb hot" onClick={() => store.open('report')}>{o === 1 ? '1 proposta' : `${o} propostas`}</button>}
+    <UltChips go={focus} />
     {fr.map((f) => <button key={f.id} className="chipb foe" onClick={() => { store.open('mil'); focus(f.foe); }}><Flag id={f.foe} w={22} />{f.to >= 0 ? `Você ocupa ${nf(f.to)}%` : `Perdeu ${nf(-f.to)}%`}<span className="vh"> na guerra contra {name(f.foe)}</span></button>)}
     {me.bond === 'vassal' && me.patron && <button className="chipb foe" onClick={() => store.open('dip')}><Flag id={me.patron} w={22} />Você é vassalo {de(me.patron)}</button>}
     {coal.level === 'high' && coal.heads.length > 0 && !attacked(g, g.s.player) && <button className="chipb foe" onClick={() => { store.open('mil'); store.set({ act: 'force' }); }}>Coalizão possível<span className="vh">: veja quem pode atacar</span></button>}

@@ -46,7 +46,7 @@ small { color:var(--t2); font-size:var(--f2) } p { max-width:62ch } .good { colo
 .sheet.peek { height:auto; max-height:min(38dvh,260px) } .sheet.peek .sheetb { padding-bottom:.7rem } .sheet.peek .tabs,.sheet.peek .tabs ~ * { display:none }
 .sheet.tall { height:calc(100dvh - 64px - 56px - var(--sb) - var(--st)); border-radius:0 }
 .sheeth { position:relative; touch-action:none; display:flex; align-items:center; gap:.7rem; padding:.35rem .5rem .35rem 1rem; border-bottom:1px solid var(--ln) } .sheeth h2 { flex:1; font-size:var(--f5); min-width:0 }
-.sheetb { overflow-y:auto; overscroll-behavior:contain; padding:.8rem 1rem 1.6rem; flex:1; -webkit-overflow-scrolling:touch } .sheetb:focus-visible { outline-offset:-3px }
+.sheetb { position:relative; overflow-y:auto; overscroll-behavior:contain; padding:.8rem 1rem 1.6rem; flex:1; -webkit-overflow-scrolling:touch } .sheetb:focus-visible { outline-offset:-3px }
 .stats { display:grid; grid-template-columns:1fr 1fr; gap:.7rem 1rem } .stats.three { grid-template-columns:repeat(3,1fr); gap:.6rem } .stat { min-width:0 } .stat dt { color:var(--t2); font-size:var(--f2) } .stat dd { font-weight:650; font-size:var(--f4); line-height:1.25; font-variant-numeric:tabular-nums; overflow-wrap:anywhere } .stat small { display:block; font-weight:400 }
 .reslist { display:flex; flex-wrap:wrap; gap:.3rem 1.1rem; margin-top:.9rem; padding-top:.7rem; border-top:1px solid var(--ln) } .traits { display:grid; gap:.6rem; margin-top:.9rem } .traits li { padding-left:1.3rem; position:relative } .traits li::before { position:absolute; left:0; content:'+'; font-weight:700 } .traits .bad li::before { content:'−' }
 .stars { display:inline-flex; gap:3px } .stars i { width:9px; height:9px; border:1.5px solid var(--amb); border-radius:50% } .stars .on { background:var(--amb) } .diff { display:flex; gap:.7rem; align-items:center; margin-bottom:.9rem; color:var(--t2) }
@@ -179,3 +179,8 @@ small { color:var(--t2); font-size:var(--f2) } p { max-width:62ch } .good { colo
 .missions li.ok { opacity: .85; } .missions .bar { margin: 6px 0 2px; }
 .times { display: grid; gap: 6px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--ln); border-radius: 6px; } .times p { margin: 0; }
 .pdeps { display: flex; flex-wrap: wrap; gap: 2px 10px; } .pdeps span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ultimato: dois campos e a balança */
+.ult { display:grid; gap:.5rem } .ult p { margin:0 } .pickult { margin-top:.6rem } .ult summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600 } .ult summary::before { content:'+'; width:1.1rem } .ult details[open] > summary::before { content:'−' }
+.camps { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; margin-top:.3rem } .camp { display:grid; gap:.3rem; justify-items:start; align-content:start } .camp.r { justify-items:end; text-align:right } .camp.r .whos { justify-content:flex-end } .lean { display:grid; gap:.3rem }
+.scale { height:14px; border:1px solid var(--bd); border-radius:7px; background:var(--teal); overflow:hidden } .scale i { display:block; height:100%; background:var(--amb); border-right:2px solid var(--tx) }

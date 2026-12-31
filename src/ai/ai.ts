@@ -12,6 +12,7 @@ import { PROV } from '../core/provinces';
 import { arena, invaded, setAim } from '../military/occupation';
 import { claimable, modestSplit } from '../military/cession';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, justification, leaveWar, termVerdict, type Term } from '../military/war';
+import { aiWant, canUlt, giveUlt } from '../military/ultimatum';
 import { power } from '../military/power';
 import { canInfluence, canIntegrate, canPropose, canSanction, blocked, infl, inflCost, influence, integrate, liftSanction, propose, breakTreaty, sanction, sign, verdict, votes, TREATY_COST } from '../politics/politics';
 
@@ -210,7 +211,7 @@ function coalition(g: Game, c: CountryId) {
 }
 function considerWar(g: Game, c: CountryId) {
   const s = g.s, x = s.c[c], P = PROFILE[x.profile];
-  if (warsOf(g, c).length || x.exh > 25 || x.stab < 42 || x.insolv || x.patron || P.minR > 5) return;
+  if (warsOf(g, c).length || s.ults?.some((u) => u.a === c || u.b === c) || x.exh > 25 || x.stab < 42 || x.insolv || x.patron || P.minR > 5) return;
   if (x.treasury < 1.2 * ledger(g, c).revenue) return;
   let best: CountryId | null = null, bu = 0;
   for (const o of g.d.adj[c].keys()) {
@@ -223,7 +224,9 @@ function considerWar(g: Game, c: CountryId) {
     const u = 10 + (g.d.e[o] / g.d.e[c]) * 40 - r * 0.3 - x.threat * 0.8 - f.defs.length * 8 + (why ? 10 : -4) + C[o].res.filter((v) => v > 1).length * 4;
     if (u > bu) { bu = u; best = o; }
   }
-  if (best && bu > 16 && rand(s) < 0.5) { refresh(g); declareWar(g, c, best); }
+  if (!best || bu <= 16 || rand(s) >= 0.5) return; refresh(g);
+  if ((best === s.player || rand(s) < 0.6) && !canUlt(g, c, best)) { const w = aiWant(g, c, best); if (!giveUlt(g, c, best, w.want, w.prov)) return; } // o jogador quase sempre tem a chance de responder antes
+  declareWar(g, c, best);
 }
 
 /** O país para de repetir a proposta por um tempo. */

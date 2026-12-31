@@ -7,6 +7,7 @@ import type { Dep } from '../core/deposits';
 import { PROV } from '../core/provinces';
 import { C } from '../core/world';
 import { arena, heldOf, invaded } from '../military/occupation';
+import { ultsOf } from '../military/ultimatum';
 import { newGame } from '../core/newgame';
 import { advance } from '../core/turn';
 import type { CountryId } from '../core/types';
@@ -108,8 +109,10 @@ class Store {
       if (this.ui.sel && !g.s.c[this.ui.sel]?.alive) this.ui.sel = null;
       // só interrompe por decisão que não pode esperar; o resto vira contador no resumo
       const end = outcomes(g, before), fresh = wonWars(g, p).some((w) => !had.has(w.id));
-      const urgent = g.s.offers.some((o) => URGENT.has(o.t) && (!live || !seen.has(o.id))) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p) && (!live || prefs.pWar)) || (live && prefs.pOffer && g.s.offers.some((o) => !seen.has(o.id))); // avanço de província vira faixa, não interrompe
+      const ult = ultsOf(g).some((u) => (u.b === p && u.start === g.s.month) || (u.a === p && u.ready === g.s.month + 2)), said = monthEvents(g).find((e) => /^Ultimato (aceito|abandonado)/.test(e.txt) && (e.ids[0] === p || e.ids[1] === p));
+      const urgent = ult || g.s.offers.some((o) => URGENT.has(o.t) && (!live || !seen.has(o.id))) || monthEvents(g).some((e) => (e.k === 'guerra' || e.k === 'paz') && e.w >= 45 && !/^Avanço [^:]+ em /.test(e.txt) && e.ids.includes(p) && (!live || prefs.pWar)) || (live && prefs.pOffer && g.s.offers.some((o) => !seen.has(o.id))); // avanço de província vira faixa, não interrompe
       if (end.length) this.ended(end); else if (fresh) { const w = wonWars(g, p).find((x) => !had.has(x.id))!; this.fate(); this.flash(p, w.att === p ? w.def : w.att, 'Vitória!'); } else if (urgent) { this.ui.panel = 'report'; this.ui.size = 1; } else if (this.ui.panel === 'report' || this.ui.panel === 'fate' || (this.ui.panel === 'country' && !this.ui.sel)) this.ui.panel = null;
+      if (said && !end.length && !this.ui.flash) this.flash(said.ids[0], said.ids[1], said.txt.startsWith('Ultimato aceito') ? 'Ultimato aceito' : 'Ultimato abandonado');
       if (!end.length && !this.ui.flash) this.marched(took);
       const up = g.s.c[p].alive ? dominion(g, p).level : 0; if (up > lvl && !end.length && !this.ui.flash) this.flash(p, p, `Domínio ${LEVELS[up].toLowerCase()}`);
       if (foc && g.s.focusDone?.[foc] === g.s.month && !end.length && !this.ui.flash) this.flash(p, p, 'Foco cumprido!');
@@ -122,7 +125,7 @@ export const MONTH_MS = 8000; // um mês em velocidade 1x
 const TAUGHT = 'wd-ensino', taught = () => { try { return !!localStorage.getItem(TAUGHT); } catch { return false; } };
 /** Pede ao mapa que enquadre um país; quem tem o mapa é a tela. */
 const focusMap = (id: CountryId) => setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60);
-export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma', 'bid']);
+export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma', 'bid', 'side']);
 /** Avanço do jogador em cada guerra: positivo quando ele ocupa. */
 const few = (ids: string[]) => PROV[ids[0]].name + (ids.length > 1 ? ` e mais ${ids.length - 1}` : '');
 const ground = (g: Game) => new Map(warsOf(g, g.s.player).map((w) => [w.id, heldOf(g, w)]));

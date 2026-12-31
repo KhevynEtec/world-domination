@@ -3,6 +3,7 @@ import { type Game, alliesOf, enemiesOf, rel, sideOf } from '../core/game';
 import { IDS, T, TERRITORIES, C, alias, name } from '../core/world';
 import { mapAt } from '../core/dominion';
 import { forecast } from '../military/war';
+import { ultsOf } from '../military/ultimatum';
 import { infl } from '../politics/politics';
 import { DEP, DEPS } from '../core/deposits';
 import { PROV, PROVS_OF } from '../core/provinces';
@@ -45,6 +46,7 @@ export function buildModel(g: Game, mode: Mode, sel: string | null, playing: boo
   if (mode === 'recursos') for (const c of g.d.alive) { const by: Record<string, { d: (typeof DEPS)[number]; r: number }[]> = {}; for (const x of sites(g, c)) if (!store.ui.dep || x.d === store.ui.dep) (by[x.t] ??= []).push({ d: x.d, r: x.rich * DEP[x.d].value + x.rich }); for (const t in by) marks[t] = by[t].sort((a, b) => b.r - a.r).slice(0, 3).map(({ d }) => ({ p: DEP_ICON[d], c: DEP[d].color })); }
   return {
     fast: !!shot || (store.live && prefs.speed >= 4), ceded: shot ? shot.ceded : Object.fromEntries(Object.keys(g.s.t).filter((t) => PROV[t]).map((t) => [t, g.s.t[t].owner!])), prov: PROV, provSel: store.ui.prov, spots, marks, owner, rel: r, fill, flag: Object.fromEntries(TERRITORIES.flatMap((t) => { const q = alias(t.id); return q ? [[t.id, q.id]] : []; })), name: Object.fromEntries(TERRITORIES.map((t) => [t.id, name(t.id)])), label: LABEL, cap: CAP, selected: sel, weight: Object.fromEntries(TERRITORIES.map((t) => [t.id, C[t.id] ? g.d.e[t.id] || t.km2 / 1e5 : T[t.id].km2 / 1e6])),
+    tense: shot ? [] : ultsOf(g).map((u) => ({ a: u.a, b: u.b, sa: u.sa, sb: u.sb, mine: [u.a, u.b, ...u.sa, ...u.sb].includes(p) })),
     wars: shot ? [] : g.s.wars.map((w) => ({ id: w.id, a: w.att, d: w.def, land: g.d.adj[w.att].get(w.def) === 'land', bar: w.bar, fa: w.fa || 60, fd: w.fd || 60, active: g.s.month >= w.start, intensity: Math.min(1, 0.3 + Math.abs(w.delta) / 20), mine: !!sideOf(w, p), helpers: [...w.attAllies, ...w.defAllies], ring: !!w.ring, occ: occupation(g, w), with: { [w.att]: w.attAllies, [w.def]: w.defAllies } })),
   };
 }

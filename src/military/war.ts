@@ -69,12 +69,12 @@ export function likelyDefenders(g: Game, a: CountryId, b: CountryId): CountryId[
   }
   return list;
 }
-export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, partners: CountryId[] = []): string | null {
+export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, partners: CountryId[] = [], help: CountryId[] = []): string | null { // help: quem já prometeu defender o alvo
   const err = canDeclare(g, a, b); if (err) return err;
   const s = g.s, why = cause ?? justification(g, a, b), r = reach(g, a, b)!;
-  const defs = likelyDefenders(g, a, b).filter((x) => !partners.includes(x));
+  const tied = (x: CountryId) => partners.some((y) => y === x || s.c[x].patron === y || s.c[y].patron === x), defs = [...new Set([...help, ...likelyDefenders(g, a, b)])].filter((x) => !tied(x));
   const w: War = {
-    id: s.nextId++, att: a, def: b, attAllies: partners, defAllies: defs.filter((x) => x !== s.player), why: why ?? 'Sem motivo', start: s.month + B.WAR_WARNING, kind: r.kind,
+    id: s.nextId++, att: a, def: b, attAllies: partners, defAllies: defs.filter((x) => x !== s.player || help.includes(x)), why: why ?? 'Sem motivo', start: s.month + B.WAR_WARNING, kind: r.kind,
     q: Math.exp((rand(s) - 0.5) * 0.7), bar: 0, delta: 0, orders: {}, fa: 0, fd: 0, lossA: 0, lossD: 0, mark: 0, capit: 0,
   };
   const busy = (c: CountryId) => warsOf(g, c).length;
@@ -82,14 +82,14 @@ export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, 
   for (const x of w.defAllies) w.orders[x] = { pct: 35, stance: 'conter' };
   for (const x of partners) w.orders[x] = { pct: B.CALL_PCT, stance: 'atacar' };
   if (s.c[a].patron === b) setPatron(g, a, null, null);
-  s.wars.push(w);
+  s.wars.push(w); if (s.ults) s.ults = s.ults.filter((u) => !((u.a === a && u.b === b) || (u.a === b && u.b === a)));
   for (const x of [b, ...w.defAllies]) for (const y of [a, ...partners]) sever(g, y === a ? x : y, y === a ? a : x);
   motive(g, a, b, -40, 'Guerra declarada');
   if (!why) {
     s.c[a].stab = Math.max(0, s.c[a].stab - 10); s.c[a].threat = Math.min(100, s.c[a].threat + 9); s.c[a].trust = Math.max(0, s.c[a].trust - 10);
   } else if (why === 'Inimizade aberta') s.c[a].threat = Math.min(100, s.c[a].threat + 5);
   event(g, 'guerra', [a, b, ...w.defAllies, ...partners], `Guerra ${de(a)}${partners.length ? ` com ${list(partners)}` : ''} contra ${o(b)} (${(why ?? 'sem motivo').toLowerCase()})${w.defAllies.length ? '. Em defesa: ' + list(w.defAllies) : ''}`, 60 + Math.min(30, g.d.e[b] / 20));
-  if (defs.includes(s.player)) s.offers.push({ id: s.nextId++, t: 'call', from: b, until: s.month + 2, war: w.id });
+  if (defs.includes(s.player) && !help.includes(s.player)) s.offers.push({ id: s.nextId++, t: 'call', from: b, until: s.month + 2, war: w.id });
   return null;
 }
 /** Por que o aliado x não lutaria com a contra foe. Exige aliança e muita influência; defender pede só alcance de aliado. */
@@ -172,8 +172,8 @@ export function sideForces(g: Game, w: War) {
 export function outlook(r: number): { label: string; lvl: number } {
   return r >= 2 ? { label: 'Vantagem esmagadora', lvl: 5 } : r >= 1.45 ? { label: 'Vantagem provável', lvl: 4 } : r >= 1.1 ? { label: 'Resultado incerto', lvl: 3 } : r >= 0.75 ? { label: 'Desvantagem', lvl: 2 } : { label: 'Derrota provável', lvl: 1 };
 }
-export function forecast(g: Game, a: CountryId, b: CountryId, pals: CountryId[] = []) {
-  const r = reach(g, a, b), defs = likelyDefenders(g, a, b).filter((x) => !pals.includes(x));
+export function forecast(g: Game, a: CountryId, b: CountryId, pals: CountryId[] = [], help: CountryId[] = []) {
+  const r = reach(g, a, b), defs = [...new Set([...help, ...likelyDefenders(g, a, b)])].filter((x) => !pals.includes(x));
   let fa = attackPower(g, a, b, r?.kind === 'sea') * 0.7 * (r?.proj ?? 0) * (1 - (0.4 * g.s.c[a].exh) / 100);
   let fd = defensePower(g, b) * 0.9 / (1 + warsOf(g, b).length * 0.5) * (1 - (0.4 * g.s.c[b].exh) / 100);
   for (const c of defs) fd += helpForce(g, c, a, b, 0.35);

@@ -40,13 +40,13 @@ export function badSplit(g: Game, w: War, by: CountryId, sp: Split): string | nu
   return k.some((x) => !ok.has(x) || !who.has(sp[x])) ? 'A divisão mudou: escolha de novo' : null;
 }
 /** Assina a cessão. A guerra já foi encerrada por quem chama; `pals` são os aliados que lutaram. */
-export function cede(g: Game, by: CountryId, foe: CountryId, pals: CountryId[], sp: Split) {
+export function cede(g: Game, by: CountryId, foe: CountryId, pals: CountryId[], sp: Split, calm = false) { // calm: entrega sem guerra, nada foi destruído
   const s = g.s, total = g.d.total, by0: Record<CountryId, string[]> = {}, w: Record<string, number> = {};
   for (const x of Object.keys(sp)) if (provOwner(s, x) === foe) { (by0[sp[x]] ??= []).push(x); w[x] = worth(g, x); }
   for (const c in by0) {
     const back = by0[c].filter((x) => PROV[x].of === c), won = by0[c].filter((x) => PROV[x].of !== c), v = won.reduce((a, x) => a + w[x], 0);
-    for (const x of by0[c]) moveProvince(s, x, c);
-    if (won.length) { s.c[c].threat = Math.min(100, s.c[c].threat + 4 + clamp((v / total) * 350, 0, 22)); event(g, 'paz', [c, foe], `Ganho ${de(c)} na paz com ${o(foe)}: ${names(won)}`, 70); }
+    for (const x of by0[c]) moveProvince(s, x, c, calm ? 1 : undefined);
+    if (won.length) { s.c[c].threat = Math.min(100, s.c[c].threat + 4 + clamp((v / total) * 350, 0, 22)); event(g, 'paz', [c, foe], `Ganho ${de(c)} ${calm ? 'por ultimato sobre' : 'na paz com'} ${o(foe)}: ${names(won)}`, 70); }
     if (back.length) { s.c[c].stab = Math.min(100, s.c[c].stab + 5); event(g, 'paz', [c, foe], `Retorno ${ao(c)}: ${names(back)}`, 70); }
   }
   s.c[foe].exh *= 0.6; motive(g, by, foe, -25, 'Tomou províncias');

@@ -18,6 +18,8 @@ export const B = {
   // diplomacia
   PI_MAX: 40, SPHERE: 25, ASSOC: 50, ASSOC_LOSE: 40, INTEGRATE: 80, INTEGRATE_MONTHS: 36, INTEGRATE_GDP: 0.05, INTEGRATE_GAP: 18, NAPS: 4,
   LEAD: 0.8, COALITION: 55, COALITION_NEAR: 35, COALITION_GAP: 24, COALITION_NOTICE: 3, COALITION_REL: -30, COALITION_ALLY: 14, INVEST_GAP: 6, // progresso que assusta os rivais; ameaça que provoca coalizão, fôlego entre elas, meses de aviso, relação máxima de quem ataca, ameaça extra por aliado a mais; meses entre níveis no mesmo país
+  // ultimato: custo em influência, meses até a resposta, espera entre dois, maior província exigível, tamanho do possível vassalo, incerteza da resposta, espera para pedir lado ao jogador
+  ULT_PI: 6, ULT_MONTHS: 3, ULT_GAP: 14, ULT_PROV: 0.2, ULT_VASSAL: 0.3, ULT_GRIT: 14, ULT_SIDE: 10,
   // pressão sobre quem fica parado (nunca antes de PRESS_FROM)
   PRESS_FROM: 24, PRESS_GAP: 30, PRESS_HOARD: 8, PRESS_CASH: 0.3, PRESS_FORCE: 1.3, POACH: 0.06, POACH_SAFE: 15,
   PRIDE: 6, PRIDE_MONTHS: 48, // estabilidade ao fundar uma nação

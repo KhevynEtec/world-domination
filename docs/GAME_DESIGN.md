@@ -51,6 +51,14 @@ Três passos na própria partida (`src/ui/guide.ts`, `src/ui/Teach.tsx`): criar 
 
 Medido com robôs (0.4.6, uma partida por linha): conquistador cuidadoso com o Brasil igual à 0.4.5 (vence nos meses 125 e 173, perde nos meses 205 e 220); Estados Unidos anexando sem freio passavam 130 meses acima do limite sem reação e agora sofrem coalizão no mês 145 e viram vassalos. Com ameaça forçada em 65, 8 coalizões contra o jogador, todas avisadas antes, 7 com o atacante certo.
 
+## Ultimato
+`src/military/ultimatum.ts`; números em `B.ULT_*`, todos valores de jogo.
+- **Exigir:** província da divisa ou do litoral ao alcance (até 20% da economia do alvo, nunca a capital), indenização, vassalagem (alvo de até 30% da sua economia) ou libertação de conquistados. Custa 6 de influência, uma vez a cada 14 meses.
+- **Lados:** a resposta sai em 3 meses. Até 3 países apoiam cada lado, por relação, aliança, influência e medo; pedir apoio gasta influência. Quem apoia luta se houver guerra. Vizinhos e aliados do jogador pedem que ele escolha.
+- **Resposta:** o alvo pesa força, perda, jeito do governo e cansaço. A tela mostra os fatores, mas até 14 pontos são segredo: é o espaço do blefe.
+- **Fim:** ceder cumpre a exigência e abre trégua. Recusado, quem exigiu luta (conta como motivo) ou recua (estabilidade −6, confiança −8).
+- **Máquina:** quase todo ataque a um vizinho, jogador incluído, começa por ultimato. Coalizões e revides seguem diretos.
+
 ## Foco nacional
 Um objetivo por vez, só do jogador (`src/politics/focus.ts`): oito metas, de 12 a 36 meses, contadas desde a escolha. Cumprir paga uma vez (receita, influência ou estabilidade); falhar ou abandonar não custa. Há 3 meses entre focos e 24 para repetir o mesmo. Medido com robôs: Estados Unidos pela economia vencem em média no mês 86 com focos e 85 sem (3 sementes); o foco orienta, não acelera a vitória.
 
@@ -134,6 +142,7 @@ O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do códi
 | Cansaço | `exh` | exaustão |
 | Preparo das tropas | `budget.mil` | prontidão |
 | Contas em crise | `insolv` | insolvência, austeridade |
+| Ultimato | `Ult`, `ults` | crise (já é a crise mundial) |
 | Indenização | `reparation` | reparações |
 | Apoio mundial | `mandate` | mandato |
 | País associado | `assoc` | Estado associado, esfera, órbita |

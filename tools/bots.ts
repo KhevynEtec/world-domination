@@ -3,14 +3,21 @@ import { DILEMMAS } from '../src/ai/dilemmas';
 import { type Game, clientsOf, key, rel, warsOf } from '../src/core/game';
 import { buy, canInvest, dependence, invest, investCost, ledger, maxBuy, slots, tradeValue } from '../src/economy/economy';
 import { canExploit, canProspect, exploit, exploitCost, perLevel, prospect, prospectCost, sites } from '../src/economy/resources';
+import { askBack, backers, balance, canUlt, canWant, dropUlt, giveUlt, strike, ultsOf, wantedProvs, yieldUlt, yieldVerdict } from '../src/military/ultimatum';
+import { worth } from '../src/military/cession';
 import { applyTerm, canDeclare, canTerm, declareWar, forecast, proposePeace } from '../src/military/war';
 import { canInfluence, canIntegrate, canPropose, infl, inflCost, influence, integrate, propose, verdict, votes } from '../src/politics/politics';
 import { answerDilemma } from '../src/politics/internal';
 import { FOCI, canFocus, setFocus } from '../src/politics/focus';
 import { answerBid } from '../src/ai/pressure';
 import { power } from '../src/military/power';
-export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'farm';
-function common(g: Game) {
+export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'ult' | 'farm';
+/** Responde a um ultimato como gente: busca apoio e só entrega o que é pequeno diante de força muito maior. */
+function replyUlt(g: Game) {
+  const p = g.s.player, u = ultsOf(g).find((x) => x.b === p); if (!u) return; for (const { x, v } of backers(g, u, 'b').slice(0, 2)) if (v.score >= 0) askBack(g, u.id, p, x);
+  if (g.s.month >= u.end - 1 && u.want !== 'vassal' && balance(g, u).ratio > 1.5) yieldUlt(g, u);
+}
+function common(g: Game) { replyUlt(g);
   if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
   for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, pickOpt(g, o.d!)); if (o.t === 'bid') { answerBid(g, o, x.treasury > (o.n ?? 0) * 1.5); continue; } g.s.offers = g.s.offers.filter((y) => y !== o); }
@@ -34,6 +41,16 @@ export const bots: Record<Bot, (g: Game) => void> = {
     common(g); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;
     for (let i = 0; i < 3; i++) { const t = g.d.alive.filter((o) => o !== p && g.d.e[o] * 1.2 < g.d.e[p] && !canInfluence(g, p, o) && infl(g, p, o) < 65).sort((a, b) => (infl(g, p, b) / 20 + (votes(g, b) / inflCost(g, b)) * 2 + rel(g, p, b) / 60) - (infl(g, p, a) / 20 + (votes(g, a) / inflCost(g, a)) * 2 + rel(g, p, a) / 60))[0]; if (t) influence(g, p, t); }
     const al = g.d.alive.find((o) => o !== p && !canPropose(g, 'ally', p, o) && verdict(g, 'ally', p, o).score >= 0); if (al) propose(g, 'ally', p, al);
+  },
+  /** Conquista por pressão: ultimato a quem deve ceder, guerra no resto. */
+  ult(g) {
+    const p = g.s.player, mine = ultsOf(g).find((u) => u.a === p);
+    if (mine) { for (const { x, v } of backers(g, mine, 'a').slice(0, 2)) if (v.score >= 0) askBack(g, mine.id, p, x); if (mine.ready) { if (balance(g, mine).ratio > 1.6) strike(g, mine); else dropUlt(g, mine); } }
+    else if (g.s.c[p].threat < 30 && g.s.c[p].stab > 46) {
+      const t = g.d.alive.filter((o) => o !== p && !canUlt(g, p, o)).flatMap((b) => (['vassal', 'prov'] as const).filter((w) => !canWant(g, p, b, w)).map((want) => { const prov = want === 'prov' ? wantedProvs(g, p, b)[0] : undefined, v = yieldVerdict(g, { a: p, b, sa: [], sb: [], want, prov }).score; return { b, want, prov, v, u: want === 'vassal' ? g.d.e[b] : worth(g, prov!) }; })).filter((x) => x.v >= 14).sort((a, b) => b.u - a.u)[0];
+      if (t) giveUlt(g, p, t.b, t.want, t.prov);
+    }
+    if (!ultsOf(g).some((u) => u.a === p || u.b === p)) bots.mil(g); else { const w = warsOf(g, p); if (w.length) bots.mil(g); else common(g); }
   },
   mil(g) {
     common(g); const p = g.s.player, x = g.s.c[p], war = warsOf(g, p); x.budget = { inv: 1, soc: 4, dip: 1, mil: war.length ? 2 : 1 };

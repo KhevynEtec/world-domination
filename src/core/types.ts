@@ -37,7 +37,7 @@ export interface CountryState {
   army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
   exh: number; threat: number; trust: number; pi: number;
   patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
-  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number; pressAt?: number; bidAt?: number; alarm?: number; hitAt?: number; /* mês em que passou a assustar o mundo; fim da última guerra em que foi atacado */ nation?: string; nationAt?: number;
+  growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number; pressAt?: number; bidAt?: number; ultAt?: number; sideAt?: number; /* mês do último ultimato dado; da última vez em que pediram ao jogador que escolhesse um lado */ alarm?: number; hitAt?: number; /* mês em que passou a assustar o mundo; fim da última guerra em que foi atacado */ nation?: string; nationAt?: number;
 }
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
 export interface Treaty { t: TreatyType; a: CountryId; b: CountryId; start: number; end?: number }
@@ -52,8 +52,11 @@ export interface War {
 }
 export type EventKind = 'guerra' | 'paz' | 'tratado' | 'economia' | 'politica' | 'influencia' | 'militar' | 'sistema';
 export interface GameEvent { m: number; k: EventKind; ids: CountryId[]; txt: string; w: number }
-export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma' | 'demand' | 'bid'; // demand: potência exige dinheiro; n é o valor. bid: rival oferece mais a um parceiro seu (on)
-export interface Offer { id: number; t: OfferType; from: CountryId; until: number; war?: number; d?: number; n?: number; on?: CountryId }
+export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma' | 'demand' | 'bid' | 'side'; // side: dois países disputam e pedem que o jogador escolha. demand: potência exige dinheiro; n é o valor. bid: rival oferece mais a um parceiro seu (on)
+export interface Offer { id: number; t: OfferType; from: CountryId; until: number; war?: number; d?: number; n?: number; on?: CountryId; ult?: number }
+export type UltWant = 'prov' | 'money' | 'free' | 'vassal';
+/** Ultimato de a para b. sa e sb: quem apoia cada lado. grit: parte escondida da decisão do alvo. ready: recusado, prazo para o jogador decidir. */
+export interface Ult { id: number; a: CountryId; b: CountryId; want: UltWant; prov?: string; start: number; end: number; sa: CountryId[]; sb: CountryId[]; grit: number; ready?: number; asked?: 1 }
 export type Path = 'militar' | 'economica' | 'diplomatica';
 export interface Result { win: boolean; path: Path; who: CountryId; m: number }
 
@@ -62,6 +65,7 @@ export type Diff = 'facil' | 'normal' | 'dificil';
 /** Rumo do governo do jogador, renovado a cada quatro anos. */
 export type Gov = 'eco' | 'soc' | 'def' | 'dip';
 export interface GameState {
+  ults?: Ult[];
   world?: { id: string; until: number }; gov?: { k: Gov; until: number }; later?: { k: string; m: number }[]; missions?: Record<string, number>; // crise mundial; governo; consequências marcadas; objetivos do país cumpridos
   diff?: Diff;
   v: number; seed: number; rng: number; month: number; player: CountryId;

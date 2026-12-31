@@ -47,7 +47,7 @@ function wake() {
 }
 /** Compara o que mudou na partida e escolhe no máximo um efeito, o mais importante. */
 interface Seen { g: unknown; m: number; wars: number; over: boolean; own: number; offers: number; toast: number; after: number; tr: number }
-const look = (): Seen => { const { g, ui } = store, p = g.s.player; return { g, m: g.s.month, wars: warsOf(g, p).length, over: !!g.s.result, own: (g.d.own[p] ?? []).length, offers: g.s.offers.length, toast: ui.toast?.n ?? 0, after: ui.after.length, tr: g.s.treaties.filter((t) => t.a === p || t.b === p).length }; };
+const look = (): Seen => { const { g, ui } = store, p = g.s.player; return { g, m: g.s.month, wars: warsOf(g, p).length, over: !!g.s.result, own: (g.d.own[p] ?? []).length, offers: g.s.offers.length + (g.s.ults ?? []).filter((u) => u.b === p || (u.a === p && u.ready)).length, toast: ui.toast?.n ?? 0, after: ui.after.length, tr: g.s.treaties.filter((t) => t.a === p || t.b === p).length }; };
 function changed(a: Seen, b: Seen): Fx | null {
   const t = store.ui.toast, g = store.g;
   if (store.ui.phase !== 'play' || a.g !== b.g) return null;

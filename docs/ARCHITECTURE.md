@@ -3,7 +3,7 @@
 src/core      tipos, estado, criação de partida, ciclo do mês, vitória, sorteio, textos
 src/economy   receitas, despesas, comércio, investimento, indústria, compras
 src/politics  relações, estabilidade, influência, tratados, sanções, revoltas, dilemas, nações
-src/military  força, guerras, frentes, termos de paz, desfecho (`ending.ts`: decisão, previsão e resultado)
+src/military  força, ultimatos, guerras, frentes, termos de paz, desfecho (`ending.ts`: decisão, previsão e resultado)
 src/ai        decisões dos países, pressão sobre o jogador e catálogo de dilemas
 src/save      LocalStorage, versão, migração, importação
 src/map       câmera, geometria, desenho (não conhece regras)
@@ -24,6 +24,9 @@ As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente op
 
 ## Tempo corrido
 `store.tick` (chamado por quadro em `src/ui/clock.tsx`) soma o tempo e chama o mesmo `next()` dos turnos. `hold()` diz por que o relógio espera. Preferências do aparelho ficam em `src/ui/prefs.ts`, fora do salvamento. Em 4× ou mais o mapa pula as animações.
+
+## Ultimatos
+`s.ults` é opcional no salvamento. `ultStep` roda depois da pressão, fecha o que perdeu o sentido e é o único que transforma ultimato em guerra ou acordo sem o jogador. O mapa recebe `tense` e desenha o traço em `MapView.tension`.
 
 ## Som
 `src/ui/sound.ts` ouve a store, compara o antes e o depois e toca. Web Audio com ganho próprio, porque o iPhone ignora o volume de `<audio>`. Faixas em `public/data/audio`, baixadas só quando vão tocar; os efeitos são um arquivo só, com posições em `src/data/efeitos.json`.

@@ -34,6 +34,7 @@ export function validate(x: unknown): GameState {
   if (s.world && !Number.isFinite(s.world.until)) delete s.world;
   if (s.gov && (!['eco', 'soc', 'def', 'dip'].includes(s.gov.k) || !Number.isFinite(s.gov.until))) delete s.gov;
   if (s.later && !(Array.isArray(s.later) && s.later.every((x) => typeof x?.k === 'string' && Number.isFinite(x.m)))) delete s.later;
+  if (s.ults) s.ults = Array.isArray(s.ults) ? s.ults.filter((u) => C[u?.a] && C[u.b] && Array.isArray(u.sa) && Array.isArray(u.sb) && [...u.sa, ...u.sb].every((c) => C[c]) && ['prov', 'money', 'free', 'vassal'].includes(u.want) && (u.want !== 'prov' || !!PROV[u.prov!]) && Number.isFinite(u.end) && Number.isFinite(u.grit)) : [];
   if (s.missions && !obj(s.missions)) delete s.missions;
   if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]);
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
