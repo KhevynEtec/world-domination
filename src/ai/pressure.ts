@@ -1,7 +1,7 @@
 // O mundo reage a quem fica parado: potências exigem dinheiro de quem acumula, e rivais disputam parceiros esquecidos.
 // Tudo avisa antes, e tudo tem como evitar.
 import { B, DIFF } from '../core/balance';
-import { type Game, atWar, event, motive, refresh, rel, sanctioned, treaty, warsOf } from '../core/game';
+import { type Game, atWar, event, motive, refresh, rel, sanctioned, stir, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
 import { ao, de, o } from '../core/text';
 import type { CountryId, Offer } from '../core/types';
@@ -30,7 +30,7 @@ export function answerBid(g: Game, x: Offer, pay: boolean): string | null {
   if (pay && P.treasury < n) return `Exige ${n} Cr no tesouro`;
   s.offers = s.offers.filter((y) => y.id !== x.id); if (!s.c[b]?.alive) return null;
   if (pay) { P.treasury -= n; s.c[b].treasury += n; (s.quiet ??= {})['bid>' + b] = s.month + B.BID_AGAIN; motive(g, p, b, 8, 'Oferta coberta'); event(g, 'economia', [p, b, x.from], `Oferta coberta: ${o(b)} fica com ${o(p)}`, 30); return null; }
-  if (s.invest[k]) { if (--s.invest[k] <= 0) delete s.invest[k]; const q = x.from + '>' + b; s.invest[q] = Math.min(3, (s.invest[q] ?? 0) + 1); }
+  if (s.invest[k]) { if (--s.invest[k] <= 0) delete s.invest[k]; const q = x.from + '>' + b; s.invest[q] = Math.min(3, (s.invest[q] ?? 0) + 1); stir(); }
   else if (treaty(g, 'trade', p, b)) { drop(g, 'trade', p, b); if (!treaty(g, 'trade', x.from, b) && g.d.trade[x.from].length < slots(g, x.from)) sign(g, 'trade', x.from, b); }
   (s.quiet ??= {})['bid>' + b] = s.month + 12; event(g, 'economia', [x.from, b, p], `Parceiro disputado: ${o(b)} se aproxima ${de(x.from)}`, 50); return null;
 }

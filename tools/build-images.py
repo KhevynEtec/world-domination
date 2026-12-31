@@ -24,6 +24,7 @@ land = np.clip(sepia + (b - lum) * .45, 0, 190)
 water = np.array([25, 40, 45]) + np.clip(lum - 120, 0, 90) * np.array([.10, .15, .16])
 out = land * (1 - sea) + water * sea
 Image.fromarray(np.clip(out, 0, 255).astype('uint8')).save('public/data/relief.webp', quality=72, method=6)
+Image.open('public/data/relief.webp').convert('RGB').resize((2048, 1026), Image.LANCZOS).save('public/data/relief-s.webp', quality=74, method=6)  # aparelhos fracos e conexão lenta
 
 # globo do menu: o mesmo Natural Earth II, em cor natural, projeção equirretangular; luzes = cidades por população
 e = np.asarray(a.resize((4096, 2048), Image.LANCZOS)).astype(np.float32)
@@ -31,6 +32,7 @@ sea = np.clip((e[..., 2] - e[..., 0] - 6) / 22, 0, 1)[..., None]; lum = e.mean(-
 land = np.clip((lum - 150) * 1.35 + 132 + (e - lum) * 1.35, 0, 255) * np.array([1., .95, .82])
 water = np.array([14, 44, 66]) + np.clip(lum - 120, 0, 90) * np.array([.25, .55, .6])
 Image.fromarray(np.clip(land * (1 - sea) + water * sea, 0, 255).astype('uint8')).save('public/data/earth.webp', quality=70, method=6)
+Image.open("public/data/earth.webp").convert("RGB").resize((2048, 1024), Image.LANCZOS).save("public/data/earth-s.webp", quality=72, method=6)  # aparelhos fracos e conexão lenta
 from PIL import ImageDraw
 L = Image.new('L', (2048, 1024)); d = ImageDraw.Draw(L)
 for f in sorted(json.load(open('raw/ne_10m_populated_places.geojson'))['features'], key=lambda f: f['properties'].get('POP_MAX') or 0):

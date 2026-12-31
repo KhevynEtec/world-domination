@@ -80,7 +80,7 @@ export const startPrices = () => DEPS.map(() => 1);
 export function resourceStep(g: Game) {
   const s: GameState = g.s;
   for (const p of s.projects.filter((x) => x.end <= s.month)) {
-    if (s.t[p.t].owner !== p.c || !s.c[p.c].alive) continue; // obra perdida com o território
+    if (s.t[p.t]?.owner !== p.c || !s.c[p.c].alive) continue; // obra perdida com o território
     if (p.d) {
       const t = s.t[p.t]; t.ex = { ...t.ex, [p.d]: (t.ex?.[p.d] ?? 0) + 1 };
       if (p.c === s.player) event(g, 'economia', [p.c], `${DEP[p.d].name}: exploração ${em(p.t)} chega ao nível ${level(g, p.t, p.d)}`, 15);
@@ -90,7 +90,7 @@ export function resourceStep(g: Game) {
       event(g, 'economia', [p.c], `Descoberta ${de(p.c)}: nova jazida de ${DEP[d].name.toLowerCase()}`, 30);
     } else if (p.c === s.player) event(g, 'economia', [p.c], `Busca ${de(p.c)} não encontrou jazida`, 5);
   }
-  s.projects = s.projects.filter((x) => x.end > s.month && s.t[x.t].owner === x.c);
+  s.projects = s.projects.filter((x) => x.end > s.month && s.t[x.t]?.owner === x.c);
   // preço: volta à média, treme, e sobe quando grandes produtores estão em guerra
   DEPS.forEach((d, i) => {
     let tot = 0, war = 0; for (const c of g.d.alive) { const v = (RICH0[c]?.[d] ?? 0) ** 2; tot += v; if (v && warsOf(g, c).length) war += v; }

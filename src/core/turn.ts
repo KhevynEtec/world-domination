@@ -25,26 +25,29 @@ function raceNews(g: Game) {
   const lvl = r.v >= 0.8 ? 80 : r.v >= 0.5 ? 50 : 0, txt = `Corrida mundial: avanço ${de(r.c)}, mais de ${lvl}% da vitória ${WAY[r.path]}`;
   if (lvl && !g.s.events.some((e) => e.txt === txt)) event(g, 'sistema', [r.c, g.s.player], txt, lvl);
 }
-export function advance(g: Game): Game {
+/** O mês inteiro, de uma vez. */
+export function advance(g: Game): Game { for (const _ of monthParts(g)); return g; }
+/** O mesmo mês em fatias curtas. Entre elas o estado está no meio do caminho: ninguém lê nem altera a partida até a última. */
+export function* monthParts(g: Game): Generator<void, void> {
   const s = g.s;
-  if (s.result && !s.endless) return g;
+  if (s.result && !s.endless) return;
   s.month++;
   refresh(g);
   resourceStep(g);
-  economyStep(g);      // 1 receitas e despesas · 2 produção · 3 comércio
+  yield; economyStep(g);      // 1 receitas e despesas · 2 produção · 3 comércio
   refresh(g);
-  relationStep(g);     // 4 relações
+  yield; relationStep(g);     // 4 relações
   influenceStep(g);
-  warStep(g);          // 5 conflitos
+  yield; warStep(g);          // 5 conflitos
   stabilityStep(g);    // 6 estabilidade
-  internalStep(g);
+  yield; internalStep(g);
   worldStep(g);        // crises mundiais, golpes e trocas de governo
-  aiStep(g);           // 7 inteligência artificial
-  nationStep(g);
+  yield* aiStep(g);           // 7 inteligência artificial
+  yield; nationStep(g);
   pressureStep(g);     // o mundo reage a quem fica parado
-  refresh(g); ultStep(g); // ultimatos: lados, respostas e guerras que saem deles
+  yield; refresh(g); ultStep(g); // ultimatos: lados, respostas e guerras que saem deles
   refresh(g);
-  victoryStep(g);
+  yield; victoryStep(g);
   raceNews(g);
   focusStep(g);
   missionStep(g);
@@ -59,5 +62,4 @@ export function advance(g: Game): Game {
   logMoves(s);
   s.hist.push([Math.round(g.d.e[s.player]), Math.round(p.stab), Math.round(p.treasury)]);
   if (s.events.length > 2500) s.events.splice(0, s.events.length - 2500);
-  return g;
 }

@@ -16,6 +16,7 @@ const Range = ({ k, t }: { k: 'music' | 'sfx'; t: string }) => { useStore(); ret
 export function SettingsPanel() {
   const { g, ui } = useStore();
   return <><ClockPick />
+    <Pick legend="Gráficos" v={prefs.gfx} set={(gfx) => store.pref({ gfx })} opts={[['auto', 'Automático', 'O jogo mede o aparelho e escolhe. Se ficar lento, ele alivia sozinho.'], ['alta', 'Bonito', 'Máxima nitidez. Gasta mais bateria.'], ['leve', 'Leve', 'Para celular, PC ou notebook fraco: menos nitidez e menos animação, mesmas regras.']]} />
     {prefs.clock === 'corrido' && <><h3>O tempo para sozinho quando</h3><p className="fine">Decisões com prazo sempre param o tempo. Ele volta a andar quando você fecha a tela.</p><Check k="pWar" t="Uma guerra sua começa ou termina" /><Check k="pPanel" t="Um painel está aberto" /><Check k="pOffer" t="Chega qualquer proposta" d="Comércio, aliança e não agressão" />
       <h3>Teclado</h3><Check k="keys" t="Atalhos de uma tecla" d="Espaço pausa; 1 a 4 mudam a velocidade" /></>}
     <h3>Som</h3><Range k="music" t="Música" /><Range k="sfx" t="Efeitos" /><Check k="mute" t="Silenciar tudo" /><p className="fine">Trilha original, composta para o jogo.</p>

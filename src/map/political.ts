@@ -2,6 +2,7 @@
 // É desenhada quando a câmera assenta ou o estado muda; entre isso, o Phaser só move a textura.
 import { type Geo, type Line, hitProvince, inside, lines, toPath } from './geometry';
 import { arcs, type Arc } from './names';
+import { quality } from './quality';
 import { COLORS, type MapModel, type MapWar } from './model';
 export interface View { x0: number; y0: number; scale: number; w: number; h: number; css: number } // scale: px de tela física por px de mundo; css: zoom em px CSS
 export interface Flags { img: CanvasImageSource; ix: Record<string, number> }
@@ -21,6 +22,7 @@ const area = (b: number[]) => (b[2] - b[0]) * (b[3] - b[1]);
 /** Zoom, em px por unidade de mapa, a partir do qual a frente mostra trincheiras. */
 export const NEAR = 4;
 const UNIT = ['M-6 5V0a2 2 0 1 1 3 0v5zM-1 6V1a2 2 0 1 1 3 0v5zM4 5V0a2 2 0 1 1 3 0v5z', 'M-8 5V1h4v-4h6v1.4h7v1.6h-7V1h5v4z', 'M-6 5V0a2 2 0 1 1 3 0v5zM-1 6V1a2 2 0 1 1 3 0v5zM4 5V0a2 2 0 1 1 3 0v5z', 'M-7 5l3-4 9-5 1 2-7 4a3 3 0 1 1-3 3z'].map((d) => new Path2D(d));
+const HALO = [[17, 0.10], [11, 0.17], [6, 0.32]] as const;
 export class PoliticalLayer {
   private names: Record<string, Arc> | null = null; private held = '';
   private cache: Cache = { model: null, borders: [], coast: [], halo: [], fronts: [] };
@@ -167,7 +169,7 @@ export class PoliticalLayer {
       const p = (halo[k] ??= toPath(this.edges(m, L, (a, b, c) => (c ? cls(a) === k : (cls(a) === k || cls(b) === k) && grp(a) !== grp(b)))));
       const col = COLORS[k], g = k === 'self' || k === 'enemy' ? 1 : 0.62, z = Math.min(1.25, 0.6 + v.css / 4);
       ctx.strokeStyle = col;
-      for (const [w, a] of [[17, 0.10], [11, 0.17], [6, 0.32]] as const) { ctx.globalAlpha = a * g; ctx.lineWidth = w * u * z; ctx.stroke(p); }
+      for (const [w, a] of quality.level === 2 ? HALO.slice(1) : HALO) { ctx.globalAlpha = a * g; ctx.lineWidth = w * u * z; ctx.stroke(p); }
       ctx.globalAlpha = 1;
       if (k === 'enemy') ctx.setLineDash([6 * u, 3.5 * u]);
       ctx.strokeStyle = k === 'ally' ? '#DDF6F3' : k === 'client' ? '#F7E3B5' : '#FFFFFF'; ctx.lineWidth = (k === 'self' ? 2 : 1.4) * u; ctx.stroke(p); ctx.setLineDash([]);

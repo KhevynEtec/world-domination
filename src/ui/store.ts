@@ -9,12 +9,13 @@ import { C } from '../core/world';
 import { arena, heldOf, invaded } from '../military/occupation';
 import { ultsOf } from '../military/ultimatum';
 import { newGame } from '../core/newgame';
-import { advance } from '../core/turn';
+import { monthParts } from '../core/turn';
 import type { CountryId } from '../core/types';
 import { autosave, loadSlot, parse } from '../save/save';
 import type { Path } from '../core/types';
 import { incomes, startTeach, teachMonth } from './guide';
 import type { Mode } from '../map/model';
+import { quality } from '../map/quality';
 import { type Prefs, prefs, savePrefs } from './prefs';
 
 /** O que mudou no mês, para o resumo e o relatório. */
@@ -27,17 +28,17 @@ class Store {
   v = 0; mapV = 0; private subs = new Set<() => void>(); private timer = 0;
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snap = () => this.v;
-  emit(map = false) { this.v++; if (map) this.mapV++; this.subs.forEach((f) => f()); }
-  set(p: Partial<UI>) { Object.assign(this.ui, p); this.emit('mode' in p || 'phase' in p || 'dep' in p || 'replay' in p); }
+  emit(map = false) { if (this.job) { this.late = true; this.lateMap ||= map; return; } this.v++; if (map) this.mapV++; this.subs.forEach((f) => f()); }
+  set(p: Partial<UI>) { this.finish(); Object.assign(this.ui, p); this.emit('mode' in p || 'phase' in p || 'dep' in p || 'replay' in p); }
   toast(txt: string, bad = false) { this.ui.toast = { txt, bad, n: (this.ui.toast?.n ?? 0) + 1 }; clearTimeout(this.timer); this.timer = window.setTimeout(() => { this.ui.toast = null; this.emit(); }, 3600); this.emit(); }
   /** Faixa grande para os momentos fortes: guerra declarada, país conquistado. */
   flash(a: CountryId, b: CountryId, txt: string) { const n = (this.ui.flash?.n ?? 0) + 1; this.ui.flash = { a, b, txt, n }; this.ui.toast = null; setTimeout(() => { if (this.ui.flash?.n === n) { this.ui.flash = null; this.emit(); } }, 2200); this.emit(); }
   /** Executa uma ordem do jogador. A regra devolve null ou o motivo da recusa. */
-  act(f: (g: Game) => string | null | void, ok?: string) { const m = mark(this.g), n = this.g.s.teach === 1 ? incomes(this.g) : 0, e = f(this.g); this.g.d = derive(this.g.s); const end = outcomes(this.g, m); if (e) this.toast(e, true); else if (end.length) this.ended(end); else if (ok) this.toast(ok); if (this.g.s.teach === 1 && incomes(this.g) > n) { this.g.s.teach = 2; Object.assign(this.ui, { panel: null, sel: null, act: null }); focusMap(this.g.s.player); } this.emit(true); return !e; }
+  act(f: (g: Game) => string | null | void, ok?: string) { this.finish(); const m = mark(this.g), n = this.g.s.teach === 1 ? incomes(this.g) : 0, e = f(this.g); this.g.d = derive(this.g.s); const end = outcomes(this.g, m); if (e) this.toast(e, true); else if (end.length) this.ended(end); else if (ok) this.toast(ok); if (this.g.s.teach === 1 && incomes(this.g) > n) { this.g.s.teach = 2; Object.assign(this.ui, { panel: null, sel: null, act: null }); focusMap(this.g.s.player); } this.emit(true); return !e; }
   /** Recomeça os três passos, a pedido. */
   teach() { startTeach(this.g); this.open(null, null); }
   endTeach() { delete this.g.s.teach; try { localStorage.setItem(TAUGHT, '1'); } catch { /* sem armazenamento */ } this.emit(); }
-  setGoal(p: Path) { this.g.s.goal = p; if (this.g.s.teach) { this.endTeach(); this.ui.fresh = true; } this.emit(true); }
+  setGoal(p: Path) { this.finish(); this.g.s.goal = p; if (this.g.s.teach) { this.endTeach(); this.ui.fresh = true; } this.emit(true); }
   /** Faixa com as províncias que mudaram de mãos nas guerras do jogador. */
   private marched(was: Map<number, string[]>) {
     const p = this.g.s.player;
@@ -75,33 +76,42 @@ class Store {
     if (u.panel && prefs.pPanel) return 'Painel aberto';
     return null;
   }
-  play(on = !this.ui.run) { this.ui.run = on; this.last = 0; if (!on && this.g.s.month > this.saved) this.keep(); this.emit(); }
-  pref(p: Partial<Prefs>) { Object.assign(prefs, p); savePrefs(); if (p.clock) { this.part = 0; this.ui.run = p.clock === 'corrido' && !!this.g.s.month && this.ui.run; } this.emit(); }
-  private keep() { this.saved = this.g.s.month; const e = autosave(this.g.s); if (e) this.toast(e, true); }
+  play(on = !this.ui.run) { this.finish(); this.ui.run = on; this.last = 0; if (!on && this.g.s.month > this.saved) this.keep(); this.emit(); }
+  pref(p: Partial<Prefs>) { Object.assign(prefs, p); savePrefs(); if (p.gfx) quality.set(p.gfx); if (p.clock) { this.part = 0; this.ui.run = p.clock === 'corrido' && !!this.g.s.month && this.ui.run; } this.emit(); }
+  private keep() { this.finish(); this.saved = this.g.s.month; const e = autosave(this.g.s); if (e) this.toast(e, true); }
   /** Chamado a cada quadro da tela pelo relógio. */
   tick(now: number) {
     const dt = this.last ? Math.min(250, now - this.last) : 0; this.last = now; // aba escondida ou travada não acumula meses
     if (!this.live || !this.ui.run || this.ui.busy || document.hidden || this.hold()) return;
-    this.part += (dt * prefs.speed) / MONTH_MS;
-    if (this.part >= 1) { this.part = 0; this.next(); }
+    this.part = Math.min(1, this.part + (dt * prefs.speed) / MONTH_MS);
+    if (this.part >= 1 && !this.job) { this.part = 0; this.next(); }
   }
   private away = false;
   private home() { if (this.away) { this.away = false; focusMap(this.g.s.player); } }
-  open(panel: Panel, sel?: CountryId | null) { if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
-  select(id: CountryId | null, act: string | null = null, prov: string | null = null) { if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.prov = prov; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
-  start(id: CountryId) { this.g = newGame(id, (Date.now() % 1e9) | 0, prefs.diff); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'politico', run: false }); this.part = 0; this.saved = 0; this.emit(true); }
-  private adopt(s: Game['s']) { this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless, run: false }); this.part = 0; this.saved = s.month; this.emit(true); }
+  open(panel: Panel, sel?: CountryId | null) { this.finish(); if (!panel) this.home(); else this.away = false; Object.assign(this.ui, { panel, size: 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
+  select(id: CountryId | null, act: string | null = null, prov: string | null = null) { this.finish(); if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.prov = prov; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
+  start(id: CountryId) { this.job = null; this.g = newGame(id, (Date.now() % 1e9) | 0, prefs.diff); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'politico', run: false }); this.part = 0; this.saved = 0; this.emit(true); }
+  private adopt(s: Game['s']) { this.job = null; this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless, run: false }); this.part = 0; this.saved = s.month; this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }
   importText(txt: string) { try { this.adopt(parse(txt)); this.toast('Partida importada'); return true; } catch (e) { this.toast(e instanceof SyntaxError ? 'Texto inválido' : (e as Error).message, true); return false; } }
-  quit() { Object.assign(this.ui, { phase: 'start', run: false, panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
+  quit() { this.job = null; Object.assign(this.ui, { phase: 'start', run: false, panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
+  // ---------- o mês em fatias ----------
+  private job: Generator<void, void> | null = null; private done: (e?: unknown) => void = () => {}; private late = false; private lateMap = false;
+  /** Conclui agora o mês em andamento. Toda ação do jogador passa por aqui, para nunca mexer num mês pela metade. */
+  finish(until = Infinity) {
+    const j = this.job; if (!j) return; let e: unknown;
+    try { while (performance.now() < until) if (j.next().done) { this.job = null; break; } } catch (x) { e = x ?? new Error('mês'); this.job = null; }
+    if (!this.job) { const l = this.late, m = this.lateMap; this.late = this.lateMap = false; this.done(e); if (l) this.emit(m); }
+  }
+  private slice = () => { if (!this.job) return; this.finish(performance.now() + SLICE); if (this.job) setTimeout(this.slice, 4); };
   next() {
-    if (this.ui.busy) return; const live = this.live, g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
+    if (this.ui.busy || this.job) return; const live = this.live, g = this.g, p = g.s.player, had = new Set(wonWars(g, p).map((w) => w.id));
     if (!live && had.size && this.ui.warned !== g.s.month) { this.ui.warned = g.s.month; this.fate(); this.toast('Decida antes, ou toque em Mês de novo para adiar'); return; }
     const seen = new Set(g.s.offers.map((o) => o.id)), foc = g.s.focus?.id, before = mark(g), cash = g.s.c[p].treasury, was = new Map(fronts(g).map((f) => [f.id, f.to])), took = ground(g), lvl = dominion(g, p).level;
     if (!live) { this.ui.busy = true; this.ui.toast = null; this.ui.flash = null; } this.ui.after = []; if (!live) this.emit();
-    const go = () => {
+    this.done = (e) => {
       if (this.g !== g || this.ui.phase !== 'play') return; // trocou de partida no meio
-      try { advance(g); } catch (e) { console.error(e); this.ui.busy = false; this.toast('Erro ao encerrar o mês. Recarregue: o último mês está salvo', true); return; }
+      if (e) { console.error(e); this.ui.busy = false; this.toast('Erro ao encerrar o mês. Recarregue: o último mês está salvo', true); return; }
       this.ui.busy = false; this.ui.seenResult = g.s.endless; teachMonth(g); this.ui.fresh = false; this.ui.ambiguous = null; let err: string | null = null;
       if (!live || (g.s.month - this.saved) * MONTH_MS >= 8000 * prefs.speed) { this.saved = g.s.month; err = autosave(g.s); } // no tempo corrido, grava a cada 8 segundos
       const now = fronts(g).map((f) => ({ ...f, from: was.get(f.id) ?? 0 }));
@@ -118,9 +128,10 @@ class Store {
       if (foc && g.s.focusDone?.[foc] === g.s.month && !end.length && !this.ui.flash) this.flash(p, p, 'Foco cumprido!');
       if (err) this.toast(err, true); this.emit(true);
     };
-    if (live) go(); else setTimeout(go, 30);
+    this.job = monthParts(g); setTimeout(this.slice, live ? 0 : 30);
   }
 }
+const SLICE = 9; // ms de conta por quadro: sobra tempo para o mapa e os toques
 export const MONTH_MS = 8000; // um mês em velocidade 1x
 const TAUGHT = 'wd-ensino', taught = () => { try { return !!localStorage.getItem(TAUGHT); } catch { return false; } };
 /** Pede ao mapa que enquadre um país; quem tem o mapa é a tela. */

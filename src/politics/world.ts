@@ -1,6 +1,6 @@
 // O mundo tem vida própria: crises mundiais, golpes e trocas de governo. Valores de jogo; nenhum acontecimento retrata um país real.
 import { DILEMMAS, dilemma } from '../ai/dilemmas';
-import { type Game, event, warsOf } from '../core/game';
+import { type Game, event, stir, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { em } from '../core/text';
 import { C } from '../core/world';
@@ -44,7 +44,7 @@ export function worldStep(g: Game) {
   // golpes: governo fraco pode cair, em qualquer país
   for (const c of g.d.alive) {
     const x = s.c[c]; if (c === p || x.stab >= 30 || rand(s) > 0.012 + (30 - x.stab) * 0.0012) continue;
-    const old = x.profile; x.profile = MOODS[Math.floor(rand(s) * MOODS.length)]; x.stab = Math.min(100, x.stab + 16); x.trust = Math.max(0, x.trust - 15); if (x.bond === 'assoc') { delete s.infl[`${x.patron}>${c}`]; x.patron = null; x.bond = null; }
+    const old = x.profile; x.profile = MOODS[Math.floor(rand(s) * MOODS.length)]; x.stab = Math.min(100, x.stab + 16); x.trust = Math.max(0, x.trust - 15); if (x.bond === 'assoc') { delete s.infl[`${x.patron}>${c}`]; x.patron = null; x.bond = null; stir(); }
     event(g, 'politica', [c], `Golpe ${em(c)}: novo governo ${x.profile === old ? 'mantém o rumo' : 'muda de rumo'}`, 40 + Math.min(40, g.d.e[c] / 10));
   }
   if (!s.c[p].alive) return;

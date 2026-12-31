@@ -28,7 +28,8 @@ function offer(g: Game, t: OfferType, from: CountryId, war?: number) {
   s.offers.push(o);
 }
 
-export function aiStep(g: Game) {
+/** Um país por fatia: a tela pode respirar entre eles. */
+export function* aiStep(g: Game): Generator<void, void> {
   LEAD = {}; for (const c of new Set([g.s.player, ...g.d.rank.slice(0, 6)])) if (g.s.c[c].alive) { const v = g.s.month > 24 ? best(g, c) : 0; if (v >= B.LEAD) LEAD[c] = v; }
   if (g.s.month % 6 === 0) fear(g);
   alarms(g, (o) => hunted(g, o));
@@ -36,7 +37,7 @@ export function aiStep(g: Game) {
   const offensive = s.wars.length;
   for (const c of [...g.d.alive]) {
     if (c === s.player || !s.c[c].alive) continue;
-    budget(g, c); if ((s.month + IX[c]) % 4 === 0) develop(g, c); arms(g, c);
+    yield; budget(g, c); if ((s.month + IX[c]) % 4 === 0) develop(g, c); arms(g, c);
     if (warsOf(g, c).length) manageWars(g, c);
     if (!s.c[c].alive || !(top.has(c) || near.has(c) || (s.month + IX[c]) % 3 === 0)) continue;
     diplomacy(g, c, top.has(c));

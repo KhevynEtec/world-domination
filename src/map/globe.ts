@@ -1,5 +1,6 @@
 // Globo do menu: a câmera orbita baixo, com o horizonte à vista e os países passando. Um retângulo e um shader; os nomes vão numa tela 2D por cima.
 import P from '../data/projection.json';
+import { quality } from './quality';
 import { type Geo, WORLD, hit, lines, toPath } from './geometry';
 
 const RAD = Math.PI / 180, K = WORLD.w / (2 * Math.PI), merc = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat)), TOP = merc(P.top * RAD), F = 2.1;
@@ -52,7 +53,7 @@ const orbit = (lon: number): Pose => ({ lat: track(lon), lon, q: 1, r: 0.92, til
 export class Globe {
   private gl: WebGL2RenderingContext; private u: Record<string, WebGLUniformLocation | null> = {}; private raf = 0; private last = 0; private t0 = performance.now();
   private pose: Pose = { ...orbit(-1.25), r: 2.1, tilt: 0.55 }; private goal: Pose = orbit(-1.25); private sel: string | null = null; private shown = 0;
-  private off = [0, 0]; private offGoal = [0, 0]; private win = [0, 0, 1, 0]; private spin = -1.25; private room: Rect = { x: 0, y: 0, w: 0, h: 0 }; private cut: Rect = { x: 0, y: 0, w: 0, h: 0 }; private cutAt = 0; private ink: CanvasRenderingContext2D | null; private art = new Map<string, HTMLCanvasElement>(); private seen = new Map<string, number>(); private drag: { x: number; y: number; m: number } | null = null; private rest = 0; private q = 1; private slow = 0; private dead = false; private dive = 0;
+  private off = [0, 0]; private offGoal = [0, 0]; private win = [0, 0, 1, 0]; private spin = -1.25; private room: Rect = { x: 0, y: 0, w: 0, h: 0 }; private cut: Rect = { x: 0, y: 0, w: 0, h: 0 }; private cutAt = 0; private ink: CanvasRenderingContext2D | null; private art = new Map<string, HTMLCanvasElement>(); private seen = new Map<string, number>(); private drag: { x: number; y: number; m: number } | null = null; private rest = 0; private q = [1, 0.85, 0.55][quality.level]; private slow = 0; private dead = false; private dive = 0;
   private fly: (() => void) | null = null; private undo: (() => void)[] = []; frames = 0; ready = false;
   /** Lança erro se o aparelho não tem WebGL 2: quem chama fica com o mapa. */
   constructor(private o: GlobeOpts) {
@@ -76,8 +77,8 @@ export class Globe {
   }
   private swap(i: number, src: TexImageSource) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + i); const old = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null; this.tex(i, src); if (old) gl.deleteTexture(old); }
   async load() {
-    const get = async (n: string) => { const r = await fetch(this.o.base + 'data/' + n); if (!r.ok) throw new Error(n); const b = await r.blob(), low = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4; return low ? createImageBitmap(b, { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: 'high' }) : createImageBitmap(b); };
-    const [e, l] = await Promise.all([get('earth.webp'), get('lights.webp'), document.fonts?.load('700 40px "Old Standard TT"').catch(() => [])]); if (this.dead) return;
+    const get = async (n: string) => { const r = await fetch(this.o.base + 'data/' + n); if (!r.ok) throw new Error(n); return createImageBitmap(await r.blob()); };
+    const [e, l] = await Promise.all([get(quality.thrifty ? 'earth-s.webp' : 'earth.webp'), get('lights.webp'), document.fonts?.load('700 40px "Old Standard TT"').catch(() => [])]); if (this.dead) return;
     this.tex(0, e as ImageBitmap); this.tex(1, l as ImageBitmap); (e as ImageBitmap).close(); (l as ImageBitmap).close();
     const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = WORLD.w; c.height = WORLD.h; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineJoin = 'round'; x.stroke(toPath(lines(this.o.geo.lod[0], (_a, _b, s) => !s))); this.tex(2, c);
     const d = document.createElement('canvas'); d.width = d.height = 1; this.tex(3, d);
@@ -119,21 +120,21 @@ export class Globe {
   screen(id: string): [number, number] { const b = this.o.geo.main[id], lat = latOf((b[1] + b[3]) / 2), lon = lonOf((b[0] + b[2]) / 2), B = this.basis(this.pose), v = add([Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)], B.eye, -1), z = -dot(v, B.az), k = (this.size() * F) / z, c = this.o.canvas; return [c.clientWidth / 2 + this.off[0] + dot(v, B.ax) * k, c.clientHeight / 2 + this.off[1] - dot(v, B.ay) * k]; }
   private wake() { if (!this.raf && !this.dead && this.ready && !document.hidden) this.raf = requestAnimationFrame((t) => this.frame(t)); }
   private frame(t: number) {
-    this.raf = 0; if (this.dead) return; const calm = this.o.small && !this.drag && !this.dive && !this.o.still && Math.abs(this.goal.r - this.pose.r) < 0.12 && Math.abs(this.goal.lon - this.pose.lon) < 0.12; if (calm && this.last && t - this.last < 30) { this.wake(); return; } // no celular, a órbita anda a 30 quadros; o voo usa todos
+    this.raf = 0; if (this.dead) return; const calm = (this.o.small || quality.level > 0) && !this.drag && !this.dive && !this.o.still && Math.abs(this.goal.r - this.pose.r) < 0.12 && Math.abs(this.goal.lon - this.pose.lon) < 0.12; if (calm && this.last && t - this.last < 30) { this.wake(); return; } // no celular, a órbita anda a 30 quadros; o voo usa todos
     const dt = this.last ? Math.min(0.05, (t - this.last) / 1000) : 0.016, raw = t - this.last; this.last = t; const p = this.pose, g = this.goal, still = this.o.still;
     if (!still) {
       if (!this.sel && !this.drag && t > this.rest) { this.spin += dt * pace(this.spin); g.lon = this.spin; g.lat += (track(g.lon) - g.lat) * Math.min(1, dt * 0.8); }
       const k = 1 - Math.exp(-dt * (this.drag ? 14 : this.dive ? 4.5 : 2.6)), away = Math.min(2.2, Math.hypot(g.lon - p.lon, g.lat - p.lat)); // longe, a câmera sobe antes de descer
       p.lon += (g.lon - p.lon) * k; p.lat += (g.lat - p.lat) * k; p.q += (g.q - p.q) * k; p.tilt += (g.tilt - p.tilt) * k; p.r += (g.r + (this.sel ? away * 0.9 : 0) - p.r) * k;
       for (const i of [0, 1]) this.off[i] += (this.offGoal[i] - this.off[i]) * k; this.shown += ((this.sel ? 1 : 0) - this.shown) * Math.min(1, dt * 3);
-      if (raw > (calm ? 48 : 26) && raw < 200) this.slow++; else this.slow = Math.max(0, this.slow - 2); if (this.slow > 40 && this.q > 0.5) { this.q -= 0.17; this.slow = 0; } // aparelho lento: menos pixels, mesma imagem
+      if (raw > (calm ? 48 : 26) && raw < 200) this.slow++; else this.slow = Math.max(0, this.slow - 2); if (this.slow > 40 && this.q > 0.45) { this.q -= 0.17; this.slow = 0; if (this.q < 0.6) quality.drop(); } // aparelho lento: menos pixels, mesma imagem
     } else { p.lat = g.lat; p.lon = g.lon; p.r = g.r; }
     this.draw((t - this.t0) / 1000); this.frames++;
     if (this.fly && t - this.dive > 620) { const f = this.fly; this.fly = null; f(); }
     if (!still) this.wake();
   }
   private draw(time: number) {
-    const gl = this.gl, c = this.o.canvas, d = Math.min(1.5, devicePixelRatio || 1) * this.q, w = Math.max(2, Math.round(c.clientWidth * d)), h = Math.max(2, Math.round(c.clientHeight * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } gl.viewport(0, 0, w, h); if (performance.now() > this.cutAt) this.cut = this.room; const k = this.cut; gl.scissor(Math.floor((k.x - 14) * d), Math.floor(h - (k.y + k.h + 14) * d), Math.ceil((k.w + 28) * d), Math.ceil((k.h + 28) * d));
+    const gl = this.gl, c = this.o.canvas, d = Math.min(quality.level === 2 ? 1.25 : 1.5, devicePixelRatio || 1) * this.q, w = Math.max(2, Math.round(c.clientWidth * d)), h = Math.max(2, Math.round(c.clientHeight * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } gl.viewport(0, 0, w, h); if (performance.now() > this.cutAt) this.cut = this.room; const k = this.cut; gl.scissor(Math.floor((k.x - 14) * d), Math.floor(h - (k.y + k.h + 14) * d), Math.ceil((k.w + 28) * d), Math.ceil((k.h + 28) * d));
     const p = this.pose, B = this.basis(p), sun = unit(add(add(mul(B.up, 0.5 + 0.35 * p.q), B.ax, -0.72 + 0.3 * p.q), B.north, 0.42)), v = (n: string, a: V3) => gl.uniform3f(this.u[n], ...a);
     gl.uniform2f(this.u.res, w, h); gl.uniform2f(this.u.off, this.off[0] * d, -this.off[1] * d); gl.uniform1f(this.u.unit, this.size() * d); gl.uniform1f(this.u.time, this.o.still ? 0 : time % 1000); gl.uniform1f(this.u.glow, this.o.still ? 0.5 : 0.5 + 0.5 * Math.sin(time * 2.4)); gl.uniform1f(this.u.hasSel, this.shown); gl.uniform4f(this.u.win, this.win[0], this.win[1], this.win[2], 0);
     v('eye', B.eye); v('ax', B.ax); v('ay', B.ay); v('az', B.az); v('sun', sun); gl.drawArrays(gl.TRIANGLES, 0, 3); this.write(B);

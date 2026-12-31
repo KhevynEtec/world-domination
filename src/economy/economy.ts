@@ -1,6 +1,6 @@
 import { de, em } from '../core/text';
 import { B, DIFF, EQ } from '../core/balance';
-import { type Game, atWar, clientsOf, coastal, event, key, motive, popOf, rel, sanctioned, treaty, warsOf } from '../core/game';
+import { type Game, atWar, clientsOf, coastal, event, investedBy, key, motive, popOf, rel, sanctioned, stir, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import { EQS, type CountryId, type Eq } from '../core/types';
 import { PROV } from '../core/provinces';
@@ -30,14 +30,14 @@ export function tradeIncome(g: Game, c: CountryId): number {
 // ---------- investimento externo e dependência ----------
 export const investCost = (g: Game, _a: CountryId, b: CountryId, lvl: number) => Math.max(2, B.INVEST_COST * g.d.e[b] * (1 + 0.5 * lvl));
 export function investReturn(g: Game, c: CountryId): number {
-  let r = 0, v = 0; const pre = c + '>';
-  for (const k in g.s.invest) if (k.startsWith(pre)) { const b = k.slice(4), l = g.s.invest[k], x = B.INVEST_COST * g.d.e[b] * (l + 0.25 * l * (l - 1)); v += x; if (!atWar(g, c, b)) r += B.INVEST_RETURN * x; }
+  let r = 0, v = 0;
+  for (const b of investedBy(g, c)) { const l = g.s.invest[key(c, b)], x = B.INVEST_COST * g.d.e[b] * (l + 0.25 * l * (l - 1)); v += x; if (!atWar(g, c, b)) r += B.INVEST_RETURN * x; }
   return r && r * Math.min(1, portfolioCap(g, c) / v); // acima do teto, o excedente não rende
 }
 /** Valor investido no exterior e quanto a economia do país sustenta. Associados e vassalos ampliam o teto. */
 export function portfolio(g: Game, a: CountryId): number {
   let v = 0;
-  for (const k in g.s.invest) if (k.startsWith(a + '>')) { const l = g.s.invest[k]; v += B.INVEST_COST * g.d.e[k.slice(4)] * (l + 0.25 * l * (l - 1)); }
+  for (const b of investedBy(g, a)) { const l = g.s.invest[key(a, b)]; v += B.INVEST_COST * g.d.e[b] * (l + 0.25 * l * (l - 1)); }
   return v;
 }
 export const portfolioCap = (g: Game, a: CountryId) => B.PORTFOLIO_BASE + B.PORTFOLIO_E * g.d.e[a] + B.PORTFOLIO_SPHERE * clientsOf(g, a).reduce((s, c) => s + g.d.e[c], 0);
@@ -51,7 +51,7 @@ export function dependence(g: Game, b: CountryId, a: CountryId): number {
 }
 export function dependents(g: Game, a: CountryId): CountryId[] {
   const set = new Set<CountryId>([...g.d.trade[a], ...clientsOf(g, a)]);
-  for (const k in g.s.invest) { const [x, y] = k.split('>'); if (x === a) set.add(y); }
+  for (const y of investedBy(g, a)) set.add(y);
   return [...set].filter((b) => g.s.c[b].alive && dependence(g, b, a) >= B.DEP);
 }
 
@@ -147,7 +147,7 @@ export function canInvest(g: Game, a: CountryId, b: CountryId): string | null {
 export function invest(g: Game, a: CountryId, b: CountryId): string | null {
   const err = canInvest(g, a, b); if (err) return err;
   const k = key(a, b), l = g.s.invest[k] ?? 0, cost = investCost(g, a, b, l);
-  g.s.c[a].treasury -= cost; g.s.c[b].treasury += cost * 0.15; g.s.invest[k] = l + 1; g.s.inflCd[k + '#'] = g.s.month + B.INVEST_GAP;
+  g.s.c[a].treasury -= cost; g.s.c[b].treasury += cost * 0.15; g.s.invest[k] = l + 1; if (!l) stir(); g.s.inflCd[k + '#'] = g.s.month + B.INVEST_GAP;
   g.s.c[b].stab = Math.min(100, g.s.c[b].stab + 2);
   motive(g, a, b, 6, 'Investimento externo');
   event(g, 'economia', [a, b], `Investimento ${de(a)} ${em(b)} chega ao nível ${l + 1}`, 12);
@@ -192,5 +192,5 @@ export function economyStep(g: Game) {
       event(g, 'economia', [c], `Crise nas contas ${de(c)}: compras suspensas por um tempo`, 35);
     }
   }
-  for (const k in g.s.invest) { const [a, b] = k.split('>'); if (!g.s.c[a].alive || !g.s.c[b].alive || atWar(g, a, b)) delete g.s.invest[k]; }
+  for (const k in g.s.invest) { const [a, b] = k.split('>'); if (!g.s.c[a].alive || !g.s.c[b].alive || atWar(g, a, b)) { delete g.s.invest[k]; stir(); } }
 }

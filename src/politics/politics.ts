@@ -2,7 +2,7 @@ import { ao, de, em, o } from '../core/text';
 import { B, RES_NAMES } from '../core/balance';
 import { pollution } from '../economy/resources';
 import { deficit, dependence, investCost, sanctionWeight, slots, tradeValue, ledger } from '../economy/economy';
-import { type Game, alliesOf, atWar, clientsOf, enemiesOf, event, key, motive, popOf, refresh, rel, treaty, warsOf } from '../core/game';
+import { type Game, alliesOf, atWar, clientsOf, enemiesOf, event, key, motive, popOf, refresh, rel, stir, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import type { CountryId, Factor, OfferType, Profile, Treaty, TreatyType, Verdict } from '../core/types';
 import { tidyProvinces } from '../core/provinces';
@@ -109,9 +109,9 @@ export function influence(g: Game, a: CountryId, b: CountryId): string | null {
   return null;
 }
 export function setPatron(g: Game, c: CountryId, p: CountryId | null, bond: 'assoc' | 'vassal' | null) {
-  if (p && g.s.c[p].patron) { if (bond === 'assoc' || g.s.c[p].bond === 'vassal') return; g.s.c[p].patron = null; g.s.c[p].bond = null; } // sem cadeias: quem lidera não é liderado
-  const s = g.s.c[c]; s.patron = p; s.bond = p ? bond : null; s.bondSince = g.s.month;
-  if (p) for (const x of clientsOf(g, c)) { g.s.c[x].patron = null; g.s.c[x].bond = null; } // sem cadeias
+  if (p && g.s.c[p].patron) { if (bond === 'assoc' || g.s.c[p].bond === 'vassal') return; g.s.c[p].patron = null; g.s.c[p].bond = null; stir(); } // sem cadeias: quem lidera não é liderado
+  const s = g.s.c[c]; s.patron = p; s.bond = p ? bond : null; s.bondSince = g.s.month; stir();
+  if (p) for (const x of clientsOf(g, c)) { g.s.c[x].patron = null; g.s.c[x].bond = null; stir(); } // sem cadeias
 }
 export function influenceStep(g: Game) {
   const best: Record<CountryId, [CountryId, number]> = {};
@@ -156,7 +156,7 @@ export function canFree(g: Game, c: CountryId): string | null {
 }
 export function buyFreedom(g: Game, c: CountryId): string | null {
   const e = canFree(g, c); if (e) return e; const s = g.s.c[c], p = s.patron!, v = freedomCost(g, c);
-  s.treasury -= v; g.s.c[p].treasury += v; s.pi -= 20; s.patron = null; s.bond = null; delete g.s.infl[key(p, c)];
+  s.treasury -= v; g.s.c[p].treasury += v; s.pi -= 20; s.patron = null; s.bond = null; stir(); delete g.s.infl[key(p, c)];
   event(g, 'politica', [c, p], `Independência negociada ${de(c)} em relação ${ao(p)}`, 70); return null;
 }
 // integração pacífica
@@ -190,14 +190,14 @@ export function absorb(g: Game, a: CountryId, b: CountryId, integ: number) {
   s.c[a].treasury += Math.max(0, B0.treasury) * 0.5;
   for (const q of ['arm', 'air', 'bat', 'nav'] as const) { s.c[a].army[q] += B0.army[q] * (integ >= 50 ? 0.7 : 0.35); B0.army[q] = 0; }
   for (const t of g.d.own[b]) if (s.t[t].prov) delete s.t[t].prov; // o novo dono dá o nome que quiser
-  delete B0.nation; delete B0.nationAt; B0.alive = false; B0.patron = null; B0.bond = null; B0.queue = []; B0.treasury = 0;
+  delete B0.nation; delete B0.nationAt; B0.alive = false; B0.patron = null; B0.bond = null; stir(); B0.queue = []; B0.treasury = 0;
   s.treaties = s.treaties.filter((t) => t.a !== b && t.b !== b);
   for (const m of [s.sanctions, s.infl, s.inflCd, s.invest]) for (const k in m) if (k.startsWith(b + '>') || k.slice(4, 7) === b) delete m[k];
   for (const w of s.wars) { w.attAllies = w.attAllies.filter((x) => x !== b); w.defAllies = w.defAllies.filter((x) => x !== b); }
   s.wars = s.wars.filter((w) => w.att !== b && w.def !== b);
   tidyProvinces(s);
   s.offers = s.offers.filter((x) => x.from !== b);
-  for (const c of g.d.alive) if (s.c[c].patron === b) { s.c[c].patron = null; s.c[c].bond = null; }
+  for (const c of g.d.alive) if (s.c[c].patron === b) { s.c[c].patron = null; s.c[c].bond = null; stir(); }
   refresh(g);
 }
 
@@ -304,7 +304,7 @@ export function sanction(g: Game, a: CountryId, b: CountryId): string | null {
   g.s.c[a].pi -= SANCTION_PI; g.s.sanctions[key(a, b)] = g.s.month;
   drop(g, 'trade', a, b); motive(g, a, b, -10, 'Sanção aplicada'); if (treaty(g, 'nap', a, b)) breakTreaty(g, 'nap', a, b);
   dropOffers(g, a, b);
-  delete g.s.invest[key(a, b)]; delete g.s.invest[key(b, a)];
+  delete g.s.invest[key(a, b)]; delete g.s.invest[key(b, a)]; stir();
   event(g, 'economia', [a, b], `Sanções ${de(a)} contra ${o(b)}`, 25);
   return null;
 }

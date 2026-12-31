@@ -1,9 +1,10 @@
 // Compositor em Phaser 3: relevo, camada política (textura), rotas, aviões, fumaça e pulso.
-import Phaser from 'phaser';
+import { AUTO, Engine, NONE, type Phaser } from './phaser';
 import { Camera, type Insets } from './camera';
 import { type Geo, WORLD, hit, loadDetail, loadGeo, loadProvinces } from './geometry';
 import { COLORS, type MapModel, type MapWar } from './model';
 import { type Flags, PoliticalLayer, type Wave } from './political';
+import { quality } from './quality';
 import flagIx from '../data/flags.json';
 
 const hex = (c: string) => parseInt(c.slice(1), 16);
@@ -11,7 +12,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 async function image(url: string): Promise<HTMLCanvasElement> {
   const r = await fetch(url); if (!r.ok) throw new Error('Falha ao carregar ' + url);
   const blob = await r.blob(), im = await createImageBitmap(blob).catch(async () => { const i = new Image(); i.src = url; await i.decode(); return i; }); // bitmap: não contamina o canvas em iframe isolado
-  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0); return c;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0); if ('close' in im) im.close(); return c;
 }
 export interface MapHandlers { onSelect(ids: string[], prov: string | null): void; parents: Record<string, string> } // parents: província -> território
 
@@ -23,46 +24,63 @@ export class MapView {
   private sheets: Phaser.Textures.CanvasTexture[] = []; private films: Phaser.GameObjects.Image[] = []; private jobs: Job[] = []; private frameAt = 0;
   cam: Camera; private game!: Phaser.Game; geo!: Geo; private pol!: PoliticalLayer;
   private relief!: Phaser.GameObjects.Image; private tex!: Phaser.Textures.CanvasTexture; private img!: Phaser.GameObjects.Image; private fx!: Phaser.GameObjects.Graphics;
-  private dpr = Math.min(2, window.devicePixelRatio || 1); private view = { x0: 0, y0: 0, scale: 1, w: 1, h: 1, css: 1 }; private dirty = true; private settle = 0; private model: MapModel | null = null;
+  private dpr = 1; private view = { x0: 0, y0: 0, scale: 1, w: 1, h: 1, css: 1 }; private dirty = true; private settle = 0; private model: MapModel | null = null;
   private ro: ResizeObserver; private puffs: { x: number; y: number; t: number; r: number }[] = []; private pulse = 0; stats = { redraw: 0, count: 0 };
   constructor(private el: HTMLElement, private h: MapHandlers, private base: string) {
     this.cam = new Camera(el); this.cam.onChange = () => this.moved(); this.cam.onTap = (x, y) => { const ids = hit(this.geo, x, y, 20 / this.cam.z), t = ids[0]; this.h.onSelect(ids, t ? this.pol.tapped(t, x, y, this.cam.z) : null); };
-    this.ro = new ResizeObserver(() => this.resize());
+    this.ro = new ResizeObserver(() => this.resize()); this.unq = quality.on(() => this.resize()); document.addEventListener('visibilitychange', this.kick);
   }
   async load(progress: (p: number) => void) {
     progress(0.1);
     const fonts = document.fonts?.load('700 20px "Old Standard TT"').catch(() => []);
     let done = 0; const step = <T>(p: Promise<T>) => p.then((v) => { progress(0.1 + 0.25 * ++done); return v; });
-    const [geo, relief, flags] = await Promise.all([step(loadGeo(this.base)), step(image(this.base + 'data/relief.webp')), step(image(this.base + 'data/flags.webp')), fonts]);
+    const [geo, relief, flags] = await Promise.all([step(loadGeo(this.base)), step(image(this.base + (quality.thrifty ? 'data/relief-s.webp' : 'data/relief.webp'))), step(image(this.base + 'data/flags.webp')), fonts]);
     this.geo = geo; this.pol = new PoliticalLayer(geo, { img: flags, ix: flagIx as Record<string, number> } satisfies Flags);
-    const r = this.el.getBoundingClientRect();
+    const r = this.el.getBoundingClientRect(); this.dpr = this.sharp(r.width, r.height);
     await new Promise<void>((ok) => {
       const self = this;
-      this.game = new Phaser.Game({
-        type: Phaser.AUTO, parent: this.el, width: Math.max(2, Math.round(r.width * this.dpr)), height: Math.max(2, Math.round(r.height * this.dpr)), backgroundColor: '#1a2629', banner: false, audio: { noAudio: true },
-        scale: { mode: Phaser.Scale.NONE }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, render: { antialias: true, powerPreference: 'low-power' }, fps: { target: 60 },
+      this.game = new Engine({
+        type: AUTO, parent: this.el, width: Math.max(2, Math.round(r.width * this.dpr)), height: Math.max(2, Math.round(r.height * this.dpr)), backgroundColor: '#1a2629', banner: false, audio: { noAudio: true },
+        scale: { mode: NONE }, input: { keyboard: false, mouse: false, touch: false, gamepad: false }, render: { antialias: true, powerPreference: 'low-power' }, fps: { target: 60 },
         scene: { create(this: Phaser.Scene) { self.create(this, relief); ok(); }, update: (_t: number, dt: number) => self.update(dt) },
       });
     });
-    this.game.canvas.setAttribute('aria-hidden', 'true');
+    this.game.canvas.setAttribute('aria-hidden', 'true'); this.game.loop.sleep(); this.game.canvas.addEventListener('webglcontextrestored', () => { this.dirty = true; this.kick(); }); // daqui em diante, quem marca o compasso é tick()
     this.ro.observe(this.el); this.resize(); progress(1);
-    loadDetail(this.geo, this.base).then(() => { this.dirty = true; }).catch(() => { /* segue com o nível mundial */ })
-      .then(() => loadProvinces(this.geo, this.base, this.h.parents)).then(() => { if (this.model) this.pol.setModel(this.model); this.dirty = true; }).catch(() => { /* segue sem províncias */ });
+    loadDetail(this.geo, this.base).then(() => { this.dirty = true; this.kick(); }).catch(() => { /* segue com o nível mundial */ })
+      .then(() => loadProvinces(this.geo, this.base, this.h.parents)).then(() => { if (this.model) this.pol.setModel(this.model); this.dirty = true; this.kick(); }).catch(() => { /* segue sem províncias */ });
   }
   private create(s: Phaser.Scene, relief: HTMLCanvasElement) {
     s.textures.addCanvas('relief', relief);
     this.relief = s.add.image(0, 0, 'relief').setOrigin(0); this.tex = s.textures.createCanvas('pol', 8, 8)!; this.img = s.add.image(0, 0, 'pol').setOrigin(0); for (let i = 0; i < WAVES; i++) { this.sheets.push(s.textures.createCanvas('onda' + i, 8, 8)!); this.films.push(s.add.image(0, 0, 'onda' + i).setOrigin(0).setVisible(false)); } this.fx = s.add.graphics();
   }
+  /** Nitidez da tela: a do aparelho, até o teto do nível de qualidade. */
+  private sharp(w: number, h: number) { const q = quality.tier; return Math.max(0.75, Math.min(q.dpr, window.devicePixelRatio || 1, Math.sqrt(q.pixels / Math.max(1, w * h)))); }
+  private unq: () => void;
   private resize() {
-    const r = this.el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || !this.game) return;
+    const r = this.el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || !this.game) return; this.dpr = this.sharp(r.width, r.height);
     const w = Math.round(r.width * this.dpr), h = Math.round(r.height * this.dpr);
     this.game.scale.resize(w, h); Object.assign(this.game.canvas.style, { width: r.width + 'px', height: r.height + 'px' });
     this.cam.resize(r.width, r.height); this.dirty = true;
   }
   /** Com o globo por cima, o mapa não precisa desenhar. */
-  sleep(on: boolean) { this.asleep = on; if (!this.game) return; if (on) this.game.loop.sleep(); else if (!this.game.loop.running) { this.dirty = true; this.game.loop.wake(); } }
+  sleep(on: boolean) { this.asleep = on; if (!on) { this.dirty = true; this.kick(); } }
   private asleep = false;
-  private moved() { this.settle = performance.now(); if (!this.asleep && this.game && !this.game.loop.running) this.game.loop.wake(); }
+  private moved() { this.settle = performance.now(); this.kick(); }
+  private raf = 0; private drawn = 0; private slow = 0; frames = 0;
+  private kick = () => { if (!this.raf && !this.asleep && this.game && !document.hidden) this.raf = requestAnimationFrame(this.tick); };
+  /** Um quadro só quando há motivo: movimento e animação andam a toda, efeitos de guerra andam devagar, e mapa parado não gasta nada. */
+  private tick = (t: number) => {
+    this.raf = 0; if (this.asleep || !this.game || document.hidden) return;
+    const now = performance.now(), m = this.model, lively = now - this.settle < 400, full = this.dirty || lively || this.jobs.length > 0 || (!!m?.selected && this.pulse < 1 && !still.matches), idle = !still.matches && (!!m?.wars.length || !!m?.tense.length || this.puffs.length > 0), dt = t - this.drawn;
+    if (!full && !idle && this.calm) return; // o último quadro já mostra tudo
+    if (full || !idle || dt >= 1000 / quality.tier.fx - 4) {
+      const c = this.stats.count; this.drawn = t; this.game.step(t, Math.min(dt, 100)); this.frames++; this.calm = !full;
+      if (lively && this.stats.count === c && dt < 400) { this.slow = dt > 30 ? this.slow + 1 : Math.max(0, this.slow - 1); if (this.slow > 24) { this.slow = 0; quality.drop(); } } else if (this.stats.count !== c && this.stats.redraw > 130 && ++this.heavy > 3) { this.heavy = 0; quality.drop(); }
+    }
+    this.kick();
+  };
+  private calm = false; private heavy = 0;
   setModel(m: MapModel) {
     const r = this.geo.main.RUS; if (r) m.label = { ...m.label, RUS: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2] }; // rótulo no centro, não em Moscou
     const old = new Map(this.model?.wars.map((w) => { const j = this.jobs.find((x) => x.w === w); return [w.id, { bar: j ? j.real.bar : w.bar, held: (j ? j.real.occ : w.occ)?.held ?? [], job: j }] as const; }));
@@ -88,7 +106,14 @@ export class MapView {
       } else if (!w.occ && Math.abs(base.bar - w.bar) > 0.5) { wave = this.pol.wave(m, w, null, [], base.bar, w.bar); if (wave && Math.abs(w.bar) > Math.abs(base.bar)) w.bar = base.bar; }
       if (wave) todo.push({ w, time: TIME, real, base, t0, wave });
     }
-    if (todo.length) this.pol.setModel(m); this.jobs = todo; this.frameAt = 0; this.dirty = true; this.puffs = [];
+    if (todo.length) this.pol.setModel(m); this.jobs = todo; this.frameAt = 0; this.puffs = []; const k = this.look(m); if (k !== this.shown || todo.length || gone.length || old.size !== m.wars.length) this.dirty = true; this.shown = k; this.kick();
+  }
+  private shown = '';
+  /** Resumo do que está pintado na tela. Mês em que nada disso muda não redesenha o mapa. */
+  private look(m: MapModel): string {
+    const v = this.view, x1 = v.x0 + v.w / v.scale, y1 = v.y0 + v.h / v.scale, seen = new Set<string>(); for (const t of this.geo.ids) { const b = this.geo.bbox[t], o = m.owner[t]; if (o && b[2] > v.x0 && b[0] < x1 && b[3] > v.y0 && b[1] < y1) seen.add(o); }
+    const w: Record<string, number> = {}; for (const t in m.weight) w[t] = Math.round(Math.log2(m.weight[t] + 1e-6) * 4); // peso decide só a ordem dos nomes: basta aproximado
+    return JSON.stringify([m.owner, m.ceded, m.rel, m.fill, m.flag, m.name, m.marks, m.spots, m.selected, m.provSel, w, m.wars.map((x) => (seen.has(x.a) || seen.has(x.d) ? x : [x.id, x.active]))]);
   }
   private truth: { owner: Record<string, string | null>; ceded: Record<string, string> } | null = null; private live = false;
   /** Partida nova ou carregada: o mapa troca de uma vez, sem animar conquistas. */
@@ -109,13 +134,13 @@ export class MapView {
       if (im.visible) im.setPosition(ox + im.getData('x') * k, oy + im.getData('y') * k).setScale(k / im.getData('s'));
     }
   }
-  select(id: string | null, prov: string | null = null) { if (this.model) { this.model.selected = id; this.model.provSel = prov; this.dirty = true; this.pulse = 0; } }
+  select(id: string | null, prov: string | null = null) { if (this.model) { this.model.selected = id; this.model.provSel = prov; this.dirty = true; this.pulse = 0; this.kick(); } }
   focus(id: string, pad: Insets, instant = false) { const b = this.geo?.main[id]; if (b) this.cam.frame(b, pad, instant, 9); }
   focusProvince(id: string, pad: Insets) { const b = this.geo?.prov?.geo.main[id]; if (b) this.cam.frame(b, pad, false, 7); }
   focusOwner(ids: string[], pad: Insets) { const bs = ids.map((i) => this.geo?.main[i]).filter(Boolean); if (bs.length) this.cam.frame([Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))], pad); }
   screenOf(id: string, prov?: string | null): [number, number] { const b = (prov && this.geo.prov?.geo.main[prov]) || this.geo.main[id]; return [((b[0] + b[2]) / 2 - this.cam.x) * this.cam.z + this.cam.w / 2, ((b[1] + b[3]) / 2 - this.cam.y) * this.cam.z + this.cam.h / 2]; }
   private redraw() {
-    const t0 = performance.now(), c = this.cam, M = 1.3, w = Math.min(4096, Math.round(c.w * this.dpr * M)), h = Math.min(4096, Math.round(c.h * this.dpr * M)), scale = c.z * this.dpr;
+    const t0 = performance.now(), c = this.cam, M = quality.tier.margin, w = Math.min(4096, Math.round(c.w * this.dpr * M)), h = Math.min(4096, Math.round(c.h * this.dpr * M)), scale = c.z * this.dpr;
     if (this.tex.width !== w || this.tex.height !== h) { this.tex.setSize(w, h); this.img.setTexture('pol'); this.img.setSizeToFrame(this.tex.get()); }
     this.view = { x0: c.x - w / 2 / scale, y0: c.y - h / 2 / scale, scale, w, h, css: c.z };
     this.pol.draw(this.tex.getContext(), this.view); this.tex.refresh(); this.dirty = false; this.stats = { redraw: performance.now() - t0, count: this.stats.count + 1 };
@@ -170,6 +195,6 @@ export class MapView {
     });
     if (drew) { g.lineStyle(1.6 * d, col, alpha); g.strokeCircle(a[0], a[1], 5 * d); g.fillStyle(0xffffff, 0.95); g.fillCircle(a[0], a[1], 2.3 * d); }
   }
-  destroy() { this.ro.disconnect(); this.cam.destroy(); this.game?.destroy(true); }
+  destroy() { this.ro.disconnect(); this.unq(); document.removeEventListener('visibilitychange', this.kick); cancelAnimationFrame(this.raf); this.asleep = true; this.cam.destroy(); this.game?.destroy(true); }
 }
 export { COLORS };

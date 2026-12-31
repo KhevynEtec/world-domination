@@ -184,3 +184,7 @@ small { color:var(--t2); font-size:var(--f2) } p { max-width:62ch } .good { colo
 .ult { display:grid; gap:.5rem } .ult p { margin:0 } .pickult { margin-top:.6rem } .ult summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600 } .ult summary::before { content:'+'; width:1.1rem } .ult details[open] > summary::before { content:'−' }
 .camps { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; margin-top:.3rem } .camp { display:grid; gap:.3rem; justify-items:start; align-content:start } .camp.r { justify-items:end; text-align:right } .camp.r .whos { justify-content:flex-end } .lean { display:grid; gap:.3rem }
 .scale { height:14px; border:1px solid var(--bd); border-radius:7px; background:var(--teal); overflow:hidden } .scale i { display:block; height:100%; background:var(--amb); border-right:2px solid var(--tx) }
+
+/* Gráficos no nível Leve: sem sombras borradas, transições nem animações de enfeite */
+.leve *, .leve *::before, .leve *::after { animation-duration:.01ms !important; animation-delay:0s !important; transition:none !important; text-shadow:none }
+.leve .sheet, .leve .start, .leve .after, .leve .tip, .leve .which, .leve .modal > div { box-shadow:inset 0 0 0 3px var(--pan),inset 0 0 0 4px var(--bd) }

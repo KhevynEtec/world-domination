@@ -1,6 +1,6 @@
 import { ao, de, list, o } from '../core/text';
 import { B, PROFILE } from '../core/balance';
-import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel, sideOf, treaty, warsOf } from '../core/game';
+import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel, sideOf, stir, treaty, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { EQS, type CountryId, type Factor, type Verdict, type War } from '../core/types';
 import { C } from '../core/world';
@@ -257,7 +257,7 @@ export function endWar(g: Game, w: War) {
   for (const a of [w.att, ...w.attAllies]) for (const d of [w.def, ...w.defAllies]) if (g.s.c[a].alive && g.s.c[d].alive && !treaty(g, 'truce', a, d) && !atWar(g, a, d)) sign(g, 'truce', a, d, B.TRUCE);
 }
 export function revive(g: Game, c: CountryId, from: CountryId) {
-  const s = g.s, x = s.c[c]; x.alive = true; x.stab = 45; x.exh = 20; x.threat = 0; x.treasury = 20; x.patron = null; x.bond = null; x.insolv = 0; x.pi = 10;
+  const s = g.s, x = s.c[c]; x.alive = true; x.stab = 45; x.exh = 20; x.threat = 0; x.treasury = 20; x.patron = null; x.bond = null; stir(); x.insolv = 0; x.pi = 10;
   s.t[c].owner = c; s.t[c].integ = 100;
   x.army = { arm: 0, air: 0, bat: 0, nav: 0 };
   const base = Math.sqrt(s.t[c].gdp) * 1.2; x.army.arm = base * 0.6; x.army.bat = base;

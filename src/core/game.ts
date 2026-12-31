@@ -75,7 +75,19 @@ export function atWar(g: Game, a: CountryId, b: CountryId) {
 }
 export const enemiesOf = (g: Game, c: CountryId) => new Set(warsOf(g, c).flatMap((w) => (sideOf(w, c) === 'a' ? [w.def, ...w.defAllies] : [w.att, ...w.attAllies])));
 export const sanctioned = (g: Game, a: CountryId, b: CountryId) => key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions;
-export const clientsOf = (g: Game, c: CountryId) => g.d.alive.filter((x) => g.s.c[x].patron === c);
+// Índices do que é lido centenas de vezes por mês. Valem até o próximo derive() ou até um `stir()`: quem muda líder ou cria e apaga investimento chama.
+let turn = 0, bondS: GameState | null = null, bondD: Derived | null = null, bondAt = -1, bonds = new Map<CountryId, CountryId[]>(), invS: GameState | null = null, invD: Derived | null = null, invAt = -1, invs = new Map<CountryId, CountryId[]>();
+export const stir = () => { turn++; };
+const NOBODY: CountryId[] = [];
+export function clientsOf(g: Game, c: CountryId): readonly CountryId[] {
+  if (bondS !== g.s || bondD !== g.d || bondAt !== turn) { bondS = g.s; bondD = g.d; bondAt = turn; bonds = new Map(); for (const x of g.d.alive) { const p = g.s.c[x].patron; if (p) { const l = bonds.get(p); if (l) l.push(x); else bonds.set(p, [x]); } } }
+  return bonds.get(c) ?? NOBODY;
+}
+/** Países onde c tem investimento, na ordem em que foram feitos. */
+export function investedBy(g: Game, c: CountryId): readonly CountryId[] {
+  if (invS !== g.s || invD !== g.d || invAt !== turn) { invS = g.s; invD = g.d; invAt = turn; invs = new Map(); for (const k in g.s.invest) { const a = k.slice(0, 3), l = invs.get(a); if (l) l.push(k.slice(4)); else invs.set(a, [k.slice(4)]); } }
+  return invs.get(c) ?? NOBODY;
+}
 export const coastal = (g: Game, c: CountryId) => g.d.own[c].some((t) => T[t].coastal);
 export const popOf = (g: Game, c: CountryId) => g.d.own[c].reduce((s, t) => s + sizeOf(g, t, 'pop'), 0);
 /** Área ou população de um território, sem as províncias que ele perdeu. */

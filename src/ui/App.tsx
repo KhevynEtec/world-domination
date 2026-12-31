@@ -144,7 +144,7 @@ function End() {
 
 export function App() {
   const { g, ui } = useStore(), [st, setSt] = useState<{ p: number; err?: string }>({ p: 0 }), [live, setLive] = useState(''), p = ui.panel, fallen = p === 'fate' ? wonWars(g, g.s.player)[0] : undefined;
-  useEffect(() => { const f = () => { if (document.visibilityState === 'hidden' && store.ui.phase === 'play') autosave(store.g.s, true); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  useEffect(() => { const f = () => { if (document.visibilityState === 'hidden' && store.ui.phase === 'play') store.finish(); if (document.visibilityState === 'hidden' && store.ui.phase === 'play') autosave(store.g.s, true); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => { if (ui.phase === 'play' && (!store.live || !ui.run || g.s.month % 12 === 0)) setLive(`${dateOf(g.s.month)}. Tesouro ${cr(g.s.c[g.s.player].treasury)} créditos.${g.s.offers.length ? ` ${g.s.offers.length} decisões pendentes.` : ''}`); }, [g.s.month, ui.phase]);
   useEffect(() => { const f = (e: Event) => focus((e as CustomEvent<string>).detail); addEventListener('wd-focus', f); return () => removeEventListener('wd-focus', f); }, []);
   const close = () => store.close();

@@ -25,6 +25,9 @@ As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente op
 ## Tempo corrido
 `store.tick` (chamado por quadro em `src/ui/clock.tsx`) soma o tempo e chama o mesmo `next()` dos turnos. `hold()` diz por que o relógio espera. Preferências do aparelho ficam em `src/ui/prefs.ts`, fora do salvamento. Em 4× ou mais o mapa pula as animações.
 
+## Desempenho
+Ver `PERFORMANCE.md`. Regra de ouro: quem muda `patron` ou cria e apaga `invest` chama `stir()`, e nenhuma tela lê a partida no meio de `monthParts`.
+
 ## Ultimatos
 `s.ults` é opcional no salvamento. `ultStep` roda depois da pressão, fecha o que perdeu o sentido e é o único que transforma ultimato em guerra ou acordo sem o jogador. O mapa recebe `tense` e desenha o traço em `MapView.tension`.
 
