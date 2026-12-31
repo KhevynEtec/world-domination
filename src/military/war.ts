@@ -1,3 +1,4 @@
+import { command, fatigue, generalStep, lead, likelyBoost, losses, victory } from './generals';
 import { ao, de, list, o } from '../core/text';
 import { B, PROFILE } from '../core/balance';
 import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel, sideOf, stir, tally, treaty, warsOf } from '../core/game';
@@ -169,10 +170,10 @@ export function sideForces(g: Game, w: War) {
   };
   for (const c of [w.att, ...w.attAllies]) {
     const f = c === w.att ? attackPower(g, c, w.def, w.kind === 'sea') * (reach(g, c, w.def)?.proj ?? 0.3) : allyForce(g, c, w.def, w.kind === 'sea');
-    fa += f * share(c) * (1 - (0.4 * s.c[c].exh) / 100);
+    fa += f * lead(g, c, w) * share(c) * (1 - (0.4 * s.c[c].exh) / 100);
   }
   for (const c of [w.def, ...w.defAllies]) {
-    fd += (c === w.def ? defensePower(g, c) * share(c) : helpForce(g, c, w.att, w.def, share(c))) * (1 - (0.4 * s.c[c].exh) / 100);
+    fd += (c === w.def ? defensePower(g, c) * share(c) : helpForce(g, c, w.att, w.def, share(c))) * lead(g, c, w) * (1 - (0.4 * s.c[c].exh) / 100);
   }
   return { fa: fa + 0.01, fd: fd + 0.5 };
 }
@@ -182,8 +183,8 @@ export function outlook(r: number): { label: string; lvl: number } {
 }
 export function forecast(g: Game, a: CountryId, b: CountryId, pals: CountryId[] = [], help: CountryId[] = []) {
   const r = reach(g, a, b), defs = [...new Set([...help, ...likelyDefenders(g, a, b)])].filter((x) => !pals.includes(x));
-  let fa = attackPower(g, a, b, r?.kind === 'sea') * 0.7 * (r?.proj ?? 0) * (1 - (0.4 * g.s.c[a].exh) / 100);
-  let fd = defensePower(g, b) * 0.9 / (1 + warsOf(g, b).length * 0.5) * (1 - (0.4 * g.s.c[b].exh) / 100);
+  let fa = attackPower(g, a, b, r?.kind === 'sea') * 0.7 * (r?.proj ?? 0) * likelyBoost(g, a, true, r?.kind === 'sea') * (1 - (0.4 * g.s.c[a].exh) / 100);
+  let fd = defensePower(g, b) * likelyBoost(g, b, false, false) * 0.9 / (1 + warsOf(g, b).length * 0.5) * (1 - (0.4 * g.s.c[b].exh) / 100);
   for (const c of defs) fd += helpForce(g, c, a, b, 0.35);
   for (const c of pals) fa += allyForce(g, c, b, r?.kind === 'sea') * (B.CALL_PCT / 100) * (1 - (0.4 * g.s.c[c].exh) / 100);
   return { ratio: fa / (fd + 0.5) / threatShield(g, a), fa, fd, defs, reach: r };
@@ -194,7 +195,7 @@ export const threatShield = (g: Game, a: CountryId) => 1 + Math.min(0.5, g.s.c[a
 function applyLoss(g: Game, c: CountryId, frac: number) { for (const q of EQS) g.s.c[c].army[q] *= 1 - frac; }
 
 export function warStep(g: Game) {
-  const s = g.s;
+  const s = g.s; command(g);
   for (const w of [...s.wars].sort((a, b) => a.id - b.id)) {
     if (s.month < w.start || !s.wars.includes(w)) continue;
     const { fa, fd } = sideForces(g, w), A = s.c[w.att], D = s.c[w.def];
@@ -211,8 +212,8 @@ export function warStep(g: Game) {
     const m = 0.06 * Math.min(a, d);
     const la = clamp((m * r ** -0.5) / fa, 0, 0.12) * (oa === 'conter' ? 0.6 : oa === 'cercar' ? 0.75 : 1), ld = clamp((m * r ** 0.5) / fd, 0, 0.12) * (od === 'atacar' ? 1.25 : 1);
     w.lossA += la * fa; w.lossD += ld * fd;
-    for (const c of [w.att, ...w.attAllies]) { applyLoss(g, c, Math.max(0, la - 0.015) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.att ? 2 + (w.kind === 'sea' ? 0.5 : 0) + (db <= 0 ? 1 : 0) + 30 * la : 1), 0, 100); }
-    for (const c of [w.def, ...w.defAllies]) { applyLoss(g, c, Math.max(0, ld - 0.02) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.def ? 1 + 0.03 * Math.max(0, w.bar) + 25 * ld : 1), 0, 100); }
+    for (const c of [w.att, ...w.attAllies]) { applyLoss(g, c, Math.max(0, la - 0.015) * losses(g, c, w) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.att ? 2 + (w.kind === 'sea' ? 0.5 : 0) + (db <= 0 ? 1 : 0) + 30 * la : 1) * fatigue(g, c, w), 0, 100); }
+    for (const c of [w.def, ...w.defAllies]) { applyLoss(g, c, Math.max(0, ld - 0.02) * losses(g, c, w) * (w.orders[c].pct / 100)); s.c[c].exh = clamp(s.c[c].exh + (c === w.def ? 1 + 0.03 * Math.max(0, w.bar) + 25 * ld : 1) * fatigue(g, c, w), 0, 100); }
     const named = occupy(g, w); siegeStep(g, w); const lvl = Math.sign(w.bar) * Math.floor(Math.abs(w.bar) / 25);
     if (Math.abs(lvl) > Math.abs(w.mark)) {
       const inA = w.bar > 0 ? w.att : w.def, inB = w.bar > 0 ? w.def : w.att, n = Math.abs(lvl);
@@ -223,6 +224,7 @@ export function warStep(g: Game) {
     else if (w.bar <= -100 || (w.bar <= -60 && A.exh >= 75)) w.capit = -1;
     else w.capit = 0;
   }
+  generalStep(g);
 }
 
 // ---------- paz ----------
@@ -279,7 +281,7 @@ export function applyTerm(g: Game, w: War, by: CountryId, term: Term, sp?: Split
   const pals = partners(g, w, by), parts = term === 'cede' ? sp ?? allMine(g, w, by) : {};
   endWar(g, w);
   const fear = (v: number) => { X.threat = Math.min(100, X.threat + v * dread(g, by)); };
-  if (by === s.player && term !== 'white') { tally(g, 'won'); if (g.d.e[foe] >= 3 * g.d.e[by]) tally(g, 'david'); }
+  if (by === s.player && term !== 'white') { tally(g, 'won'); victory(g, w); if (g.d.e[foe] >= 3 * g.d.e[by]) tally(g, 'david'); }
   if (term === 'white') event(g, 'paz', [by, foe], `Paz sem vencedores entre ${o(by)} e ${o(foe)}`, 45);
   if (term === 'reparation') { sign(g, 'reparation', by, foe, 24); X.stab = Math.min(100, X.stab + 4); fear(4); event(g, 'paz', [by, foe], `Rendição ${de(foe)}: indenização ${ao(by)} por 24 meses`, 50); }
   if (term === 'cede') { cede(g, by, foe, pals, parts); X.stab = Math.min(100, X.stab + 4); }

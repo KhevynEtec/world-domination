@@ -2,6 +2,7 @@
 import { type Game, MONTHS, START_YEAR, dateOf } from './game';
 import { mapAt } from './dominion';
 import { rank0 } from './feats';
+import { oGen } from '../military/generals';
 import { PROV } from './provinces';
 import { ao, de, o, plural } from './text';
 import type { CountryId, GameEvent, GameState, Path } from './types';
@@ -51,7 +52,7 @@ const RESULT: Record<Out, (f: CountryId, p: CountryId) => string> = {
   anexou: (f, p) => `${o(f)} ${v(f, 'passou', 'passaram')} a fazer parte ${de(p)}`, vassalo: (f, p) => `${o(f)} ${v(f, /^a /.test(o(f)) ? 'virou vassala' : 'virou vassalo', /^as /.test(o(f)) ? 'viraram vassalas' : 'viraram vassalos')} ${de(p)}`, dinheiro: (f) => `${o(f)} ${v(f, 'aceitou', 'aceitaram')} pagar indenização`,
   ganho: (f) => `${o(f)} ${v(f, 'cedeu', 'cederam')} terras na paz`, livre: (f) => `${o(f)} ${v(f, 'libertou', 'libertaram')} quem ocupava`, empate: () => 'a paz veio sem vencedores', perdeu: (f) => `a vitória ficou com ${o(f)}`, fim: () => 'os combates cessaram sem um grande desfecho', aberta: () => 'a luta ainda não terminou',
 };
-function tell(x: Saga, p: CountryId, i: number, from: number, to: number): string {
+function tell(E: GameEvent[], x: Saga, p: CountryId, i: number, from: number, to: number): string {
   const P = up(o(p)), begun = x.start >= from, over = x.end <= to && x.out !== 'aberta', t = when(x.start);
   let a = '';
   if (begun) {
@@ -59,7 +60,9 @@ function tell(x: Saga, p: CountryId, i: number, from: number, to: number): strin
     a = x.role === 'ataque' ? [`${x.start ? `Em ${t}` : 'Logo no primeiro mês'}, ${o(p)} atacou ${o(x.foe)}${cause}`, `A guerra contra ${o(x.foe)} começou em ${t}${cause}`, `${P} cruzou a fronteira ${de(x.foe)} em ${t}${cause}`][C[p] && x.why !== undefined ? i % (PAIR(p, x.foe) ? 3 : 2) : 0]
       : x.role === 'defesa' ? [`Em ${t}, ${o(x.foe)} ${v(x.foe, 'atacou', 'atacaram')} ${o(p)}`, `As tropas ${de(x.foe)} vieram em ${t}`][i % 2] : `Em ${t}, ${o(p)} entrou na guerra ao lado ${de(x.friend!)} contra ${o(x.foe)}`;
   } else a = `A guerra contra ${o(x.foe)} seguia`;
-  const mid = [x.seat !== undefined && x.seat >= from && x.seat <= to ? `${C[x.foe]?.capital ?? 'A capital'} caiu em ${when(x.seat)}` : '', x.home !== undefined && x.home >= from && x.home <= to ? `${C[p].capital}, a própria capital, foi tomada` : ''].filter(Boolean);
+  const led = E.filter((e) => /^Comando: /.test(e.txt) && e.ids[1] === x.foe && e.m >= Math.max(from, x.start) && e.m <= Math.min(to, x.end)).map((e) => /^Comando: ([ao] general .*?) assume/.exec(e.txt)?.[1]).filter((n, k, l) => n && l.indexOf(n) === k) as string[];
+  const back = led.length === 1 && E.some((e) => e.m < x.start && e.txt.startsWith(`Comando: ${led[0]} assume`)); // já comandou antes
+  const mid = [back ? (i % 2 ? `${up(led[0])} voltou ao comando` : `O comando ficou de novo com ${led[0]}`) : led.length ? `${led.length > 1 ? `O comando passou ${led.length > 2 ? 'por vários nomes, até' : `de ${led[0].replace(/^[ao] /, '')} para`} ${led[led.length - 1]}` : `${up(led[0])} assumiu o comando`}` : '', x.seat !== undefined && x.seat >= from && x.seat <= to ? `${C[x.foe]?.capital ?? 'A capital'} caiu em ${when(x.seat)}` : '', x.home !== undefined && x.home >= from && x.home <= to ? `${C[p].capital}, a própria capital, foi tomada` : ''].filter(Boolean);
   const long = Math.max(0, x.end - x.start), fim = over ? `${long > 1 ? `Depois de ${span(long)}, ` : ''}${RESULT[x.out](x.foe, p)}` : x.out === 'aberta' && to >= x.end ? 'A luta ainda não terminou' : 'O fim ainda estava longe';
   return [a, ...mid, up(fim)].join('. ') + '.';
 }
@@ -102,7 +105,7 @@ export function chronicle(g: Game): Book | null {
     // abertura
     if (!n) text.push(`Em janeiro de ${START_YEAR}, ${o(p)} era a ${first}ª economia do mundo. ${first <= 5 ? 'Poucos podiam olhar de cima.' : first <= 30 ? 'Tinha peso na região, mas o topo ainda estava longe.' : first <= 90 ? 'Ninguém apostaria nele para liderar o mundo.'.replace('nele', 'nesse nome') : 'Quase ninguém prestava atenção nesse canto do mapa.'}`);
     // guerras
-    const big = W.length > 5 ? W.filter((w) => w.role !== 'aliado').slice(0, 5) : W, tale = big.map((w) => tell(w, p, wars.indexOf(w), a, to)); for (let i = 0; i < tale.length; i += 2) text.push(tale.slice(i, i + 2).join(' '));
+    const big = W.length > 5 ? W.filter((w) => w.role !== 'aliado').slice(0, 5) : W, tale = big.map((w) => tell(mine, w, p, wars.indexOf(w), a, to)); for (let i = 0; i < tale.length; i += 2) text.push(tale.slice(i, i + 2).join(' '));
     if (W.length > big.length) text.push(`Outras ${num(W.length - big.length).replace(/^um$/, 'uma').replace(/^dois$/, 'duas')} frentes pediram tropas no mesmo período.`);
     // fronteiras e influência
     const gave = find(/^Ultimato aceito/), theirs = gave.filter((e) => e.ids[1] === p), ours = gave.filter((e) => e.ids[0] === p), byWar = (x: Gain) => wars.some((w) => w.foe === x.id && w.out !== 'aberta' && Math.abs(w.end - x.m) <= 1); // o mapa anota no fim do mês
@@ -119,7 +122,8 @@ export function chronicle(g: Game): Book | null {
     if (goal.length) home.push(`O país cumpriu ${goal.length > 1 ? 'objetivos antigos' : 'um objetivo antigo'}: ${some(goal.map((x) => `“${x}”`), 3)}`);
     if (reb.length) home.push(`${reb.length > 1 ? `${up(num(reb.length))} rebeliões`.replace(/^Dois/, 'Duas') : 'Uma rebelião'} ${reb.length > 1 ? 'testaram' : 'testou'} o governo${end.length >= reb.length ? ', e a calma voltou' : rev.length ? ', e nem todas foram contidas' : ''}`);
     if (hard.length) home.push(`Vieram dias difíceis: ${some([...new Set(hard.map((e) => e.txt.split(':')[0].replace(/ d[eoa]s? [A-ZÁÉÍÓÚ].*$/, '').replace(/^./, (c) => c.toLowerCase())))], 3)}`); if (fell.length) home.push(`Em ${when(fell[0].m)}, o governo caiu, e outro precisou recomeçar`);
-    if (home.length) text.push(home.join('. ') + '.');
+    for (const e of find(/^(Luto|Levante d|Ambição d|Fama d[oa] .*(lenda|segunda)|Homenagem)/)) { const n = /([ao]) general (.*?)(?: morre|:| deixa|$)/.exec(e.txt); if (n) home.push(/^Luto/.test(e.txt) ? `Em ${when(e.m)}, o país enterrou ${n[1]} general ${n[2]}, em luto` : /^Levante/.test(e.txt) ? `${up(n[1])} general ${n[2]} tentou tomar o poder, e o governo resistiu` : /^Ambição/.test(e.txt) ? `O nome d${n[1]} general ${n[2]} começou a assustar o próprio governo` : /^Homenagem/.test(e.txt) ? `${up(n[1])} general ${n[2]} se despediu com honras` : `${up(n[1])} general ${n[2]} virou ${/lenda/.test(e.txt) ? 'lenda viva' : 'nome conhecido em todo o país'}`); }
+    if (home.length) text.push([...new Set(home)].join('. ') + '.');
     // negócios
     const biz: string[] = [], deal = [...new Set(find(/^Acordo comercial: /).map((e) => e.ids.find((x) => x !== p)!))].filter(Boolean), inv = [...new Set(find(/^Investimento /).filter((e) => e.ids[0] === p).map((e) => e.ids[1]))], kept = find(/^Oferta coberta: /).filter((e) => e.ids[0] === p), took = find(/^Parceiro (disputado|perdido): /), mineral = find(/^Descoberta .*nova jazida/);
     if (deal.length) biz.push(`${['Abriram-se rotas de comércio com', 'Navios passaram a ligar o país', 'Novos acordos vieram com'][n % 3]} ${some(deal.map(n % 3 === 1 ? ao : o))}`); if (inv.length) biz.push(`${['O dinheiro do país foi para fora', 'Empresas do país cresceram no exterior', 'O capital atravessou fronteiras'][n % 3]}: ${some(inv.map(name), 5)}`);
@@ -135,7 +139,7 @@ export function chronicle(g: Game): Book | null {
     if (dead && to === T) text.push(`Em ${when(T)}, ${o(p)} deixou de existir como país independente.`);
     // título: o que mais marcou
     const add = (w: number, t: string) => T1.push([w, t]);
-    if (born.length) add(100, `Nasce ${o(p)}`); if (dead && to === T) add(120, 'O último capítulo'); if (fell.length) add(92, 'O governo cai');
+    if (born.length) add(100, `Nasce ${o(p)}`); if (dead && to === T) add(120, 'O último capítulo'); if (fell.length) add(92, 'O governo cai'); if (find(/^Levante d/).length) add(91, 'Traição nos quartéis'); { const d = find(/^Luto: /)[0], q = d && /general (.*) morre/.exec(d.txt); if (q) add(82, `Adeus, general ${q[1].split(' ').pop()}`); }
     if (land.length >= 3) add(90, ['Anos de conquista', 'As fronteiras se movem', 'O mapa muda de cor'][n % 3]); if (won.length) add(88, won.length === 2 ? `${name(won[0].foe)} e ${name(won[1].foe)}` : `A conquista ${de(won.reduce((x, y) => (C[y.foe].gdp[0] > C[x.foe].gdp[0] ? y : x)).foe)}`);
     const def = new_.filter((w) => w.role === 'defesa')[0], atk = new_.filter((w) => w.role === 'ataque')[0], ally = new_.filter((w) => w.role === 'aliado')[0];
     if (def) add(86, def.out === 'perdeu' ? 'Dias de derrota' : 'O país resiste'); if (atk) add(80, `A guerra contra ${o(atk.foe)}`); if (theirs.length) add(74, 'Sem dar um tiro'); if (led.length >= 3) add(72, ['Uma rede de amigos', 'A teia da influência', 'O mundo escuta'][n % 3]);
@@ -171,6 +175,7 @@ function epilogue(g: Game, wars: Saga[], G: Gain[], mine: GameEvent[], dead: boo
   const foe: Record<CountryId, number> = {}, hit = (c: CountryId, k: number) => { if (c && c !== p) foe[c] = (foe[c] ?? 0) + k; }; for (const w of wars) hit(w.foe, 5); for (const e of mine) { if (/^(Sanções|Disputa|Exigência) /.test(e.txt) && e.ids[0] !== p) hit(e.ids[0], /^Exig/.test(e.txt) ? 3 : 1); if (/^Ultimato d/.test(e.txt) && e.ids[1] === p) hit(e.ids[0], 3); }
   const top = Object.entries(foe).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]; if (top && top[1] >= 3) { const k = wars.filter((w) => w.foe === top[0]).length; out.push(`O maior rival ${v(top[0], 'foi', 'foram')} ${o(top[0])}${k ? `, com ${k > 1 ? `${k} guerras` : 'uma guerra'} no caminho` : ', sempre no meio dos seus negócios'}.`); }
   const old = G.filter((x) => x.kind === 'segue' && !x.lost && held.patron[x.id] === p && s.c[x.id].alive).sort((a, b) => a.m - b.m)[0]; if (old) out.push(`Quem ficou ao lado por mais tempo ${v(old.id, 'foi', 'foram')} ${o(old.id)}, desde ${when(old.m)}.`);
+  const star = [...(s.gens ?? [])].sort((a, b) => b.win - a.win || b.xp - a.xp || a.id - b.id)[0]; if (star?.win) out.push(`Nos quartéis, o nome que ficou foi o d${oGen(star)}: ${star.win > 1 ? `${num(star.win).replace(/^dois$/, 'duas')} guerras vencidas` : 'uma guerra vencida'}${star.gone === 'morto' ? ', e uma despedida cedo demais' : star.gone === 'golpe' ? ', e uma traição no fim' : ''}.`);
   const best = mine.filter((e) => /^Investimento /.test(e.txt) && e.ids[0] === p).length; if (best >= 10) out.push(`Foram ${best} investimentos no exterior ao longo da partida.`);
   if (!wars.some((w) => w.role === 'ataque') && T >= 24) out.push('Nenhuma guerra começou por ordem deste governo.');
   return out;

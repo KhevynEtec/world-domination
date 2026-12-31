@@ -190,6 +190,11 @@ O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do códi
 
 Letras: só `--f1` a `--f6` em `style.css` (detalhe, apoio, texto, destaque, título, abertura). O teste de navegador recusa tamanho avulso.
 
+## Generais
+O jogador começa com um general e pode ter três; nomear custa 6 de influência, entre três nomes que mudam todo ano. Cada um comanda uma guerra, e frente sem general é coberta sozinha. Cada característica tem vantagem e preço: Audaz, Muralha, Paciente, Do mar, Metódico e Querido pela tropa. A fama vem de meses de combate (1) e de vitórias (8); as estrelas saem com 8, 24 e 48, e cada uma dá +3% de força. Recuando, há 5% ao mês de sair ferido por 3 a 6 meses, ou morrer (um em quatro).
+Com duas estrelas ou mais, e estabilidade abaixo de 45 ou militares irritados, o general pode tentar tomar o poder. O jogo avisa pelo menos três meses antes. O levante custa 8 de estabilidade, um mês de receita e 7% dos blindados, mas não encerra a partida. Saídas: subir a estabilidade, acalmar os militares ou aposentar com honras (4 de influência). Demitir é de graça e irrita os quartéis conforme a fama.
+Os outros países têm um general cada, com as mesmas características e de uma a três estrelas, visível na ficha do país e no cartão da guerra. Só o líder de cada lado leva general, fora o jogador. Nomes e rostos são inventados; os números são valores de jogo.
+
 ## Livro da partida
 A partir do 6º mês, o jogo conta a história do jogador em capítulos de 14 a 36 meses, de preferência sem cortar uma guerra ao meio. Cada capítulo tem título pelo fato mais marcante, texto, mapa (seu, novo no capítulo, quem segue você) e três números. No fim: até quatro viradas e um epílogo com a colocação, o maior rival e o companheiro mais antigo. Abre pela tela final e pelo menu, e pode ser copiado em texto. O livro vai para a Estante quando a partida acaba, ou ao sair dela depois de 2 anos; a Estante guarda os 12 mais recentes. O livro só conta o que foi registrado: não inventa causa nem personagem.
 

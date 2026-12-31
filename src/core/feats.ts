@@ -1,6 +1,7 @@
 // Conquistas e desafios: metas que ficam guardadas no aparelho, de uma partida para outra. Aqui só as condições; quem guarda é a interface.
 import { doctsOf } from '../politics/doctrines';
 import { tier } from '../politics/groups';
+import { roster, stars } from '../military/generals';
 import { slots } from '../economy/economy';
 import { dominion, realm } from './dominion';
 import type { Game } from './game';
@@ -27,6 +28,9 @@ export const FEATS: Feat[] = [
   { id: 'bandeira', kind: 'passo', name: 'Bandeira mais longe', desc: 'Tenha 3 países sob seu controle ou seguindo você', ...many(abroad, 3) },
   { id: 'medalha', kind: 'passo', name: 'Primeira vitória', desc: 'Vença uma guerra', ...many((g) => did(g, 'won'), 1) },
 
+  { id: 'comando', kind: 'passo', name: 'Nome no jornal', desc: 'Tenha um general com uma estrela', ...many((g) => Math.max(0, ...roster(g).map(stars)), 1) },
+
+  { id: 'lenda', kind: 'proeza', name: 'Lenda viva', desc: 'Tenha um general com três estrelas', ...many((g) => Math.max(0, ...roster(g).map(stars)), 3) },
   { id: 'davi', kind: 'proeza', name: 'Davi e Golias', desc: 'Vença uma guerra contra um país com o triplo da sua economia', ...many((g) => did(g, 'david'), 1) },
   { id: 'rede', kind: 'proeza', name: 'Rede de espiões', desc: 'Complete 8 operações de espionagem na mesma partida', ...many((g) => did(g, 'spy'), 8) },
   { id: 'fantoche', kind: 'proeza', name: 'Mão invisível', desc: 'Derrube um governo com um golpe apoiado por você', ...many((g) => did(g, 'coup'), 1) },

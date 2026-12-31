@@ -12,6 +12,7 @@ import { FOCI, canFocus, setFocus } from '../src/politics/focus';
 import { answerBid } from '../src/ai/pressure';
 import { power } from '../src/military/power';
 import { adopt, canAdopt } from '../src/politics/doctrines';
+import { candidates, canHire, hire, roster } from '../src/military/generals';
 import { canSpy, sendSpy, spyOdds } from '../src/politics/spies';
 import { ASKS, answerAsk, canCourt, court } from '../src/politics/demands';
 import { mood } from '../src/politics/groups';
@@ -19,6 +20,7 @@ import { calm, rebelsOf } from '../src/politics/rebels';
 import type { Doct } from '../src/core/types';
 /** Grupos e rebeliões, como quem lê os avisos: promete o que já ia fazer, agrada quem está à beira da crise. */
 function inside(g: Game) {
+  if (!process.env.SEM_GEN && !canHire(g) && (!roster(g).length || g.s.c[g.s.player].pi > 28)) hire(g, candidates(g)[0].n);
   const p = g.s.player; for (const o of g.s.offers.filter((y) => y.t === 'ask')) answerAsk(g, o, ![0, 2].includes(o.d!) || ASKS[o.d!].ok(g, 0));
   const k = (['mil', 'emp', 'povo'] as const).filter((y) => mood(g, y) < 32).sort((a, b) => mood(g, a) - mood(g, b))[0]; if (k && !canCourt(g, k)) court(g, k);
   for (const r of rebelsOf(g, p)) if (r.v > 30 && calm(g, r.t, 'negociar')) { if (r.v > 55) calm(g, r.t, 'reprimir'); }

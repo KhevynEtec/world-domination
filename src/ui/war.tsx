@@ -1,4 +1,5 @@
 // Guerra: a ficha da frente, a decisão sobre o vencido e o resultado final.
+import { CommandRow } from './generals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sideOf } from '../core/game';
 import { ao, de, o as art } from '../core/text';
@@ -93,6 +94,7 @@ export function WarCard({ w }: { w: War }) {
     <div className="warbar" role="img" aria-label={`Avanço ${nf(bar)} de 100`}><i style={bar >= 0 ? { left: '50%', width: `${bar / 2}%` } : { right: '50%', width: `${-bar / 2}%` }} className={bar >= 0 ? 'fwd' : 'back'} /><span>{bar >= 0 ? `Você ocupa ${nf(bar)}%` : `Inimigo ocupa ${nf(-bar)}%`}{!waiting && w.delta ? ` (${sgn(side === 'a' ? w.delta : -w.delta)} no mês)` : ''}</span></div>
     <p className={'outlook l' + outlook(ratio).lvl}>{outlook(ratio).label}. Cansaço: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[foe].exh)}.</p>
     {!waiting && lead && !won(w, p) && <p className="fine">{PACE(pace(w, p))} A rendição vem com 100% de ocupação, ou com 60% se o cansaço do ocupado passar de 75.</p>}
+    <CommandRow w={w} />
     <FrontNote w={w} />
     {ord && <div className="orders"><Steps label="Força nesta frente" v={Math.round(ord.pct / 10)} max={10} names={Array.from({ length: 11 }, (_, i) => i * 10 + '%')} set={(n) => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].pct = Math.max(10, n * 10); })} desc="Metade do restante defende se o inimigo entrar" />
       <div className="seg" role="group" aria-label="Postura">{(['atacar', 'cercar', 'conter'] as const).map((st) => <button key={st} aria-pressed={ord.stance === st} onClick={() => store.act((x) => { x.s.wars.find((y) => y.id === w.id)!.orders[p].stance = st; })}>{{ atacar: 'Atacar', cercar: 'Cercar', conter: 'Segurar' }[st]}<small>{{ atacar: 'avança rápido', cercar: 'corta e isola', conter: 'perde menos' }[st]}</small></button>)}</div></div>}

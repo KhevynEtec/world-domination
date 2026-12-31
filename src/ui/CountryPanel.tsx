@@ -20,6 +20,7 @@ import { ProvinceList, ProvinceNote } from './provinces';
 import { WarCard } from './war';
 import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
 import { DoctrineNote } from './doctrines';
+import { RivalNote } from './generals';
 import { RebelNote } from './groups';
 import { Dare } from './feats';
 import { SpyPick } from './spies';
@@ -110,7 +111,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
     <RebelNote id={id} /><NationHint id={id} />
     <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'act'} onClick={() => setTab('act')}>Mais ações</button><button role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Sobre o país</button></div>
     {tab === 'act' ? <ul className="acts">{fight && <li><p>Em guerra, só espiões agem. A paz abre as outras ações.</p></li>}{acts.filter((a) => !QUICK.some((q) => q[0] === a.id)).map((a) => <ActionRow key={a.id} a={a} open={open === a.id} toggle={() => toggle(a.id)} />)}</ul> : <>
-      <Profile id={id} g={g} /><DoctrineNote id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><h3>Por que a relação é {sgn(r)}</h3><Factors f={D.relationFactors(g, p, id)} />
+      <Profile id={id} g={g} /><DoctrineNote id={id} /><RivalNote id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><h3>Por que a relação é {sgn(r)}</h3><Factors f={D.relationFactors(g, p, id)} />
       <h3>Laços</h3><p>{alliesOf(g, id).length ? `Aliados: ${alliesOf(g, id).map(name).join(', ')}.` : 'Sem alianças.'} {clientsOf(g, id).length ? `Lidera: ${clientsOf(g, id).slice(0, 6).map(name).join(', ')}.` : ''} {rivals.length ? `Disputam influência: ${rivals.map(([k, v]) => `${name(k)} (${nf(v)})`).join(', ')}.` : ''}</p></>}
   </>;
 }

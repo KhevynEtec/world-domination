@@ -2,6 +2,7 @@ import { alliesOf, derive, treaty, type Game } from './game';
 import { ARSENAL_MIX, startLots } from './start';
 import { slots, tradeValue } from '../economy/economy';
 import { sign, stabilityTarget } from '../politics/politics';
+import { firstGeneral } from '../military/generals';
 import { power } from '../military/power';
 import { startPrices } from '../economy/resources';
 import type { CountryId, CountryState, Diff, GameState, Profile } from './types';
@@ -58,7 +59,7 @@ export function newGame(player: CountryId, seed: number, diff: Diff = 'normal'):
   for (const [a, b] of START_ALLIES) if (!treaty(g, 'ally', a, b) && alliesOf(g, a).length < 7) sign(g, 'ally', a, b);
   openingTrade(g);
   for (const id of IDS) c[id].stab = stabilityTarget(g, id);
-  g.d = derive(s);
+  g.d = derive(s); firstGeneral(g);
   return g;
 }
 /** Dificuldade 1 a 5 com motivo, a partir das condições iniciais. */

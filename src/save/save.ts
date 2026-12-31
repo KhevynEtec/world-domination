@@ -5,6 +5,7 @@ import type { GameState } from '../core/types';
 import { DILEMMAS } from '../ai/dilemmas';
 import { NATION } from '../core/nations';
 import { FOCUS } from '../politics/focus';
+import { TRAIT } from '../military/generals';
 import { DOCTRINE } from '../politics/doctrines';
 import { ASKS } from '../politics/demands';
 import { SPY } from '../politics/spies';
@@ -46,6 +47,7 @@ export function validate(x: unknown): GameState {
   if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => (o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]) && (o.t !== 'ask' || !!ASKS[o.d ?? -1]));
   if (s.grp) { const x = s.grp; if (!obj(x) || !obj(x.mood) || !(['mil', 'emp', 'povo'] as const).every((k) => Number.isFinite(x.mood[k])) || !Number.isFinite(x.next)) delete s.grp; else { if (x.vow && !(ASKS[x.vow.d] && Number.isFinite(x.vow.until) && Number.isFinite(x.vow.n) && Number.isFinite(x.vow.got))) delete x.vow; if (x.court && !obj(x.court)) delete x.court; } }
   if (s.rebels) s.rebels = Array.isArray(s.rebels) ? s.rebels.filter((x) => (C[x?.t] || PROV[x?.t]) && C[x.c] && Number.isFinite(x.v) && Number.isFinite(x.start)) : [];
+  if (s.gens) s.gens = Array.isArray(s.gens) ? s.gens.filter((x) => typeof x?.n === 'string' && !!TRAIT[x.tr] && [x.id, x.xp, x.win, x.at].every(Number.isFinite) && (x.foe === undefined || !!C[x.foe])).slice(-40) : [];
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
   if (bad) throw new Error('Partida danificada');

@@ -1,4 +1,5 @@
 // O que os grupos internos sentem e cobram. Uma cobrança por vez: prometer, cumprir no prazo ou pagar o preço.
+import { roster, stars } from '../military/generals';
 import { B } from '../core/balance';
 import { type Game, event, tally, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
@@ -16,7 +17,7 @@ import { govOf } from './world';
 export function moodFactors(g: Game, k: Grp): Factor[] {
   const p = g.s.player, s = g.s.c[p], b = s.budget, war = warsOf(g, p).length, gov = govOf(g, p), f: Factor[] = [{ n: 'Base', v: 50 }], add = (n: string, v: number) => { const r = Math.round(v); if (r) f.push({ n, v: r }); };
   if (k === 'mil') {
-    add('Preparo das tropas', [-14, 0, 12][b.mil]); add('Arsenal do país', clamp((armyValue(g, p) / armyCap(g, p) - 0.4) * 30, -12, 12)); add('Cansaço da guerra', -s.exh * 0.35);
+    add('Preparo das tropas', [-14, 0, 12][b.mil]); add('Arsenal do país', clamp((armyValue(g, p) / armyCap(g, p) - 0.4) * 30, -12, 12)); add('Cansaço da guerra', -s.exh * 0.35); add('General famoso', 3 * Math.max(0, ...roster(g).map(stars)));
     add('Governo da defesa', gov === 'def' ? 8 : 0); add('Doutrina de combate', has(g, p, 'terra') || has(g, p, 'mar') ? 5 : 0); add('Doutrina Voz do mundo', has(g, p, 'dialogo') ? -4 : 0);
   }
   if (k === 'emp') {

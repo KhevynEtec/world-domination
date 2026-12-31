@@ -75,8 +75,13 @@ export type Grp = 'mil' | 'emp' | 'povo';
 export interface Groups { mood: Record<Grp, number>; vow?: { d: number; until: number; n: number; got: number }; next: number; last?: number; calm?: number; court?: Partial<Record<Grp, number>> }
 /** Rebelião no território ou província t, contra c, que manda ali. v: força 0..100; wait: mês em que o governo pode agir de novo. */
 export interface Rebel { t: TerritoryId; c: CountryId; v: number; start: number; wait?: number }
+/** Jeito de comandar. */
+export type GenTrait = 'audaz' | 'muralha' | 'cerco' | 'mar' | 'ordem' | 'tropa';
+/** General do jogador. f: mulher. war: guerra que comanda. foe: último inimigo. hurt: volta neste mês. warn: mês do aviso de ambição. gone: como saiu, e end, quando. */
+export interface General { id: number; n: string; f?: 1; tr: GenTrait; xp: number; win: number; at: number; war?: number; foe?: CountryId; hurt?: number; warn?: number; gone?: 'honra' | 'fora' | 'morto' | 'golpe'; end?: number }
 export interface Spy { id: number; a: CountryId; b: CountryId; k: SpyKind; end: number }
 export interface GameState {
+  gens?: General[];
   grp?: Groups; rebels?: Rebel[];
   spies?: Spy[]; intel?: Record<string, number>; proof?: Record<string, number>; // operações em curso; 'A>B' -> mês até o qual A conhece as intenções de B; até quando A tem motivo de guerra contra B
   did?: Record<string, number>; // feitos do jogador contados desde o começo: guerras declaradas, ultimatos ganhos, espiões... Ausente em partidas antigas

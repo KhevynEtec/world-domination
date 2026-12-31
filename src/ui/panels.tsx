@@ -28,6 +28,7 @@ import { EQ_ICON } from './icons';
 import { SideCard, UltCard, WorldUlts, myUlts } from './ultimatum';
 import { fronts, monthEvents, score, store, useStore } from './store';
 import { de, o as art } from '../core/text';
+import { GeneralsTab } from './generals';
 
 // ---------- economia ----------
 export function EconomyPanel() {
@@ -49,11 +50,11 @@ export function EconomyPanel() {
 
 // ---------- militar ----------
 export function MilitaryPanel() {
-  const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useState<'war' | 'buy' | 'force'>(store.ui.act === 'force' ? 'force' : wars.length ? 'war' : 'buy'), t = tab === 'war' && !wars.length ? 'buy' : tab;
+  const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useState<'war' | 'buy' | 'force' | 'gen'>(store.ui.act === 'force' ? 'force' : store.ui.act === 'gen' ? 'gen' : wars.length ? 'war' : 'buy'), t = tab === 'war' && !wars.length ? 'buy' : tab;
   return <>
-    <div className="tabs stick" role="tablist">{([['war', wars.length ? `Frentes (${wars.length})` : 'Frentes'], ['buy', 'Comprar'], ['force', 'Forças']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={t === k} disabled={k === 'war' && !wars.length} onClick={() => setTab(k)}>{n}</button>)}</div>
+    <div className="tabs stick" role="tablist">{([['war', wars.length ? `Frentes (${wars.length})` : 'Frentes'], ['buy', 'Comprar'], ['force', 'Forças'], ['gen', 'Generais']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={t === k} disabled={k === 'war' && !wars.length} onClick={() => setTab(k)}>{n}</button>)}</div>
     {t === 'war' && wars.map((w) => <WarCard key={w.id} w={w} />)}
-    {t === 'buy' && <Shop />}
+    {t === 'buy' && <Shop />}{t === 'gen' && <GeneralsTab />}
     {t === 'force' && <><dl className="stats"><Stat k="Ataque" v={nf(attackPower(g, p))} /><Stat k="Defesa" v={nf(defensePower(g, p))} /></dl>
       <CoalitionNote r={risk(g, p)} />
       <Steps label="Preparo das tropas" v={s.budget.mil} max={2} names={['Baixa', 'Normal', 'Alta']} set={(v) => store.act((x) => { x.s.c[p].budget.mil = v; })} desc={`Manutenção ${cr(ledger(g, p).upkeep)} Cr/mês · força ×${['0,80', '1,00', '1,15'][s.budget.mil]}`} />

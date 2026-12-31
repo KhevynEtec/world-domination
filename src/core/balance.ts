@@ -21,6 +21,7 @@ export const B = {
   // ultimato: custo em influência, meses até a resposta, espera entre dois, maior província exigível, tamanho do possível vassalo, incerteza da resposta, espera para pedir lado ao jogador
   ULT_PI: 6, ULT_MONTHS: 3, ULT_GAP: 14, ULT_PROV: 0.2, ULT_VASSAL: 0.3, ULT_GRIT: 14, ULT_SIDE: 10,
   // doutrinas: mês em que cada escolha abre, e custo em influência
+  GEN_MAX: 3, GEN_PI: 6, GEN_HONOR: 4, GEN_XP: [8, 24, 48], GEN_WIN: 8, GEN_STAR: 0.03, GEN_HIT: 0.05, GEN_WEAK: 45, // generais: limite, custo de nomear e de aposentar com honras, fama de cada estrela, fama por vitória, força por estrela, risco mensal de ferimento recuando, estabilidade que abre caminho a um levante
   DOCT_AT: [6, 36, 84], DOCT_PI: 10,
   // espionagem: meses de uma operação, validade do que se descobriu e do motivo, espera depois de ser pego, primeiro mês da IA contra o jogador
   SPY_MONTHS: 2, INTEL: 12, PROOF: 18, SPY_WAIT: 12, SPY_FROM: 24,
