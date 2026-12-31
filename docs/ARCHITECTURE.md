@@ -55,6 +55,8 @@ Painel em três alturas (`ui.size`: espiada, média, cheia). `next()` só abre o
 ## Verificação
 `npx vite-node tools/invariants.ts 0 2 p` joga ao acaso por 200 meses e acusa estado impossível (modos: `n` só IA, `p` aleatório, `b` conquistador).
 
+`npx vite-node tools/brechas.ts 0 3 60` tenta trapacear com todas as ações do jogador: laços que rendem de graça, focos cumpridos na hora e situações que se negam (espião em aliado, sanção contra associado). Toda regra que começa num mês e termina em outro precisa conferir de novo no fim se os dois países ainda estão na mesma situação. `CONTROLE=1` põe uma trapaça de propósito, que ele tem de acusar. Cada brecha achada vira um caso em `tests/brechas.test.ts`.
+
 ## Desempenho medido (contêiner, sem GPU)
 Mês: mediana 81 ms, máximo 139 ms no navegador (versão 0.1); 35 a 38 ms de simulação na 0.2. Redesenho político: 20 a 40 ms. Salvamento: 200 a 370 KB por posição. Ainda não medido em celular real.
 

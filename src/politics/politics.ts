@@ -2,7 +2,7 @@ import { ao, de, em, o } from '../core/text';
 import { B, RES_NAMES } from '../core/balance';
 import { pollution } from '../economy/resources';
 import { deficit, dependence, investCost, sanctionWeight, slots, tradeValue, ledger } from '../economy/economy';
-import { type Game, alliesOf, atWar, clientsOf, enemiesOf, event, key, motive, popOf, refresh, rel, stir, treaty, warsOf } from '../core/game';
+import { type Game, alliesOf, atWar, clientsOf, comrades, enemiesOf, event, grudge, key, motive, popOf, reconcile, refresh, rel, stir, treaty, warsOf } from '../core/game';
 import { clamp } from '../core/rng';
 import type { CountryId, Factor, OfferType, Profile, Treaty, TreatyType, Verdict } from '../core/types';
 import { tidyProvinces } from '../core/provinces';
@@ -115,6 +115,7 @@ export function influence(g: Game, a: CountryId, b: CountryId): string | null {
 export function setPatron(g: Game, c: CountryId, p: CountryId | null, bond: 'assoc' | 'vassal' | null) {
   if (p && g.s.c[p].patron) { if (bond === 'assoc' || g.s.c[p].bond === 'vassal') return; g.s.c[p].patron = null; g.s.c[p].bond = null; stir(); } // sem cadeias: quem lidera não é liderado
   const s = g.s.c[c]; s.patron = p; s.bond = p ? bond : null; s.bondSince = g.s.month; stir();
+  if (p) reconcile(g, p, c);
   if (p) for (const x of clientsOf(g, c)) { g.s.c[x].patron = null; g.s.c[x].bond = null; stir(); } // sem cadeias
 }
 export function influenceStep(g: Game) {
@@ -126,7 +127,7 @@ export function influenceStep(g: Game) {
     v += (g.s.invest[k] ?? 0) * 0.25 - (T.patron === a ? 0.25 : 0.6) - (rel(g, a, b) < -20 ? 1 : 0) - (atWar(g, a, b) ? 10 : 0);
     if (v <= 0) { delete g.s.infl[k]; continue; }
     g.s.infl[k] = Math.min(100, v);
-    if (v >= B.ASSOC && !A.patron && rel(g, a, b) >= 20 && (!best[b] || v > best[b][1])) best[b] = [a, v];
+    if (v >= B.ASSOC && !A.patron && !atWar(g, a, b) && rel(g, a, b) >= 20 && (!best[b] || v > best[b][1])) best[b] = [a, v];
   }
   for (const c of g.d.alive) {
     const s = g.s.c[c];
@@ -248,9 +249,13 @@ export function canPropose(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b
 /** Impedimentos que valem tanto para propor quanto para aceitar. */
 export function blocked(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: CountryId): string | null {
   if (treaty(g, t, a, b)) return 'Tratado já em vigor';
+  if (!g.s.c[a].alive || !g.s.c[b].alive) return 'País conquistado';
   if (t === 'nap' && treaty(g, 'ally', a, b)) return 'Vocês já são aliados';
   if (t === 'nap' && g.s.treaties.filter((x) => x.t === 'nap' && (x.a === a || x.b === a)).length >= B.NAPS) return `Limite de ${B.NAPS} pactos de não agressão`;
   if (atWar(g, a, b)) return 'Países em guerra';
+  const wait = grudge(g, t, a, b); if (wait) return `Tratado rompido há pouco: só em ${wait} ${wait > 1 ? 'meses' : 'mês'}`;
+  if (t !== 'trade' && g.s.ults?.some((u) => (u.a === a && u.b === b) || (u.a === b && u.b === a))) return 'Há um ultimato entre vocês';
+  const m = g.s.council?.motion; if (t !== 'trade' && m && (m.k === 'sancao' || m.k === 'livre') && ((m.by === a && m.a === b) || (m.by === b && m.a === a))) return 'Há uma votação aberta de um contra o outro no conselho';
   if (key(a, b) in g.s.sanctions || key(b, a) in g.s.sanctions) return 'Há sanção em vigor';
   if (t === 'trade' && g.d.trade[a].length >= slots(g, a)) return `Limite de ${slots(g, a)} acordos comerciais`;
   if (t === 'ally' && alliesOf(g, a).length >= 5) return 'Limite de 5 alianças';
@@ -261,7 +266,8 @@ export function sign(g: Game, t: TreatyType, a: CountryId, b: CountryId, months?
   const tr: Treaty = { t, a, b, start: g.s.month };
   const dur = months ?? (t === 'nap' ? 36 : undefined);
   if (dur) tr.end = g.s.month + dur;
-  g.s.treaties.push(tr);
+  g.s.treaties.push(tr); if (t === 'ally') reconcile(g, a, b);
+  const p = g.s.player; if (a === p || b === p) g.s.offers = g.s.offers.filter((x) => x.t !== t || x.from !== (a === p ? b : a)); // a proposta igual perdeu o sentido
   if (t === 'trade') { g.d.trade[a].push(b); g.d.trade[b].push(a); }
 }
 /** Proposta direta. O jogador vê o veredito antes de enviar, então a resposta nunca é sorteio. */
@@ -285,9 +291,13 @@ export function drop(g: Game, t: TreatyType, a: CountryId, b: CountryId) {
   if (t === 'trade') { g.d.trade[a] = g.d.trade[a].filter((x) => x !== b); g.d.trade[b] = g.d.trade[b].filter((x) => x !== a); }
 }
 export const BREAK: Record<string, [rel: number, trust: number]> = { trade: [-12, 3], nap: [-30, 15], ally: [-40, 20] };
+/** Meses de trégua depois do rompimento. */
+export const NOTICE = { nap: B.NOTICE_NAP, ally: B.NOTICE_ALLY };
+const resent = (g: Game, t: TreatyType, a: CountryId, b: CountryId) => { (g.s.broke ??= {})[`${t}>${key(a, b)}`] = g.s.month + B.GRUDGE; };
 export function breakTreaty(g: Game, t: 'trade' | 'nap' | 'ally', a: CountryId, b: CountryId): string | null {
   if (!treaty(g, t, a, b)) return 'Tratado inexistente';
-  drop(g, t, a, b); if (t !== 'trade' && !treaty(g, 'truce', a, b)) sign(g, 'truce', a, b, 3); // aviso prévio: ninguém rompe e ataca no mesmo mês
+  drop(g, t, a, b); if (t !== 'trade' && !treaty(g, 'truce', a, b)) sign(g, 'truce', a, b, NOTICE[t]); // aviso prévio: ninguém rompe e ataca no mesmo mês
+  resent(g, t, a, b); if (t === 'ally') resent(g, 'nap', a, b);
   motive(g, a, b, BREAK[t][0], 'Tratado rompido');
   g.s.c[a].trust = Math.max(0, g.s.c[a].trust - BREAK[t][1]);
   event(g, 'tratado', [a, b], `Ruptura ${de(a)} com ${o(b)}: ${TREATY_NAME[t].toLowerCase()}`, 25);
@@ -299,7 +309,9 @@ export const SANCTION_PI = 4, GIFT_PI = 1;
 export function canSanction(g: Game, a: CountryId, b: CountryId): string | null {
   if (key(a, b) in g.s.sanctions) return 'Já sancionado';
   if (g.s.c[a].patron === b) return 'Você é vassalo deste país';
+  if (g.s.c[b].patron === a) return 'O país segue você';
   if (treaty(g, 'ally', a, b)) return 'Rompa a aliança antes';
+  if (comrades(g, a, b)) return 'Luta ao seu lado em uma guerra';
   if (rel(g, a, b) >= 0) return 'Só com relação negativa';
   if (g.s.c[a].pi < SANCTION_PI) return 'Pontos de influência insuficientes';
   return null;
@@ -307,7 +319,7 @@ export function canSanction(g: Game, a: CountryId, b: CountryId): string | null 
 export function sanction(g: Game, a: CountryId, b: CountryId): string | null {
   const e = canSanction(g, a, b); if (e) return e;
   g.s.c[a].pi -= SANCTION_PI; g.s.sanctions[key(a, b)] = g.s.month;
-  drop(g, 'trade', a, b); motive(g, a, b, -10, 'Sanção aplicada'); if (treaty(g, 'nap', a, b)) breakTreaty(g, 'nap', a, b);
+  if (treaty(g, 'trade', a, b)) resent(g, 'trade', a, b); drop(g, 'trade', a, b); motive(g, a, b, -10, 'Sanção aplicada'); if (treaty(g, 'nap', a, b)) breakTreaty(g, 'nap', a, b);
   dropOffers(g, a, b);
   delete g.s.invest[key(a, b)]; delete g.s.invest[key(b, a)]; stir();
   event(g, 'economia', [a, b], `Sanções ${de(a)} contra ${o(b)}`, 25);

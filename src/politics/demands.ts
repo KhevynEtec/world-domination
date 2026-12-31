@@ -1,7 +1,7 @@
 // O que os grupos internos sentem e cobram. Uma cobrança por vez: prometer, cumprir no prazo ou pagar o preço.
 import { roster, stars } from '../military/generals';
 import { B } from '../core/balance';
-import { type Game, event, tally, warsOf } from '../core/game';
+import { type Game, dropped, event, tally, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { EQS, type Factor, type Grp, type Offer } from '../core/types';
 import { deficit, ledger, sanctionWeight, slots } from '../economy/economy';
@@ -42,7 +42,7 @@ export const ASKS: Ask[] = [
   { by: 'mil', title: 'Os quartéis querem preparo', text: 'Generais dizem que a tropa treina pouco.', goal: () => 'Preparo das tropas no nível 2', months: 9, hold: 6, when: (g) => me(g).budget.mil < 2, ok: (g) => me(g).budget.mil >= 2 },
   { by: 'mil', title: 'Os quartéis querem equipamento', text: 'Parte do arsenal está velha, e os generais cobram compras.', goal: (n) => `Arsenal de ${Math.ceil(n)} Cr ou mais, contando encomendas`, months: 10, when: (g) => arms(g) < armyCap(g, g.s.player) * 0.8, base: (g) => arms(g) + Math.max(10, arms(g) * 0.12), ok: (g, n) => arms(g) >= n },
   { by: 'emp', title: 'Empresários querem obras', text: 'Estradas e portos ruins encarecem tudo.', goal: () => 'Investimento público no nível 3', months: 9, hold: 6, when: (g) => me(g).budget.inv < 3, ok: (g) => me(g).budget.inv >= 3 },
-  { by: 'emp', title: 'Empresários querem mercados', text: 'As fábricas têm o que vender e não têm para quem.', goal: (n) => `Ter ${n} acordos comerciais`, months: 9, when: (g) => g.d.trade[g.s.player].length < slots(g, g.s.player), base: (g) => g.d.trade[g.s.player].length + 1, ok: (g, n) => g.d.trade[g.s.player].length >= n },
+  { by: 'emp', title: 'Empresários querem mercados', text: 'As fábricas têm o que vender e não têm para quem.', goal: (n) => `Ter ${n} acordos comerciais`, months: 9, when: (g) => g.d.trade[g.s.player].length < slots(g, g.s.player), base: (g) => Math.min(slots(g, g.s.player), g.d.trade[g.s.player].length + dropped(g, 'trade', g.s.player) + 1), ok: (g, n) => g.d.trade[g.s.player].length >= n },
   { by: 'emp', title: 'Empresários querem jazidas', text: 'Mineradoras pedem uma nova frente de exploração.', goal: () => 'Abrir ou ampliar uma jazida', months: 12, when: (g) => sites(g, g.s.player).some((x) => !canExploit(g, g.s.player, x.t, x.d)), base: (g) => mines(g) + 1, ok: (g, n) => mines(g) >= n },
   { by: 'emp', title: 'Empresários querem contas em dia', text: 'Bancos temem que o governo gaste mais do que arrecada.', goal: () => 'Saldo mensal positivo', months: 8, hold: 5, when: (g) => ledger(g, g.s.player).net < 0, ok: (g) => ledger(g, g.s.player).net >= 0 },
   { by: 'povo', title: 'O povo quer saúde e escola', text: 'Protestos pacíficos tomam as praças da capital.', goal: () => 'Gasto social no nível 3', months: 9, hold: 6, when: (g) => me(g).budget.soc < 3, ok: (g) => me(g).budget.soc >= 3 },

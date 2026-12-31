@@ -1,7 +1,7 @@
 import { command, fatigue, generalStep, lead, likelyBoost, losses, victory } from './generals';
 import { ao, de, list, o } from '../core/text';
 import { B, PROFILE } from '../core/balance';
-import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel, sideOf, stir, tally, treaty, warsOf } from '../core/game';
+import { type Game, alliesOf, atWar, clientsOf, coastal, comrades, event, key, motive, rel, sideOf, stir, tally, treaty, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { EQS, type CountryId, type Factor, type Verdict, type War } from '../core/types';
 import { C } from '../core/world';
@@ -28,6 +28,8 @@ export function reach(g: Game, a: CountryId, b: CountryId): { kind: 'land' | 'se
 }
 
 // ---------- declaração ----------
+/** Relação perdida por culpa do próprio país: trair ou espionar não dá motivo de guerra a quem fez. */
+const guilt = (g: Game, a: CountryId, b: CountryId) => g.s.motives.reduce((n, m) => n + (m.a === a && m.b === b && m.v < 0 && (m.why === 'Tratado rompido' || m.why === 'Espionagem') ? m.v : 0), 0);
 export function justification(g: Game, a: CountryId, b: CountryId): string | null {
   if (g.s.c[a].patron === b) return 'Independência';
   if (key(b, a) in g.s.sanctions) return 'Sanções sofridas';
@@ -36,11 +38,10 @@ export function justification(g: Game, a: CountryId, b: CountryId): string | nul
   if (claims(g, a, b)) return 'Reunificação';
   if (g.d.own[b].some((t) => PROV[t]?.of === a)) return 'Recuperar províncias';
   if ((g.s.proof?.[key(a, b)] ?? 0) > g.s.month) return 'Provas de espionagem';
-  if (rel(g, a, b) <= -45) return 'Inimizade aberta';
+  if (rel(g, a, b) - guilt(g, a, b) <= -45) return 'Inimizade aberta';
   return null;
 }
-/** Os dois lutam do mesmo lado em alguma guerra. */
-export const comrades = (g: Game, a: CountryId, b: CountryId) => g.s.wars.some((w) => { const x = sideOf(w, a); return !!x && x === sideOf(w, b); });
+export { comrades };
 /** x é inimigo de alguém que já está neste lado da guerra. */
 const feud = (g: Game, x: CountryId, side: CountryId[]) => side.some((y) => y !== x && atWar(g, x, y));
 export function canDeclare(g: Game, a: CountryId, b: CountryId): string | null {
@@ -138,6 +139,7 @@ export function callAlly(g: Game, warId: number, a: CountryId, x: CountryId): st
 function sever(g: Game, joins: CountryId, foe: CountryId) {
   for (const t of ['nap', 'ally'] as const) if (treaty(g, t, joins, foe)) breakTreaty(g, t, joins, foe);
   drop(g, 'trade', joins, foe); drop(g, 'truce', joins, foe); dropOffers(g, joins, foe);
+  if (g.s.ults) g.s.ults = g.s.ults.filter((u) => !((u.a === joins && u.b === foe) || (u.a === foe && u.b === joins)));
 }
 export function joinWar(g: Game, c: CountryId, warId: number, accept: boolean) {
   const w = g.s.wars.find((x) => x.id === warId); if (!w) return;

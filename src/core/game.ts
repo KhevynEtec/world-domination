@@ -1,4 +1,5 @@
 // Game = estado salvo (s) + derivados recalculáveis (d). Utilitários de leitura usados por todos os módulos.
+import { em } from './text';
 import { B } from './balance';
 import type { CountryId, EventKind, GameState, Law, TerritoryId, Treaty, TreatyType, War } from './types';
 import { NATION } from './nations';
@@ -112,3 +113,17 @@ export function motive(g: Game, a: CountryId, b: CountryId, v: number, why: stri
 export const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const START_YEAR = 2026;
 export const dateOf = (m: number) => `${MONTHS[m % 12]}/${START_YEAR + Math.floor(m / 12)}`;
+/** Os dois lutam do mesmo lado em alguma guerra. */
+export const comrades = (g: Game, a: CountryId, b: CountryId) => g.s.wars.some((w) => { const x = sideOf(w, a); return !!x && x === sideOf(w, b); });
+/** Espionar, sancionar ou acusar não combina com aliança, liderança ou luta lado a lado. */
+export const close = (g: Game, a: CountryId, b: CountryId) => !!treaty(g, 'ally', a, b) || g.s.c[b].patron === a || comrades(g, a, b);
+/** Dois países passam a andar juntos: espiões voltam sem resultado, provas e sanções entre eles caem. */
+export function reconcile(g: Game, a: CountryId, b: CountryId) {
+  const s = g.s, p = s.player, both = (x: { a: CountryId; b: CountryId }) => (x.a === a && x.b === b) || (x.a === b && x.b === a);
+  if (s.spies?.some(both)) { const mine = s.spies.some((x) => both(x) && x.a === p), y = a === p ? b : a; s.spies = s.spies.filter((x) => !both(x)); if (mine) event(g, 'politica', [p, y], `Missão cancelada: seu espião ${em(y)} volta para casa, agora que os dois países andam juntos`, 50); }
+  for (const k of [key(a, b), key(b, a)]) { if (s.proof) delete s.proof[k]; delete s.sanctions[k]; }
+}
+/** Meses até `a` e `b` voltarem a assinar um tratado que um deles rompeu. */
+export const grudge = (g: Game, t: TreatyType, a: CountryId, b: CountryId) => Math.max(0, (g.s.broke?.[`${t}>${key(a, b)}`] ?? 0) - g.s.month, (g.s.broke?.[`${t}>${key(b, a)}`] ?? 0) - g.s.month);
+/** Tratados que `a` rompeu há pouco: não contam como novos em focos e promessas. */
+export const dropped = (g: Game, t: TreatyType, a: CountryId) => Object.keys(g.s.broke ?? {}).filter((k) => k.startsWith(`${t}>${a}>`) && g.s.broke![k] > g.s.month).length;

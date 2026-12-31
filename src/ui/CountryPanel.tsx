@@ -79,8 +79,8 @@ export function CountryPanel({ id }: { id: CountryId }) {
   const r = Math.round(rel(g, p, id)), i = D.infl(g, p, id), dep = dependence(g, id, p), war = atWar(g, p, id), acts: Action[] = [], toggle = (k: string) => setOpen(open === k ? null : k);
   const rivals = Object.keys(g.s.infl).filter((k) => k.endsWith('>' + id) && !k.startsWith(p)).map((k) => [k.slice(0, 3), g.s.infl[k]] as const).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const treatyAct = (t: 'trade' | 'nap' | 'ally', title: string, info: string) => {
-    if (treaty(g, t, p, id)) { acts.push({ id: t, title: `Romper: ${title.toLowerCase()}`, info: `Relação ${D.BREAK[t][0]}, confiança −${D.BREAK[t][1]}.`, err: null, cta: 'Romper tratado', danger: true, go: () => store.act((x) => D.breakTreaty(x, t, p, id), 'Tratado rompido') }); return; }
-    const v = D.verdict(g, t, p, id), err = D.canPropose(g, t, p, id);
+    if (treaty(g, t, p, id)) { acts.push({ id: t, title: `Romper: ${title.toLowerCase()}`, info: `Relação ${D.BREAK[t][0]}, confiança −${D.BREAK[t][1]}.${t === 'trade' ? '' : ` Trégua de ${D.NOTICE[t]} meses antes de qualquer guerra.`} Outro igual, só daqui a ${B.GRUDGE} meses.`, err: null, cta: 'Romper tratado', danger: true, go: () => store.act((x) => D.breakTreaty(x, t, p, id), 'Tratado rompido') }); return; }
+    const v = D.verdict(g, t, p, id), err = D.canPropose(g, t, p, id); if (t === 'ally') { const spy = opsOf(g, p).some((x) => x.b === id), proof = (g.s.proof?.[key(p, id)] ?? 0) > g.s.month; if (spy || proof) info += ` Ao assinar, ${[spy && 'seu espião volta sem resultado', proof && 'as provas contra o país perdem o valor'].filter(Boolean).join(' e ')}.`; }
     acts.push({ id: t, title, cost: `${D.TREATY_COST[t]} pontos de influência`, info, factors: v.factors, total: v.score, chip: { t: v.score >= 0 ? 'Aceitaria' : `Recusaria (${sgn(v.score)})`, ok: v.score >= 0 }, err: err ?? (v.score < 0 ? 'Recusaria hoje. Melhore os fatores abaixo.' : null), cta: 'Enviar proposta', go: () => { if (store.act((x) => D.propose(x, t, p, id), `${name(id)} aceitou`)) setOpen(null); } });
   };
   if (!war) {

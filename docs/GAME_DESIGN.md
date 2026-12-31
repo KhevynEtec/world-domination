@@ -66,7 +66,7 @@ Medido com robôs (0.4.6, uma partida por linha): conquistador cuidadoso com o B
 - **Máquina:** escolhe pelo perfil do governo, com as mesmas regras. Aparece em Sobre o país.
 
 ## Espionagem
-`src/politics/spies.ts`; números em `SPY` e `B.SPY_*`. Um espião por vez, dois com Serviço secreto. Não vale contra aliados nem contra quem segue você.
+`src/politics/spies.ts`; números em `SPY` e `B.SPY_*`. Um espião por vez, dois com Serviço secreto. Não vale contra aliados, contra quem segue você nem contra quem luta ao seu lado. Se o país vira uma dessas coisas no meio da missão, o espião volta sem resultado e as provas perdem o valor (`reconcile` em `core/game.ts`); a tela da aliança avisa antes.
 - **Descobrir intenções** (1 mês): por 12 meses mostra a verdade de um ultimato (`grit` ou blefe) e se o país tem motivo e força contra você.
 - **Sabotar obras** (2 meses): obras e entregas atrasam 5 meses, metade das peças em estoque some, estabilidade −3.
 - **Achar um motivo** (2 meses): por 18 meses, guerra sem perder estabilidade nem confiança; a ameaça sobe 5.
@@ -124,7 +124,9 @@ Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por i
 - **Integração sem guerra:** alvo de até 5% do seu PIB, 36 meses de vínculo, 18 meses entre uma e outra, ameaça proporcional ao tamanho. Não conta para a vitória militar.
 - **Coalizão:** quem chega a 55 de ameaça, ou está perto de vencer e também assusta, pode sofrer ataque conjunto de potências, com 24 meses de fôlego. Líder pacífico sofre desgaste e sanções.
 - **Reserva:** em solo próprio, metade da força não alocada também defende.
-- **Pactos e omissão:** até 4 pactos de não agressão; romper dá 3 meses de aviso. Dilema sem resposta custa estabilidade e influência.
+- **Romper e refazer:** romper um pacto dá 6 meses de trégua; uma aliança, 12. O mesmo tratado só volta depois de 12 meses. O que você rompeu e refez não conta em focos nem promessas, e trair ou espionar não dá motivo de guerra a quem fez.
+- **Sem jogo duplo:** não se sanciona quem segue você nem quem luta ao seu lado; ultimato ou votação aberta de um contra o outro impede pacto e aliança; quem atacou não pede ao conselho a paz da própria guerra, e o conselho não salva quem ataca e já perde.
+- **Pactos e omissão:** até 4 pactos de não agressão. Dilema sem resposta custa estabilidade e influência.
 - **Vassalo:** não vence pela economia; após 24 meses pode negociar a independência.
 - **Arsenal:** tem teto ligado à base inicial do país, ao seu crescimento e a territórios integrados. O que passar do teto quase não soma força.
 - **Dívida:** derruba a estabilidade de 4 a 20 pontos. Acima de 3 meses de receita, proíbe declarar guerra e faz a tropa debandar; aos 9, leva à insolvência.

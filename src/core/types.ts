@@ -93,6 +93,7 @@ export interface GameState {
   grp?: Groups; rebels?: Rebel[];
   spies?: Spy[]; intel?: Record<string, number>; proof?: Record<string, number>; // operações em curso; 'A>B' -> mês até o qual A conhece as intenções de B; até quando A tem motivo de guerra contra B
   did?: Record<string, number>; // feitos do jogador contados desde o começo: guerras declaradas, ultimatos ganhos, espiões... Ausente em partidas antigas
+  broke?: Record<string, number>; // 'tipo>A>B' -> mês até o qual A, que rompeu o tratado, e B não assinam outro igual
   ults?: Ult[];
   world?: { id: string; until: number }; gov?: { k: Gov; until: number }; later?: { k: string; m: number }[]; missions?: Record<string, number>; // crise mundial; governo; consequências marcadas; objetivos do país cumpridos
   diff?: Diff;

@@ -1,11 +1,11 @@
 // Foco nacional: um objetivo de alguns meses, com recompensa única. Só o jogador tem. Metas, prazos e prêmios são valores de jogo.
 import { B } from '../core/balance';
 import { clamp } from '../core/rng';
-import { type Game, clientsOf, event, treaty } from '../core/game';
+import { type Game, clientsOf, dropped, event, treaty } from '../core/game';
 import type { Path } from '../core/types';
 import { sites } from '../economy/resources';
 import { ledger, slots } from '../economy/economy';
-import { power } from '../military/power';
+import { armyValue } from '../military/power';
 
 export interface Focus {
   id: string; name: string; goal: string; path: Path | null; need: number; months: number;
@@ -23,7 +23,7 @@ export const FOCI: Focus[] = [
   { id: 'jazidas', name: 'Explorar riquezas', goal: 'Conclua 2 níveis de exploração', path: 'economica', need: 2, months: 24, prize: { rev: 1 }, now: opened, no: (g) => (sites(g, P(g)).reduce((n, x) => n + 3 - x.lvl, 0) < 2 ? 'Não há jazidas a explorar no seu território' : null) },
   { id: 'esfera', name: 'Liderar outro país', goal: 'Ganhe 1 país associado ou vassalo', path: 'diplomatica', need: 1, months: 24, prize: { rev: 1, stab: 3 }, now: (g) => clientsOf(g, P(g)).length, no: (g) => (g.s.c[P(g)].patron ? 'Antes, deixe de seguir outro país' : null) },
   { id: 'alianca', name: 'Buscar um aliado', goal: 'Assine 1 aliança defensiva', path: 'diplomatica', need: 1, months: 18, prize: { pi: 10 }, now: allies },
-  { id: 'rearmar', name: 'Reforçar as forças', goal: 'Aumente sua força militar em 30%', path: 'militar', need: 30, months: 18, prize: { stab: 5 }, now: (g) => power(g, P(g)) },
+  { id: 'rearmar', name: 'Reforçar as forças', goal: 'Tenha 30% mais em armas e veículos', path: 'militar', need: 30, months: 18, prize: { stab: 5 }, now: (g) => armyValue(g, P(g)) },
   { id: 'territorio', name: 'Ampliar o território', goal: 'Ganhe 1 território, por guerra ou acordo', path: 'militar', need: 1, months: 36, prize: { stab: 6, threat: -5 }, now: (g) => g.d.own[P(g)].length },
   { id: 'ordem', name: 'Acalmar o país', goal: 'Leve a estabilidade a 65', path: null, need: 65, months: 18, prize: { rev: 1 }, now: (g) => g.s.c[P(g)].stab, no: (g) => (g.s.c[P(g)].stab >= 60 ? 'Seu país já está estável' : null) },
 ];
@@ -44,7 +44,7 @@ export function canFocus(g: Game, f: Focus): string | null {
   const w = waiting(g); if (w) return `Novo foco em ${w} ${w > 1 ? 'meses' : 'mês'}`;
   return f.no?.(g) ?? null;
 }
-export function setFocus(g: Game, f: Focus): string | null { const e = canFocus(g, f); if (e) return e; g.s.focus = { id: f.id, at: g.s.month, base: f.now(g) }; return null; }
+export function setFocus(g: Game, f: Focus): string | null { const e = canFocus(g, f); if (e) return e; g.s.focus = { id: f.id, at: g.s.month, base: f.now(g) + (f.id === 'mercados' ? dropped(g, 'trade', P(g)) : f.id === 'alianca' ? dropped(g, 'ally', P(g)) : 0) }; return null; } // refazer o que você mesmo rompeu não conta
 export function dropFocus(g: Game): string | null { if (!g.s.focus) return 'Nenhum foco em curso'; delete g.s.focus; g.s.focusWait = g.s.month + B.FOCUS_GAP; return null; }
 export function focusStep(g: Game) {
   const s = g.s, x = s.focus; if (!x) return; const f = FOCUS[x.id], p = s.c[s.player];

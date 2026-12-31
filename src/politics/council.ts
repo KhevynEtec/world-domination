@@ -37,7 +37,7 @@ export function effect(m: Item): string {
 export function badItem(g: Game, m: Item): string | null {
   if ((m.a && m.k !== 'paz' && !g.s.c[m.a]?.alive) || (m.k !== 'paz' && ['sancao', 'livre', 'apoio'].includes(m.k) && !m.a)) return 'O país não existe mais';
   if (m.k === 'sancao' && law(g, 'sancao', m.a)) return 'Já há sanções mundiais contra este país';
-  if (m.k === 'paz') { const w = warOf(g, m); if (!w) return 'A guerra já acabou'; if (w.capit) return 'Um dos lados já se rendeu'; }
+  if (m.k === 'paz') { const w = warOf(g, m); if (!w) return 'A guerra já acabou'; if (w.capit) return 'Um dos lados já se rendeu'; if (w.bar < -B.CON_LOSING) return 'Quem atacou já está perdendo'; }
   if (m.k === 'livre' && !(m.b && owned(g, m.a!).includes(m.b))) return 'O país já é independente';
   if ((m.k === 'armas' || m.k === 'fundo') && law(g, m.k)) return 'Esta regra já está em vigor';
   return null;
@@ -123,7 +123,12 @@ export function canMove(g: Game, c: CountryId, m?: Item): string | null {
 /** O que impede c de levar esta pauta, sem olhar custo nem prazo. */
 function fits(g: Game, c: CountryId, m: Item): string | null {
   const s = g.s; if (m.a === c && (m.k === 'sancao' || m.k === 'livre')) return 'É o seu país'; if (m.k === 'apoio' && m.a !== c) return 'Só dá para propor a sua liderança';
-  if (m.k === 'sancao' && treaty(g, 'ally', c, m.a!)) return 'Rompa a aliança antes'; if (m.k === 'sancao' && s.c[c].patron === m.a) return 'Você segue este país'; return badItem(g, m);
+  if (m.k === 'sancao' || m.k === 'livre') {
+    if (treaty(g, 'ally', c, m.a!)) return 'Rompa a aliança antes'; if (treaty(g, 'nap', c, m.a!)) return 'Rompa o pacto de não agressão antes';
+    if (s.c[c].patron === m.a) return 'Você segue este país'; if (s.c[m.a!]?.patron === c) return 'O país segue você';
+  }
+  if (m.k === 'paz') { const w = warOf(g, m); if (w && sideOf(w, c) === 'a') return 'Você está do lado que atacou: negocie a paz'; }
+  return badItem(g, m);
 }
 /** Alvos possíveis de cada tipo de pauta para o jogador. */
 export function items(g: Game, k: MotionKind): Item[] {
@@ -143,7 +148,7 @@ export function move(g: Game, c: CountryId, m: Item): string | null {
 /** A pauta que o mundo levanta sozinho: olha o que está acontecendo e evita repetir assunto. */
 function agenda(g: Game): { m: Item; by: CountryId } | null {
   const s = g.s, log = council(g).log, top = g.d.rank.slice(0, 40).filter((c) => c !== s.player && s.c[c].bond !== 'vassal'), all: { m: Item; by: CountryId; u: number }[] = [];
-  const add = (u: number, m: Item, by: CountryId | undefined) => { if (!by || badItem(g, m)) return; for (const [i, l] of log.entries()) { if (l.k === m.k && i < 2) u -= 22; if (l.k === m.k && l.a === m.a && l.b === m.b && s.month - l.m < 36) u -= 45; } all.push({ m, by, u: u + rand(s) * 12 }); };
+  const add = (u: number, m: Item, by: CountryId | undefined) => { if (!by || fits(g, by, m)) return; for (const [i, l] of log.entries()) { if (l.k === m.k && i < 2) u -= 22; if (l.k === m.k && l.a === m.a && l.b === m.b && s.month - l.m < 36) u -= 45; } all.push({ m, by, u: u + rand(s) * 12 }); };
   for (const a of g.d.alive) {
     const t = s.c[a].threat; if (t >= B.CON_FEAR) add(20 + t * 0.6, { k: 'sancao', a }, top.find((c) => c !== a && rel(g, c, a) < -15 && !treaty(g, 'ally', c, a) && s.c[c].patron !== a));
     const l = owned(g, a); if (l.length) add(15 + t * 0.4 + Math.min(10, l.length * 3), { k: 'livre', a, b: [...l].sort((x, y) => C[y].gdp[0] - C[x].gdp[0])[0] }, top.find((c) => c !== a && rel(g, c, a) < 0 && !treaty(g, 'ally', c, a)));

@@ -1,6 +1,6 @@
 // Espionagem: operações secretas com custo, chance e preço de ser pego. O resultado chega meses depois.
 import { B } from '../core/balance';
-import { type Game, alliesOf, atWar, event, key, motive, rel, stir, tally, treaty, warsOf } from '../core/game';
+import { type Game, alliesOf, atWar, close, comrades, event, key, motive, reconcile, rel, stir, tally, treaty, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { de, em, o } from '../core/text';
 import type { CountryId, Factor, Profile, Spy, SpyKind, Ult } from '../core/types';
@@ -31,7 +31,7 @@ export const knows = (g: Game, a: CountryId, b: CountryId) => (g.s.intel?.[key(a
 export function canSend(g: Game, a: CountryId, b: CountryId): string | null {
   const s = g.s, n = opsOf(g, a).length, alert = (s.proof?.[key(b, a)] ?? 0) - B.PROOF + B.SPY_WAIT - s.month;
   if (a === b) return 'É o seu país'; if (!s.c[b].alive) return 'País conquistado';
-  if (treaty(g, 'ally', a, b)) return 'É seu aliado'; if (s.c[b].patron === a) return 'O país já segue você';
+  if (treaty(g, 'ally', a, b)) return 'É seu aliado'; if (s.c[b].patron === a) return 'O país já segue você'; if (comrades(g, a, b)) return 'Luta ao seu lado em uma guerra';
   if (alert > 0) return `Um espião seu foi pego: o país está em alerta por ${alert} ${alert > 1 ? 'meses' : 'mês'}`;
   if (opsOf(g, a).some((x) => x.b === b)) return 'Já há um espião neste país';
   if (n >= agents(g, a)) return n > 1 ? 'Seus dois espiões estão em missão' : 'Seu espião já está em missão';
@@ -88,8 +88,9 @@ function caught(g: Game, x: Spy) {
   if (a === s.player || b === s.player || g.d.rank.indexOf(b) < 10) event(g, 'politica', [b, a], `Espião ${de(a)} pego ${em(b)}: relação −30, e ${o(b)} ${b === s.player ? '(você) ' : ''}ganha motivo de guerra`, a === s.player || b === s.player ? 78 : 40);
 }
 export function spyStep(g: Game) {
-  const s = g.s; for (const m of [s.intel, s.proof]) if (m) for (const k in m) if (m[k] <= s.month) delete m[k];
+  const s = g.s; for (const m of [s.intel, s.proof, s.broke]) if (m) for (const k in m) if (m[k] <= s.month) delete m[k];
   recruit(g); if (!s.spies?.length) return;
+  for (const x of [...s.spies]) if (s.c[x.a].alive && s.c[x.b].alive && close(g, x.a, x.b)) reconcile(g, x.a, x.b); // o mundo mudou no meio da missão
   for (const x of s.spies.filter((y) => y.end <= s.month)) {
     if (!s.c[x.a].alive || !s.c[x.b].alive) continue;
     const ok = rand(s) * 100 < spyOdds(g, x.a, x.b, x.k).p; if (ok) hit(g, x);
