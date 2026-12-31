@@ -53,7 +53,7 @@ export interface War {
 }
 export type EventKind = 'guerra' | 'paz' | 'tratado' | 'economia' | 'politica' | 'influencia' | 'militar' | 'sistema';
 export interface GameEvent { m: number; k: EventKind; ids: CountryId[]; txt: string; w: number }
-export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma' | 'demand' | 'bid' | 'side'; // side: dois países disputam e pedem que o jogador escolha. demand: potência exige dinheiro; n é o valor. bid: rival oferece mais a um parceiro seu (on)
+export type OfferType = 'trade' | 'nap' | 'ally' | 'white' | 'reparation' | 'vassal' | 'call' | 'dilemma' | 'demand' | 'bid' | 'side' | 'ask'; // side: dois países disputam e pedem que o jogador escolha. demand: potência exige dinheiro; n é o valor. bid: rival oferece mais a um parceiro seu (on)
 export interface Offer { id: number; t: OfferType; from: CountryId; until: number; war?: number; d?: number; n?: number; on?: CountryId; ult?: number }
 export type UltWant = 'prov' | 'money' | 'free' | 'vassal';
 /** Ultimato de a para b. sa e sb: quem apoia cada lado. grit: parte escondida da decisão do alvo. ready: recusado, prazo para o jogador decidir. */
@@ -68,9 +68,16 @@ export type Gov = 'eco' | 'soc' | 'def' | 'dip';
 /** Doutrinas nacionais, em pares opostos: terra/mar, expansao/fortaleza, industria/comercio, dialogo/sombra. */
 export type Doct = 'terra' | 'mar' | 'expansao' | 'fortaleza' | 'industria' | 'comercio' | 'dialogo' | 'sombra';
 /** Operações de espionagem: saber a verdade, sabotar obras e fábricas, apoiar um golpe, achar um motivo de guerra. */
-export type SpyKind = 'verdade' | 'sabotar' | 'golpe' | 'motivo';
+export type SpyKind = 'verdade' | 'sabotar' | 'golpe' | 'motivo' | 'armar';
+/** Grupos internos do jogador. */
+export type Grp = 'mil' | 'emp' | 'povo';
+/** mood: humor 0..100. vow: promessa em curso (d: posição em ASKS; n: valor pedido; got: meses cumpridos). next: mês da próxima cobrança. calm: até quando não há outra crise. court: mês em que cada grupo aceita novo agrado. */
+export interface Groups { mood: Record<Grp, number>; vow?: { d: number; until: number; n: number; got: number }; next: number; last?: number; calm?: number; court?: Partial<Record<Grp, number>> }
+/** Rebelião no território ou província t, contra c, que manda ali. v: força 0..100; wait: mês em que o governo pode agir de novo. */
+export interface Rebel { t: TerritoryId; c: CountryId; v: number; start: number; wait?: number }
 export interface Spy { id: number; a: CountryId; b: CountryId; k: SpyKind; end: number }
 export interface GameState {
+  grp?: Groups; rebels?: Rebel[];
   spies?: Spy[]; intel?: Record<string, number>; proof?: Record<string, number>; // operações em curso; 'A>B' -> mês até o qual A conhece as intenções de B; até quando A tem motivo de guerra contra B
   did?: Record<string, number>; // feitos do jogador contados desde o começo: guerras declaradas, ultimatos ganhos, espiões... Ausente em partidas antigas
   ults?: Ult[];

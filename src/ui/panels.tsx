@@ -15,6 +15,8 @@ import { canDeclare, declareWar, forecast, joinWar, outlook } from '../military/
 import { won } from '../military/ending';
 import * as D from '../politics/politics';
 import { answerDilemma } from '../politics/internal';
+import { rebelsOf } from '../politics/rebels';
+import { AskCard, RebelCard } from './groups';
 import { GOV } from '../politics/world';
 import { answerOffer } from '../ai/ai';
 import { DILEMMAS, type Effect } from '../ai/dilemmas';
@@ -118,9 +120,10 @@ export function HistoryPanel() {
     {list.length ? <ul className="events">{list.slice(0, n).map((e, i) => <EventRow key={i} e={e} />)}</ul> : <p>Nada registrado ainda. Avance o mês.</p>}{list.length > n && <button className="ghost" onClick={() => setN(n + 40)}>Mostrar mais</button>}
   </>;
 }
-const effText = (e: Effect, rev: number) => [e.gov ? `${GOV[e.gov].desc} por 4 anos` : '', e.gdp ? `economia ${sgn(e.gdp, 1)}%` : '', e.threat ? `ameaça ${sgn(e.threat)}` : '', e.cr ? `${sgn(e.cr * rev * 0.8)} Cr` : '', e.stab ? `estabilidade ${sgn(e.stab)}` : '', e.pi ? `influência ${sgn(e.pi)}` : '', e.trust ? `confiança ${sgn(e.trust)}` : '', e.exh ? `cansaço ${sgn(e.exh)}` : '', e.ind ? 'mais produção' : ''].filter(Boolean).join(', ') || 'sem efeito';
+const effText = (e: Effect, rev: number) => [e.gov ? `${GOV[e.gov].desc} por 4 anos` : '', e.gdp ? `economia ${sgn(e.gdp, 1)}%` : '', e.threat ? `ameaça ${sgn(e.threat)}` : '', e.cr ? `${sgn(e.cr * rev * 0.8)} Cr` : '', e.stab ? `estabilidade ${sgn(e.stab)}` : '', e.pi ? `influência ${sgn(e.pi)}` : '', e.trust ? `confiança ${sgn(e.trust)}` : '', e.exh ? `cansaço ${sgn(e.exh)}` : '', e.ind ? 'mais produção' : '', e.povo ? `povo ${sgn(e.povo)}` : '', e.emp ? `empresários ${sgn(e.emp)}` : '', e.mil ? `militares ${sgn(e.mil)}` : ''].filter(Boolean).join(', ') || 'sem efeito';
 function OfferCard({ o }: { o: Offer }) {
   const { g } = useStore(), p = g.s.player;
+  if (o.t === 'ask') return <AskCard o={o} />;
   if (o.t === 'dilemma') { const d = DILEMMAS[o.d!], rev = ledger(g, p).revenue; return <article className="offer"><h3>{d.title}</h3><p>{d.text} <span className="fine">Sem resposta: estabilidade −4, influência −2.</span></p><div className="choices">{d.opts.map((x, i) => <button key={i} className="choice" onClick={() => store.act((y) => { answerDilemma(y, o.d!, i); y.s.offers = y.s.offers.filter((z) => z.id !== o.id); }, x.label)}><b>{x.label}</b><small>{effText(x.eff, rev)}{x.next ? '. Terá consequências' : ''}</small></button>)}</div></article>; }
   if (o.t === 'call') { const w = g.s.wars.find((x) => x.id === o.war); if (!w) return null; const done = (y: boolean) => store.act((x) => { joinWar(x, p, w.id, y); x.s.offers = x.s.offers.filter((z) => z.id !== o.id); }, y ? 'Você entrou na guerra' : 'Pedido recusado'); return <article className="offer war"><header><Flag id={o.from} w={36} /><h3>{name(o.from)} pede socorro</h3></header><p>Ataque {de(w.att)}. {(['nap', 'ally', 'trade'] as const).some((t) => treaty(g, t, p, w.att)) ? `Entrar rompe seus tratados com ${name(w.att)}. ` : ''}Honrar a aliança: relação +20 e guerra. Recusar ou não responder: relação −25 e confiança −12.</p><div className="choices"><button className="choice" onClick={() => done(true)}><b>Entrar na guerra</b></button><button className="choice" onClick={() => done(false)}><b>Recusar</b></button></div></article>; }
   if (o.t === 'side') return <SideCard o={o} />;
@@ -130,10 +133,11 @@ function OfferCard({ o }: { o: Offer }) {
   const full = o.t === 'trade' && g.d.trade[p].length >= slots(g, p), say = (y: boolean) => store.act((x) => answerOffer(x, o, y), y ? 'Proposta aceita' : 'Proposta recusada');
   return <article className={'offer slim' + (o.t === 'white' || o.t === 'reparation' ? ' hot' : '')}><Flag id={o.from} w={36} /><div><h3>{name(o.from)} {T[o.t][0]}</h3><small>{full ? 'Seu limite de acordos está cheio: rompa um antes.' : T[o.t][1]}</small></div><button className="icon no" aria-label={`Recusar: ${name(o.from)}`} onClick={() => say(false)}><Icon n="x" /></button><button className="icon yes" disabled={full} aria-label={`Aceitar: ${name(o.from)}`} onClick={() => say(true)}><Icon n="ok" /></button></article>;
 }
-const RANK: Record<string, number> = { white: 0, vassal: 0, reparation: 0, demand: 1, side: 1, bid: 1, call: 1, dilemma: 2, ally: 3, nap: 4, trade: 5 };
+const RANK: Record<string, number> = { white: 0, vassal: 0, reparation: 0, demand: 1, side: 1, bid: 1, call: 1, dilemma: 2, ask: 2, ally: 3, nap: 4, trade: 5 };
 export function ReportPanel() {
   const { g, ui } = useStore(), p = g.s.player, ev = monthEvents(g).sort((a, b) => score(g, b) - score(g, a)), top = ev.filter((e) => score(g, e) >= 30).slice(0, 6), L = ledger(g, p), wars = warsOf(g, p), r = ui.recap;
   return <>{wars.map((w) => { const f = r?.fronts.find((x) => x.id === w.id); if (!f) return null; const now = fronts(g).find((x) => x.id === w.id)!.to, d = now - f.from; return <div key={w.id}>{won(w, p) && <FateButton w={w} />}<button className="front" onClick={() => store.open('mil')}><Flag id={p} w={36} /><span><b>{now >= 0 ? `Você ocupa ${nf(now)}% ${de(f.foe)}` : `${name(f.foe)} ocupa ${nf(-now)}% do seu país`}</b><i className={'fbar' + (now < 0 ? ' lose' : '')} aria-hidden="true"><i style={{ width: Math.abs(now) + '%', ['--from' as string]: Math.min(100, Math.abs(f.from)) + '%' }} /></i><small>{Math.abs(d) < 0.5 ? 'frente parada' : `${sgn(d)}% neste mês`}. Cansaço: você {nf(g.s.c[p].exh)}, inimigo {nf(g.s.c[f.foe].exh)}.</small></span><Flag id={f.foe} w={36} /></button></div>; })}
+    {rebelsOf(g, p).map((x) => <RebelCard key={x.t} x={x} />)}
     {myUlts().map((u) => <UltCard key={u.id} u={u} />)}
     {[...g.s.offers].sort((a, b) => RANK[a.t] - RANK[b.t]).map((o) => <OfferCard key={o.id} o={o} />)}
     <div className="reshead"><div><b className={g.s.c[p].treasury < 0 ? 'bad' : ''}>{cr(g.s.c[p].treasury)} Cr</b><small>no tesouro{r ? `, ${sgn(r.cash)} no mês` : ''}</small></div><div><b className={L.net < 0 ? 'bad' : 'good'}>{sgn(L.net, 1)} Cr</b><small>previsto para o próximo</small></div></div>

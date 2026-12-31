@@ -19,6 +19,8 @@ import { focusStep } from '../politics/focus';
 import { worldStep } from '../politics/world';
 import { missionStep } from '../politics/missions';
 import { internalStep } from '../politics/internal';
+import { answerAsk } from '../politics/demands';
+import { tidyRebels } from '../politics/rebels';
 
 const WAY = { economica: 'econômica', diplomatica: 'diplomática', militar: 'militar' };
 /** Avisa uma vez quando um rival passa de metade e de 80% do caminho. */
@@ -56,12 +58,14 @@ export function* monthParts(g: Game): Generator<void, void> {
   focusStep(g);
   missionStep(g);
   for (const o of s.offers) if (o.t === 'dilemma' && o.until < s.month) { const p = s.c[s.player]; p.stab = Math.max(0, p.stab - 4); p.pi = Math.max(0, p.pi - 2); event(g, 'politica', [s.player], `${DILEMMAS[o.d!].title}: governo não respondeu`, 30); } // omissão também custa
+  for (const o of s.offers) if (o.t === 'ask' && o.until < s.month) answerAsk(g, o, false, true);
   for (const o of s.offers) if (o.t === 'demand' && o.until < s.month) answerDemand(g, o, false);
   for (const o of s.offers) if (o.t === 'side' && o.until < s.month) answerSide(g, o, null);
   for (const o of s.offers) if (o.t === 'bid' && o.until < s.month) answerBid(g, o, false);
   for (const o of s.offers) if (o.t === 'call' && o.until < s.month) joinWar(g, s.player, o.war!, false); // calar é recusar
   for (const o of s.offers) if (o.until < s.month) hush(g, o, B.QUIET_LATE);
   s.offers = s.offers.filter((o) => o.until >= s.month && s.c[o.from].alive && (!o.on || s.c[o.on].alive) && (o.war === undefined || s.wars.some((w) => w.id === o.war)) && (o.ult === undefined || !!s.ults?.some((u) => u.id === o.ult)));
+  tidyRebels(g);
   const p = s.c[s.player];
   logMoves(s);
   s.hist.push([Math.round(g.d.e[s.player]), Math.round(p.stab), Math.round(p.treasury)]);

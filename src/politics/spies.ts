@@ -10,6 +10,7 @@ import { balance, yieldVerdict } from '../military/ultimatum';
 import { justification } from '../military/war';
 import { has } from './doctrines';
 import { infl } from './politics';
+import { place, rebelsOf } from './rebels';
 
 export interface SpyDef { name: string; desc: string; pi: number; cr: number; base: number; months: number } // cr em meses de receita
 export const SPY: Record<SpyKind, SpyDef> = {
@@ -17,6 +18,7 @@ export const SPY: Record<SpyKind, SpyDef> = {
   sabotar: { name: 'Sabotar obras', desc: 'Atrasa as obras e as entregas militares em 5 meses, queima metade das peças em estoque e abala a estabilidade.', pi: 7, cr: 0.5, base: 58, months: B.SPY_MONTHS },
   motivo: { name: 'Achar um motivo', desc: 'Provas contra o país: por 18 meses, você pode declarar guerra a ele sem perder estabilidade nem confiança.', pi: 9, cr: 0.5, base: 52, months: B.SPY_MONTHS },
   golpe: { name: 'Apoiar um golpe', desc: 'Tira 14 de estabilidade. Se ela ficar abaixo de 35, o governo cai e o novo é amigo seu.', pi: 14, cr: 1.2, base: 40, months: B.SPY_MONTHS + 1 },
+  armar: { name: 'Armar rebeldes', desc: 'Onde já existe uma rebelião, ela ganha 30 pontos de força. Com 100, o lugar se liberta.', pi: 8, cr: 0.7, base: 56, months: B.SPY_MONTHS },
 };
 export const SPIES = Object.keys(SPY) as SpyKind[];
 export const COUP_MAX = 55, COUP_FALL = 35;
@@ -40,6 +42,7 @@ export function canSpy(g: Game, a: CountryId, b: CountryId, k: SpyKind): string 
   if (k === 'verdade' && knows(g, a, b)) return 'Você já conhece as intenções deste país';
   if (k === 'motivo') { if (atWar(g, a, b)) return 'Vocês já estão em guerra'; const j = justification(g, a, b); if (j) return `Você já tem motivo: ${j.toLowerCase()}`; }
   if (k === 'golpe' && s.c[b].stab >= COUP_MAX) return `País firme demais: só com estabilidade abaixo de ${COUP_MAX}`;
+  if (k === 'armar' && !rebelsOf(g, b).length) return 'Não há rebelião neste país';
   if (s.c[a].pi < SPY[k].pi) return `Exige ${SPY[k].pi} pontos de influência`;
   return s.c[a].treasury < spyCost(g, a, k) ? 'Tesouro insuficiente' : null;
 }
@@ -67,6 +70,7 @@ function hit(g: Game, x: Spy) {
     for (const y of s.projects) if (y.c === b) y.end += 5; for (const y of T.queue) y.month += 5; T.ind *= 0.5; T.stab = Math.max(0, T.stab - 3);
     news(b === p ? 'Sabotagem: obras e entregas militares atrasam 5 meses, e ninguém assume a culpa' : `Sabotagem ${em(b)}: obras e entregas militares atrasam 5 meses`, b === p ? 75 : 55);
   }
+  if (k === 'armar') { const r = rebelsOf(g, b).sort((y, z) => z.v - y.v)[0]; if (r) { r.v = Math.min(99, r.v + 30); news(b === p ? `Armas estrangeiras chegam aos rebeldes: rebelião em ${place(r.t)} ganha força` : `Rebeldes armados em ${place(r.t)}: a rebelião ganha força`, b === p ? 80 : 55); } }
   if (k === 'golpe') {
     T.stab = Math.max(0, T.stab - (b === p ? 8 : 14));
     if (b === p) news('Protestos pagos por estrangeiros: estabilidade −8, e ninguém assume a culpa', 75);
@@ -100,7 +104,7 @@ function recruit(g: Game) {
     const A = s.c[a]; if (a === s.player || !A.alive || rand(s) > (has(g, a, 'sombra') ? 0.05 : 0.022) || A.pi < 16 || A.patron) continue;
     const foes = [...new Set([...g.d.adj[a].keys(), ...g.d.rank.slice(0, 15)])].filter((b) => b !== a && rel(g, a, b) <= -25 && !canSend(g, a, b) && (b !== s.player || s.month >= B.SPY_FROM)).sort((x, y) => rel(g, a, x) - rel(g, a, y) || (x < y ? -1 : 1));
     const b = foes[Math.floor(rand(s) * Math.min(3, foes.length))]; if (!b) continue;
-    const near = g.d.adj[a].has(b) && !warsOf(g, a).length && (A.profile === 'exp' || A.profile === 'equ'), l: SpyKind[] = [s.c[b].stab < 42 ? 'golpe' : 'sabotar', ...(near ? ['motivo' as const] : []), 'sabotar'];
+    const near = g.d.adj[a].has(b) && !warsOf(g, a).length && (A.profile === 'exp' || A.profile === 'equ'), l: SpyKind[] = [...(rebelsOf(g, b).length ? ['armar' as const] : []), s.c[b].stab < 42 ? 'golpe' : 'sabotar', ...(near ? ['motivo' as const] : []), 'sabotar'];
     const k = l.find((y) => !canSpy(g, a, b, y)); if (k) sendSpy(g, a, b, k);
   }
 }

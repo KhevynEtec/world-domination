@@ -74,8 +74,24 @@ Medido com robôs (0.4.6, uma partida por linha): conquistador cuidadoso com o B
 - **Chance** de 10% a 90%, com as parcelas na tela: influência, estabilidade e tamanho do alvo, fronteira, doutrinas. **Pego:** 60% das falhas e 12% dos acertos. Relação −30, confiança −8, 12 meses de alerta e motivo de guerra para o alvo.
 - **Máquina:** as 30 maiores economias, poucas vezes, contra quem já não gostam. Contra o jogador só a partir do mês 24; golpe contra ele vira protesto (estabilidade −8), nunca derruba o governo na hora.
 
+- **Armar rebeldes** (2 meses): só onde já há rebelião; soma 30 à força dela.
+
+## Grupos internos
+`src/politics/groups.ts` (humor e efeitos) e `demands.ts` (parcelas, cobranças, crises); números em `B.GRP_*`, todos valores de jogo. Só o jogador tem grupos.
+- **Militares, empresários e povo**, com humor de 0 a 100 que caminha até 3 pontos por mês para um alvo com parcelas à vista.
+- **Acima de 70 / abaixo de 30:** militares, força +5% / −8%; empresários, impostos +4% / −6%; povo, estabilidade +4 / −6.
+- **Abaixo de 20:** risco mensal de crise (motim, fuga de capitais ou greve geral), no máximo uma por ano.
+- **Cobranças** (`ASKS`): a primeira no mês 9, depois a cada 10 a 15 meses, sempre algo que ainda falta. Prometer dá +5; cumprir, +22 e 3 de influência; quebrar, −28 e estabilidade −3; recusar ou calar, −12.
+- **Agrado:** +14 por influência e dinheiro, uma vez por ano para cada grupo.
+
+## Rebeliões
+`src/politics/rebels.ts`; números em `B.REB_*`. Substituem as revoltas instantâneas e valem para qualquer país que ocupe terra com integração abaixo de 60%.
+- **Força de 0 a 100**, com crescimento explicado: instabilidade e cansaço aumentam; tropas e integração reduzem. Em 100, o lugar se liberta; em 0, acaba.
+- **Respostas**, com 3 meses entre elas: negociar (−35, custa influência e dinheiro), reprimir (−50, custa estabilidade, ameaça e o humor do povo) ou dar autonomia (o país vira associado; a província volta à origem).
+- **Em casa:** só para o jogador, depois de uma greve geral com estabilidade abaixo de 45. Se vencer, o governo cai, mas a partida continua.
+
 ## Conquistas e desafios
-`src/core/feats.ts` (condições) e `src/ui/feats.tsx` (guardadas no aparelho, valem para todas as partidas). São 26: primeiras marcas, proezas e desafios, alguns de um país só, mostrados na ficha dele antes de começar. "Sem declarar guerra" só vale em partidas criadas da 1.3.0 em diante, porque depende da contagem `did`.
+`src/core/feats.ts` (condições) e `src/ui/feats.tsx` (guardadas no aparelho, valem para todas as partidas). São 29: primeiras marcas, proezas e desafios, alguns de um país só, mostrados na ficha dele antes de começar. "Sem declarar guerra" só vale em partidas criadas da 1.3.0 em diante, porque depende da contagem `did`.
 
 ## Foco nacional
 Um objetivo por vez, só do jogador (`src/politics/focus.ts`): oito metas, de 12 a 36 meses, contadas desde a escolha. Cumprir paga uma vez (receita, influência ou estabilidade); falhar ou abandonar não custa. Há 3 meses entre focos e 24 para repetir o mesmo. Medido com robôs: Estados Unidos pela economia vencem em média no mês 86 com focos e 85 sem (3 sementes); o foco orienta, não acelera a vitória.
@@ -121,7 +137,7 @@ Esperar anos, juntar dinheiro e comprar o mundo não pode ser estratégia. Por i
 Relação de -100 a 100 com fatores visíveis. Tratados: comércio, não agressão, aliança. Com 50 de influência e boa relação, um país vira país associado, que depois pode ser integrado sem guerra. Sanções, ajuda e quebra de tratado têm custo. Toda proposta mostra antes se seria aceita e por quê.
 
 ## Estabilidade
-Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, reduz receita e abre caminho a revoltas. Dilemas internos aparecem de tempos em tempos.
+Depende de gasto social, crescimento, guerras, ocupação e escassez. Baixa, reduz receita e abre caminho a rebeliões. Dilemas internos aparecem de tempos em tempos.
 
 ## IA
 Cinco perfis: expansionista, equilibrado, econômico, diplomático, defensivo. Eles avaliam força relativa, relação, motivo e risco; o sorteio só desempata ou atrasa.
@@ -161,6 +177,8 @@ O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do códi
 | Preparo das tropas | `budget.mil` | prontidão |
 | Contas em crise | `insolv` | insolvência, austeridade |
 | Ultimato | `Ult`, `ults` | crise (já é a crise mundial) |
+| Rebelião | `rebels` | insurgência, insurreição |
+| Humor, Cobrança, Promessa | `mood`, `ASKS`, `vow` | lealdade, demanda, facção |
 | Doutrina | `doct` | ideia nacional, árvore |
 | Descobrir intenções | `intel` | inteligência, reconhecimento |
 | Conquista | `feats` | troféu (e território tomado é "ganho" ou "anexação") |

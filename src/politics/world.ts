@@ -52,8 +52,10 @@ export function worldStep(g: Game) {
   if (s.month >= 12 && (s.month - 12) % GOV_MONTHS === 0) ask(g, 'governo');
   // golpe contra o jogador: só depois de avisos e com estabilidade muito baixa
   const me = s.c[p];
-  if (me.stab < 15 && rand(s) < 0.12) { me.stab += 22; me.treasury -= Math.max(0, me.treasury) * 0.25; me.pi *= 0.5; me.trust = Math.max(0, me.trust - 15); for (const q of ['arm', 'air', 'bat', 'nav'] as const) me.army[q] *= 0.88; delete s.gov; event(g, 'politica', [p], `Golpe ${em(p)}: o governo caiu, com perda de tesouro, influência e tropas`, 100); }
+  if (me.stab < 15 && rand(s) < 0.12) topple(g, `Golpe ${em(p)}: o governo caiu, com perda de tesouro, influência e tropas`);
 }
+/** O governo do jogador cai: perde recursos e recomeça mais calmo. */
+export function topple(g: Game, txt: string) { const s = g.s, p = s.player, me = s.c[p]; me.stab = Math.min(100, me.stab + 22); me.treasury -= Math.max(0, me.treasury) * 0.25; me.pi *= 0.5; me.trust = Math.max(0, me.trust - 15); for (const q of ['arm', 'air', 'bat', 'nav'] as const) me.army[q] *= 0.88; delete s.gov; event(g, 'politica', [p], txt, 100); }
 /** Situações que liberam uma decisão. */
 export function fits(g: Game, when: (typeof DILEMMAS)[number]['when'], rev: number): boolean {
   const p = g.s.player, x = g.s.c[p], war = warsOf(g, p).length > 0;

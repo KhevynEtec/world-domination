@@ -6,6 +6,7 @@ import { DILEMMAS } from '../ai/dilemmas';
 import { NATION } from '../core/nations';
 import { FOCUS } from '../politics/focus';
 import { DOCTRINE } from '../politics/doctrines';
+import { ASKS } from '../politics/demands';
 import { SPY } from '../politics/spies';
 import { B } from '../core/balance';
 import { C, IDS, T, TERRITORIES, BASE_REL } from '../core/world';
@@ -42,7 +43,9 @@ export function validate(x: unknown): GameState {
   for (const k of ['intel', 'proof', 'did'] as const) if (s[k] && !(obj(s[k]) && Object.values(s[k]!).every(Number.isFinite))) delete s[k];
   if (s.spies) s.spies = Array.isArray(s.spies) ? s.spies.filter((x) => C[x?.a] && C[x.b] && !!SPY[x.k] && Number.isFinite(x.end)) : [];
   for (const id of IDS) { const c = s.c[id]; if (c.doct) { const l = Array.isArray(c.doct) ? [...new Set(c.doct)].filter((d) => DOCTRINE[d]) : []; c.doct = l.filter((d, i) => !l.slice(0, i).includes(DOCTRINE[d].vs)).slice(0, B.DOCT_AT.length); } }
-  if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]);
+  if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => (o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]) && (o.t !== 'ask' || !!ASKS[o.d ?? -1]));
+  if (s.grp) { const x = s.grp; if (!obj(x) || !obj(x.mood) || !(['mil', 'emp', 'povo'] as const).every((k) => Number.isFinite(x.mood[k])) || !Number.isFinite(x.next)) delete s.grp; else { if (x.vow && !(ASKS[x.vow.d] && Number.isFinite(x.vow.until) && Number.isFinite(x.vow.n) && Number.isFinite(x.vow.got))) delete x.vow; if (x.court && !obj(x.court)) delete x.court; } }
+  if (s.rebels) s.rebels = Array.isArray(s.rebels) ? s.rebels.filter((x) => (C[x?.t] || PROV[x?.t]) && C[x.c] && Number.isFinite(x.v) && Number.isFinite(x.start)) : [];
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
   if (bad) throw new Error('Partida danificada');

@@ -24,6 +24,10 @@ export const B = {
   DOCT_AT: [6, 36, 84], DOCT_PI: 10,
   // espionagem: meses de uma operação, validade do que se descobriu e do motivo, espera depois de ser pego, primeiro mês da IA contra o jogador
   SPY_MONTHS: 2, INTEL: 12, PROOF: 18, SPY_WAIT: 12, SPY_FROM: 24,
+  // grupos internos: apoio, irritação e limite da crise; primeira cobrança e intervalo; recusa, promessa cumprida e quebrada; agrado
+  GRP_GLAD: 70, GRP_MAD: 30, GRP_CRISIS: 20, GRP_FIRST: 9, GRP_GAP: 10, GRP_NO: 12, GRP_KEPT: 22, GRP_BROKE: 28, GRP_COURT: 14, GRP_PI: 5,
+  // rebeliões: integração que as impede, custo de negociar, quanto cada resposta reduz
+  REB_SAFE: 60, REB_PI: 4, REB_TALK: 35, REB_FORCE: 50,
   // pressão sobre quem fica parado (nunca antes de PRESS_FROM)
   PRESS_FROM: 24, PRESS_GAP: 30, PRESS_HOARD: 8, PRESS_CASH: 0.3, PRESS_FORCE: 1.3, POACH: 0.06, POACH_SAFE: 15,
   PRIDE: 6, PRIDE_MONTHS: 48, // estabilidade ao fundar uma nação

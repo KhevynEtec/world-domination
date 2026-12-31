@@ -12,6 +12,7 @@ export interface MapModel {
   prov: Record<string, { of: string; name: string; at: [number, number] }>; provSel: string | null; // províncias dos países grandes
   fast?: boolean; // reprise: conquistas animadas em ritmo curto
   tense: { a: string; b: string; sa: string[]; sb: string[]; mine: boolean }[]; // ultimatos em curso
+  rebels: { at: [number, number]; v: number; mine: boolean }[]; // rebeliões: força de 0 a 1
   wars: MapWar[]; selected: string | null; weight: Record<string, number>;
 }
 export const COLORS = { self: '#E0A21B', client: '#C98F2C', ally: '#1FA6A0', enemy: '#F2553D', neutral: '#8A95A0', sel: '#F4EFE4' };

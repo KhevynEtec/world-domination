@@ -20,6 +20,7 @@ import { ProvinceList, ProvinceNote } from './provinces';
 import { WarCard } from './war';
 import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
 import { DoctrineNote } from './doctrines';
+import { RebelNote } from './groups';
 import { Dare } from './feats';
 import { SpyPick } from './spies';
 import { canSend, opsOf } from '../politics/spies';
@@ -73,7 +74,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
   const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useState<'act' | 'info'>('act'), [solo, setSolo] = useState<CountryId[]>([]), [hard, setHard] = useState(false);
   const c = g.s.c[id];
   if (!c.alive) { const own = g.s.t[id]?.owner; return <p>{name(id)} perdeu a independência{own ? `. O território é controlado por ${name(own)}.` : '.'}</p>; }
-  if (id === p) return <><ProvinceNote id={id} /><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<DoctrineNote id={id} /><button className="hint" onClick={() => store.open('doct')}><Icon n="fork" s={18} /><span>Doutrinas do seu país</span></button><Profile id={id} g={g} /><h3>Por que a estabilidade caminha para {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}</h3><p>Conquistas assustam o mundo. A ameaça cai sozinha com a paz.</p><CoalitionNote r={risk(g, p)} /></>}</>;
+  if (id === p) return <><ProvinceNote id={id} /><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<DoctrineNote id={id} /><button className="hint" onClick={() => store.open('doct')}><Icon n="fork" s={18} /><span>Doutrinas do seu país</span></button><button className="hint" onClick={() => store.open('grp')}><Icon n="people" s={18} /><span>Governo e povo: o que cada grupo pensa</span></button><Profile id={id} g={g} /><h3>Por que a estabilidade caminha para {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}</h3><p>Conquistas assustam o mundo. A ameaça cai sozinha com a paz.</p><CoalitionNote r={risk(g, p)} /></>}</>;
   const r = Math.round(rel(g, p, id)), i = D.infl(g, p, id), dep = dependence(g, id, p), war = atWar(g, p, id), acts: Action[] = [], toggle = (k: string) => setOpen(open === k ? null : k);
   const rivals = Object.keys(g.s.infl).filter((k) => k.endsWith('>' + id) && !k.startsWith(p)).map((k) => [k.slice(0, 3), g.s.infl[k]] as const).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const treatyAct = (t: 'trade' | 'nap' | 'ally', title: string, info: string) => {
@@ -106,7 +107,7 @@ export function CountryPanel({ id }: { id: CountryId }) {
     {cur && !fight && <div className="actbody pick">{cur.id === 'war' && !ult && !cur.err && <div className="seg" role="group" aria-label="Como agir"><button aria-pressed={!hard} onClick={() => setHard(false)}>Ultimato</button><button aria-pressed={hard} onClick={() => setHard(true)}>Guerra direta</button></div>}{cur.id === 'war' && !ult && !cur.err && !hard ? <UltPick id={id} /> : <ActionBody a={cur} />}{cur.id === 'war' && <><b>O que há para ganhar</b><DepRow id={id} /></>}</div>}
     {c.patron && c.patron !== p && <p className="note">{c.bond === 'vassal' ? 'Vassalo' : 'País associado'} de {name(c.patron)}. Supere a influência dele em 10 para trazê-lo ao seu lado.</p>}
     {c.patron === p && <p className="note">{c.bond === 'vassal' ? 'Seu vassalo: paga 12% da receita.' : 'Seu país associado: soma votos e receita.'}</p>}
-    <NationHint id={id} />
+    <RebelNote id={id} /><NationHint id={id} />
     <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'act'} onClick={() => setTab('act')}>Mais ações</button><button role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>Sobre o país</button></div>
     {tab === 'act' ? <ul className="acts">{fight && <li><p>Em guerra, só espiões agem. A paz abre as outras ações.</p></li>}{acts.filter((a) => !QUICK.some((q) => q[0] === a.id)).map((a) => <ActionRow key={a.id} a={a} open={open === a.id} toggle={() => toggle(a.id)} />)}</ul> : <>
       <Profile id={id} g={g} /><DoctrineNote id={id} /><h3>Riquezas naturais</h3><DepRow id={id} /><h3>Por que a relação é {sgn(r)}</h3><Factors f={D.relationFactors(g, p, id)} />

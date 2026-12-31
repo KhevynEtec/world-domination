@@ -8,6 +8,7 @@ import { C } from '../core/world';
 import { depBonus, extraction } from './resources';
 import { crisisDrag, govOf } from '../politics/world';
 import { commerce, has } from '../politics/doctrines';
+import { trust } from '../politics/groups';
 import { armyCap, armyValue } from '../military/power';
 
 // ---------- recursos ----------
@@ -69,7 +70,7 @@ export function sanctionWeight(g: Game, c: CountryId): number { // 0..1: parte d
 const taxOf = (g: Game, c: CountryId) => {
   const s = g.s.c[c], st = s.stab;
   return (B.BASE + B.TAX * g.d.e[c] * (0.5 + (0.6 * st) / 100)) * (st < 20 ? 0.75 : st < 40 ? 0.9 : st >= 70 ? 1.05 : 1)
-    * (has(g, c, 'industria') ? 1.04 : 1) * (1 - 0.06 * deficit(g, c, 0)) * (1 - 0.25 * sanctionWeight(g, c)) * (1 - warDamage(g, c));
+    * (has(g, c, 'industria') ? 1.04 : 1) * trust(g, c) * (1 - 0.06 * deficit(g, c, 0)) * (1 - 0.25 * sanctionWeight(g, c)) * (1 - warDamage(g, c));
 };
 /** Parte da economia parada por ocupação inimiga em andamento. */
 export function warDamage(g: Game, c: CountryId) {

@@ -21,7 +21,7 @@ import { type Prefs, prefs, savePrefs } from './prefs';
 
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
-export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | 'doct' | 'feats' | null;
+export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | 'doct' | 'grp' | 'feats' | null;
 export interface UI { medal: string | null; phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null; run: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
@@ -139,7 +139,7 @@ export const MONTH_MS = 8000; // um mês em velocidade 1x
 const TAUGHT = 'wd-ensino', taught = () => { try { return !!localStorage.getItem(TAUGHT); } catch { return false; } };
 /** Pede ao mapa que enquadre um país; quem tem o mapa é a tela. */
 const focusMap = (id: CountryId) => setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60);
-export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma', 'bid', 'side']);
+export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma', 'bid', 'side', 'ask']);
 /** Avanço do jogador em cada guerra: positivo quando ele ocupa. */
 const few = (ids: string[]) => PROV[ids[0]].name + (ids.length > 1 ? ` e mais ${ids.length - 1}` : '');
 const ground = (g: Game) => new Map(warsOf(g, g.s.player).map((w) => [w.id, heldOf(g, w)]));

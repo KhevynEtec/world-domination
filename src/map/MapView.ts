@@ -72,7 +72,7 @@ export class MapView {
   /** Um quadro só quando há motivo: movimento e animação andam a toda, efeitos de guerra andam devagar, e mapa parado não gasta nada. */
   private tick = (t: number) => {
     this.raf = 0; if (this.asleep || !this.game || document.hidden) return;
-    const now = performance.now(), m = this.model, lively = now - this.settle < 400, full = this.dirty || lively || this.jobs.length > 0 || (!!m?.selected && this.pulse < 1 && !still.matches), idle = !still.matches && (!!m?.wars.length || !!m?.tense.length || this.puffs.length > 0), dt = t - this.drawn;
+    const now = performance.now(), m = this.model, lively = now - this.settle < 400, full = this.dirty || lively || this.jobs.length > 0 || (!!m?.selected && this.pulse < 1 && !still.matches), idle = !still.matches && (!!m?.wars.length || !!m?.tense.length || !!m?.rebels.some((r) => r.mine) || this.puffs.length > 0), dt = t - this.drawn;
     if (!full && !idle && this.calm) return; // o último quadro já mostra tudo
     if (full || !idle || dt >= 1000 / quality.tier.fx - 4) {
       const c = this.stats.count; this.drawn = t; this.game.step(t, Math.min(dt, 100)); this.frames++; this.calm = !full;
@@ -165,6 +165,7 @@ export class MapView {
       if (w.active && anim && w.intensity > 0) for (const p of an) if (Math.random() < dt * 0.0016) this.puffs.push({ x: p[0] + (Math.random() - 0.5) * (26 * d / k), y: p[1] + (Math.random() - 0.5) * (18 * d / k), t: 0, r: (3 + Math.random() * 5) * Math.min(1, 0.35 + this.cam.z * 0.6) });
     }
     for (const u of m.tense) this.tension(g, m, u, P, t, d);
+    for (const r of m.rebels) this.revolt(g, r, P(r.at), t, d);
     this.puffs = this.puffs.filter((p) => (p.t += dt / 1700) < 1).slice(-70);
     for (const p of this.puffs) { const q = P([p.x, p.y]), a = 1 - p.t; if (p.t < 0.14) { g.fillStyle(0xffd9a0, 0.85 * (1 - p.t / 0.14)); g.fillCircle(q[0], q[1], p.r * d * 0.9); } g.fillStyle(0x20242b, 0.42 * a); g.fillCircle(q[0], q[1] - p.t * 12 * d, p.r * d * (0.7 + p.t * 1.7)); g.fillStyle(0x8b8f96, 0.22 * a); g.fillCircle(q[0] - p.r * d * 0.3, q[1] - p.t * 14 * d - p.r * d * 0.3, p.r * d * (0.4 + p.t * 1.2)); }
     if (m.selected && this.pulse < 1 && anim && this.geo.main[m.selected]) { this.pulse += dt / 700; const b = this.geo.main[m.selected], q = P([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]); g.lineStyle(2 * d, 0xffffff, 0.7 * (1 - this.pulse)); g.strokeCircle(q[0], q[1], (10 + 46 * this.pulse) * d); }
@@ -177,6 +178,13 @@ export class MapView {
     for (const x of u.sa) if (m.cap[x]) dash(P(m.cap[x]), a, 0xd8432a, 1.6); for (const x of u.sb) if (m.cap[x]) dash(P(m.cap[x]), b, 0xcfe3ea, 1.4);
     if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 20 * d) return; const z = (t * 0.6) % 1; g.fillStyle(0x3a1a12, al); g.fillCircle(mid[0], mid[1], 7 * d); g.lineStyle(1.8 * d, 0xffb347, al); g.strokeCircle(mid[0], mid[1], 7 * d); if (t) { g.lineStyle(1.6 * d, 0xffb347, al * (1 - z)); g.strokeCircle(mid[0], mid[1], (7 + 13 * z) * d); }
     g.fillStyle(0xffe9c2, al); g.fillRect(mid[0] - 1.1 * d, mid[1] - 4.2 * d, 2.2 * d, 5 * d); g.fillRect(mid[0] - 1.1 * d, mid[1] + 2 * d, 2.2 * d, 2.2 * d);
+  }
+  /** Rebelião: bandeira vermelha num disco, com o arco que se fecha conforme a força. A do jogador pulsa. */
+  private revolt(g: Phaser.GameObjects.Graphics, r: MapModel['rebels'][number], q: number[], t: number, d: number) {
+    const R = (r.mine ? 11 : 7.5) * d, al = r.mine ? 1 : 0.8, [x, y] = q; if (x < -R || y < -R || x > this.game.canvas.width + R || y > this.game.canvas.height + R) return;
+    if (r.mine && t) { const z = (t * 0.7) % 1; g.lineStyle(1.8 * d, 0xe0452c, 1 - z); g.strokeCircle(x, y, R + 13 * z * d); }
+    g.fillStyle(0x2a1410, 0.92 * al); g.fillCircle(x, y, R); g.lineStyle(2.4 * d, 0x6b3a30, al); g.strokeCircle(x, y, R); g.lineStyle(2.6 * d, 0xff7a4d, al); g.beginPath(); g.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.03, r.v)); g.strokePath();
+    const u = R / 11, w = t && r.mine ? Math.sin(t * 5) * 0.8 : 0; g.fillStyle(0xffe9c2, al); g.fillRect(x - 4.4 * u, y - 6 * u, 1.5 * u, 12 * u); g.fillStyle(0xff5a36, al); g.fillPoints([{ x: x - 2.9 * u, y: y - 6 * u }, { x: x + 5.4 * u, y: y + (w - 3.4) * u }, { x: x - 2.9 * u, y: y - 0.4 * u }], true);
   }
   /** Rota pontilhada da capital até a frente, com avião percorrendo o arco. */
   private route(g: Phaser.GameObjects.Graphics, m: MapModel, from: string, an: [number, number][], w: MapWar, P: (p: number[]) => number[], t: number, d: number) {

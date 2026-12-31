@@ -1,5 +1,6 @@
 // Conquistas e desafios: metas que ficam guardadas no aparelho, de uma partida para outra. Aqui só as condições; quem guarda é a interface.
 import { doctsOf } from '../politics/doctrines';
+import { tier } from '../politics/groups';
 import { slots } from '../economy/economy';
 import { dominion, realm } from './dominion';
 import type { Game } from './game';
@@ -29,6 +30,9 @@ export const FEATS: Feat[] = [
   { id: 'davi', kind: 'proeza', name: 'Davi e Golias', desc: 'Vença uma guerra contra um país com o triplo da sua economia', ...many((g) => did(g, 'david'), 1) },
   { id: 'rede', kind: 'proeza', name: 'Rede de espiões', desc: 'Complete 8 operações de espionagem na mesma partida', ...many((g) => did(g, 'spy'), 8) },
   { id: 'fantoche', kind: 'proeza', name: 'Mão invisível', desc: 'Derrube um governo com um golpe apoiado por você', ...many((g) => did(g, 'coup'), 1) },
+  { id: 'promessa', kind: 'proeza', name: 'Palavra de governo', desc: 'Cumpra 4 promessas aos grupos internos na mesma partida', ...many((g) => did(g, 'kept'), 4) },
+  { id: 'unidos', kind: 'proeza', name: 'País unido', desc: 'Tenha o apoio dos três grupos internos ao mesmo tempo', ...many((g) => (['mil', 'emp', 'povo'] as const).filter((k) => tier(g, g.s.player, k) > 0).length, 3) },
+  { id: 'dialogo', kind: 'proeza', name: 'Sem levantar a voz', desc: 'Acabe com uma rebelião negociando', ...many((g) => did(g, 'talk'), 1) },
   { id: 'doutrina', kind: 'proeza', name: 'País com rumo', desc: 'Complete as três doutrinas', ...many((g) => doctsOf(g, g.s.player).length, 3) },
   { id: 'nacao', kind: 'proeza', name: 'Nasce uma nação', desc: 'Funde uma nação reunindo territórios', ok: (g) => !!me(g).nation },
   { id: 'dez', kind: 'proeza', name: 'Entrou no clube', desc: 'Chegue às 10 maiores economias começando abaixo da 25ª', ok: (g) => g.s.month > 0 && rank0(g, g.s.player) > 25 && g.d.rank.indexOf(g.s.player) < 10 && me(g).alive },

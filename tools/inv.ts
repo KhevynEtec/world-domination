@@ -10,6 +10,8 @@ import { answerOffer } from '../src/ai/ai';
 import { answerDilemma } from '../src/politics/internal';
 import { DOCTRINE, DOCTRINES, adopt } from '../src/politics/doctrines';
 import { SPIES, sendSpy } from '../src/politics/spies';
+import { ASKS, answerAsk, court } from '../src/politics/demands';
+import { calm, rebels, rebelsOf } from '../src/politics/rebels';
 import { FEATS, reached } from '../src/core/feats';
 export const bad = new Map<string, { n: number; ex: string }>();
 export function check(g: Game, tag: string) {
@@ -35,6 +37,8 @@ export function check(g: Game, tag: string) {
   for (const id of IDS) { const l = s.c[id].doct ?? []; if (l.length > 3 || new Set(l).size !== l.length || l.some((x) => l.includes(DOCTRINE[x].vs))) hit('doutrinas opostas ou demais', id + l); }
   for (const x of s.spies ?? []) if (x.end <= s.month || !s.c[x.a].alive || !s.c[x.b].alive) hit('espião esquecido', x.a + x.b);
   if (reached(g).some((x) => !FEATS.some((f) => f.id === x))) hit('conquista desconhecida', ''); for (const f of FEATS) if (f.pct && !(f.pct(g) >= 0 && f.pct(g) <= 1)) hit('conquista fora de 0..1', f.id);
+  if ((s.rebels ?? []).length !== rebels(g).length) hit('rebelião sem sentido', JSON.stringify(s.rebels)); for (const x of s.rebels ?? []) if (x.v < 0 || x.v > 100) hit('rebelião fora de 0..100', x.t + x.v);
+  if (new Set((s.rebels ?? []).map((x) => x.t)).size !== (s.rebels ?? []).length) hit('rebelião repetida', ''); if (s.grp) { for (const v of Object.values(s.grp.mood)) if (v < 0 || v > 100) hit('humor fora de 0..100', '' + v); if (s.grp.vow && !ASKS[s.grp.vow.d]) hit('promessa desconhecida', ''); }
   const lead = new Set<string>();
   for (const w of s.wars) { const A = [w.att, ...w.attAllies], B = [w.def, ...w.defAllies]; for (const x of [...A, ...B]) { if (!s.c[x].alive) hit('morto em guerra', x); if (!w.orders[x]) hit('guerra sem ordem', x); }
     if (new Set([...A, ...B]).size !== A.length + B.length) hit('país repetido na guerra', [...A, '|', ...B].join()); const k = [w.att, w.def].sort().join(); if (lead.has(k)) hit('guerra duplicada', k); lead.add(k);
@@ -49,7 +53,7 @@ export function check(g: Game, tag: string) {
 export function player(g: Game, r: () => number, war: number) {
   const p = g.s.player, S = g.s, act = (f: () => any) => { const e = f(); g.d = derive(g.s); return e; }; if (!S.c[p].alive) return;
   const pick = () => g.d.alive[Math.floor(r() * g.d.alive.length)];
-  for (const o of [...S.offers]) if (r() < 0.6) act(() => { if (o.t === 'dilemma') { answerDilemma(g, o.d!, r() < 0.5 ? 0 : 1); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'call') { W.joinWar(g, p, o.war!, r() < 0.7); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'side') U.answerSide(g, o, r() < 0.4 ? 'a' : r() < 0.7 ? 'b' : null); else if (o.t === 'bid') answerBid(g, o, r() < 0.5); else answerOffer(g, o, r() < 0.8); });
+  for (const o of [...S.offers]) if (r() < 0.6) act(() => { if (o.t === 'dilemma') { answerDilemma(g, o.d!, r() < 0.5 ? 0 : 1); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'call') { W.joinWar(g, p, o.war!, r() < 0.7); S.offers = S.offers.filter((z) => z.id !== o.id); } else if (o.t === 'ask') answerAsk(g, o, r() < 0.6); else if (o.t === 'side') U.answerSide(g, o, r() < 0.4 ? 'a' : r() < 0.7 ? 'b' : null); else if (o.t === 'bid') answerBid(g, o, r() < 0.5); else answerOffer(g, o, r() < 0.8); });
   for (const q of ['arm', 'air', 'bat', 'nav'] as const) { const n = maxBuy(g, p, q); if (n && r() < 0.7) act(() => buy(g, p, q, Math.ceil(n / 3))); }
   for (let i = 0; i < 12; i++) { const x = pick(); if (x === p || atWar(g, p, x)) continue; const k = r();
     act(() => k < .2 ? D.propose(g, 'trade', p, x) : k < .3 ? D.propose(g, 'nap', p, x) : k < .45 ? D.propose(g, 'ally', p, x) : k < .7 ? D.influence(g, p, x) : k < .8 ? invest(g, p, x) : k < .85 ? D.sanction(g, p, x) : k < .9 ? D.liftSanction(g, p, x) : D.gift(g, p, x)); }
@@ -57,7 +61,8 @@ export function player(g: Game, r: () => number, war: number) {
   for (const w of warsOf(g, p)) { if (!S.wars.includes(w)) continue; if (w.att === p || w.def === p) { for (const t of (['annex', 'cede', 'liberate', 'vassal', 'reparation', 'white'] as const)) if (r() < 0.5 && !act(() => W.proposePeace(g, w, p, t))) break; if (S.wars.includes(w) && r() < 0.02 && (sideOf(w, p) === 'a' ? w.bar : -w.bar) < -15) act(() => W.surrender(g, w, p)); } else if (r() < 0.05) act(() => W.leaveWar(g, w, p)); }
   for (const u of U.ultsOf(g)) if (u.a === p) { for (const { x } of U.backers(g, u, 'a').slice(0, 2)) act(() => U.askBack(g, u.id, p, x)); if (u.ready) act(() => (r() < 0.6 ? U.strike(g, u) : U.dropUlt(g, u))); } else if (u.b === p) { for (const { x } of U.backers(g, u, 'b').slice(0, 2)) act(() => U.askBack(g, u.id, p, x)); if (r() < 0.15) act(() => U.yieldUlt(g, u)); }
   if (r() < 0.3) for (const x of g.d.adj[p].keys()) if (!U.canUlt(g, p, x)) { const w = (['prov', 'money', 'free', 'vassal'] as const).filter((k) => !U.canWant(g, p, x, k)), k = w[Math.floor(r() * w.length)]; if (k) act(() => U.giveUlt(g, p, x, k, k === 'prov' ? U.wantedProvs(g, p, x)[0] : undefined)); break; }
-  if (r() < 0.3) act(() => adopt(g, p, DOCTRINES[Math.floor(r() * 8)].id)); if (r() < 0.4) { const b = r() < 0.5 ? pick() : [...g.d.adj[p].keys()][0]; if (b) act(() => sendSpy(g, p, b, SPIES[Math.floor(r() * 4)])); }
+  if (r() < 0.2) act(() => court(g, (['mil', 'emp', 'povo'] as const)[Math.floor(r() * 3)])); for (const x of rebelsOf(g, p)) if (r() < 0.4) act(() => calm(g, x.t, (['negociar', 'reprimir', 'autonomia'] as const)[Math.floor(r() * 3)]));
+  if (r() < 0.3) act(() => adopt(g, p, DOCTRINES[Math.floor(r() * 8)].id)); if (r() < 0.4) { const b = r() < 0.5 ? pick() : [...g.d.adj[p].keys()][0]; if (b) act(() => sendSpy(g, p, b, SPIES[Math.floor(r() * SPIES.length)])); }
   if (r() < war) for (const x of g.d.adj[p].keys()) if (!W.canDeclare(g, p, x) && W.forecast(g, p, x).ratio > 1) { act(() => W.declareWith(g, p, x, W.readyAllies(g, p, x))); break; }
 }
 export const mul = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

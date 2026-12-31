@@ -9,6 +9,7 @@ import { tidyProvinces } from '../core/provinces';
 import { C, baseFactors, BASE_REL, N, name, pairIx } from '../core/world';
 import { govOf } from './world';
 import { dread, has } from './doctrines';
+import { tier } from './groups';
 import { power } from '../military/power';
 
 // ---------- relações ----------
@@ -59,6 +60,7 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   if (warsOf(g, c).length === 0) f.push({ n: 'Paz', v: 4 });
   if (govOf(g, c) === 'soc') f.push({ n: 'Governo das pessoas', v: 5 });
   if (has(g, c, 'fortaleza')) f.push({ n: 'País fortaleza', v: 4 }); else if (has(g, c, 'expansao')) f.push({ n: 'Destino expansionista', v: -4 });
+  const pv = tier(g, c, 'povo'); if (pv) f.push({ n: pv > 0 ? 'Povo com o governo' : 'Povo irritado', v: pv > 0 ? 4 : -6 });
   if (s.exh > 1) f.push({ n: 'Cansaço da guerra', v: -Math.round(s.exh * 0.4) });
   const food = deficit(g, c, 1); if (food) f.push({ n: 'Falta de alimentos', v: -4 * food });
   const pol = pollution(g, c); if (pol) f.push({ n: 'Impacto da exploração', v: -pol });

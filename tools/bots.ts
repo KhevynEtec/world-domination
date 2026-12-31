@@ -13,7 +13,16 @@ import { answerBid } from '../src/ai/pressure';
 import { power } from '../src/military/power';
 import { adopt, canAdopt } from '../src/politics/doctrines';
 import { canSpy, sendSpy, spyOdds } from '../src/politics/spies';
+import { ASKS, answerAsk, canCourt, court } from '../src/politics/demands';
+import { mood } from '../src/politics/groups';
+import { calm, rebelsOf } from '../src/politics/rebels';
 import type { Doct } from '../src/core/types';
+/** Grupos e rebeliões, como quem lê os avisos: promete o que já ia fazer, agrada quem está à beira da crise. */
+function inside(g: Game) {
+  const p = g.s.player; for (const o of g.s.offers.filter((y) => y.t === 'ask')) answerAsk(g, o, ![0, 2].includes(o.d!) || ASKS[o.d!].ok(g, 0));
+  const k = (['mil', 'emp', 'povo'] as const).filter((y) => mood(g, y) < 32).sort((a, b) => mood(g, a) - mood(g, b))[0]; if (k && !canCourt(g, k)) court(g, k);
+  for (const r of rebelsOf(g, p)) if (r.v > 30 && calm(g, r.t, 'negociar')) { if (r.v > 55) calm(g, r.t, 'reprimir'); }
+}
 export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'ult' | 'farm';
 /** Responde a um ultimato como gente: busca apoio e só entrega o que é pequeno diante de força muito maior. */
 function replyUlt(g: Game) {
@@ -26,7 +35,7 @@ function extras(g: Game, war: boolean, l: Doct[]) {
   if (war && g.s.c[p].pi > 20 && g.s.c[p].threat < 24) { const t = [...g.d.adj[p].keys()].filter((b) => g.s.c[b]?.alive && !canSpy(g, p, b, 'motivo') && spyOdds(g, p, b, 'motivo').p > 45 && forecast(g, p, b).ratio > 1.5).sort((a, b) => g.d.e[b] - g.d.e[a])[0]; if (t) sendSpy(g, p, t, 'motivo'); }
 }
 const ROAD: [Doct[], Doct[], Doct[]] = [['expansao', 'terra', 'industria', 'mar'], ['comercio', 'dialogo', 'mar', 'fortaleza'], ['dialogo', 'comercio', 'fortaleza', 'mar']];
-function common(g: Game) { replyUlt(g);
+function common(g: Game) { replyUlt(g); inside(g);
   if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
   for (const o of [...g.s.offers]) { if (o.t === 'dilemma') answerDilemma(g, o.d!, pickOpt(g, o.d!)); if (o.t === 'bid') { answerBid(g, o, x.treasury > (o.n ?? 0) * 1.5); continue; } g.s.offers = g.s.offers.filter((y) => y !== o); }

@@ -10,6 +10,7 @@ export function Flag({ id, w = 32 }: { id: string; w?: number }) {
   return <span className="flag" aria-hidden="true" style={{ width: w, height: h, backgroundSize: `${w * 16}px ${h * ROWS}px`, backgroundPosition: i === undefined ? '9999px 0' : `${-(i % 16) * w}px ${-Math.floor(i / 16) * h}px` }} />;
 }
 const P: Record<string, string> = {
+  people: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.5a3 3 0 010 5.5M17.5 14c2.2.7 3.5 2.3 3.5 5', fist: 'M6 21V4M6 5c4-2.5 7 2.5 12 0v8c-5 2.5-8-2.5-12 0',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', medal: 'M12 14a5 5 0 100-10 5 5 0 000 10zM9 13l-2 8 5-3 5 3-2-8', fork: 'M12 21v-7M12 14L5 7M12 14l7-7M5 12V7h5M14 7h5v5',
   eco: 'M4 19h16M6 16l4-5 3 3 5-8M18 6v4M18 6h-4', mil: 'M3 15h15l3-3v-2H9l-2-3H4zM6 19a2 2 0 100-4 2 2 0 000 4zM12 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4M9 7h9', dip: 'M3 12l4-5 5 2 5-2 4 5-4 4-3 2-3-2-4-1zM12 9l-3 4 2 1 3-2 3 4', hist: 'M12 7v5l3 2M4 12a8 8 0 108-8 8 8 0 00-7 4M4 4v4h4',
   res: 'M12 3l7 6-7 12L5 9zM5 9h14M9 9l3 12 3-12M9 9l3-6 3 6',

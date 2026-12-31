@@ -34,6 +34,9 @@ Ver `PERFORMANCE.md`. Regra de ouro: quem muda `patron` ou cria e apaga `invest`
 ## Doutrinas, espiões e conquistas
 Campos opcionais: `c[id].doct`, `spies`, `intel` e `proof` ('A>B' até o mês N), `did` (contagem do jogador, por `tally()`). `politics/doctrines.ts` só importa `core`, porque economia e força o consultam o tempo todo: efeito novo entra ali como função (`assault`, `commerce`, `dread`) ou com `has()`. `doctrineStep` e `spyStep` rodam depois da IA. Conquistas não ficam na partida: a loja chama `earn()` após cada ação e cada mês, e grava em `worlddom:conquistas`.
 
+## Grupos e rebeliões
+`s.grp` (humor, promessa, esperas) nasce no primeiro mês, inclusive em partidas antigas; `s.rebels` some quando fica vazio. `groups.ts` só importa `core`, pelo mesmo motivo das doutrinas. `ASKS` só cresce no fim: a posição fica salva. Leia rebeliões por `rebels(g)`, que ignora as que perderam o sentido no meio do mês; `tidyRebels` limpa no fim. O mapa recebe `rebels` já com posição.
+
 ## Som
 `src/ui/sound.ts` ouve a store, compara o antes e o depois e toca. Web Audio com ganho próprio, porque o iPhone ignora o volume de `<audio>`. Faixas em `public/data/audio`, baixadas só quando vão tocar; os efeitos são um arquivo só, com posições em `src/data/efeitos.json`.
 
