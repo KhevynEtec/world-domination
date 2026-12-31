@@ -8,6 +8,7 @@ import type { CountryId, Factor, OfferType, Profile, Treaty, TreatyType, Verdict
 import { tidyProvinces } from '../core/provinces';
 import { C, baseFactors, BASE_REL, N, name, pairIx } from '../core/world';
 import { govOf } from './world';
+import { dread, has } from './doctrines';
 import { power } from '../military/power';
 
 // ---------- relações ----------
@@ -57,6 +58,7 @@ export function stabilityFactors(g: Game, c: CountryId): Factor[] {
   f.push({ n: 'Crescimento', v: Math.round(clamp((s.growth - 2) * 3, -12, 8)) });
   if (warsOf(g, c).length === 0) f.push({ n: 'Paz', v: 4 });
   if (govOf(g, c) === 'soc') f.push({ n: 'Governo das pessoas', v: 5 });
+  if (has(g, c, 'fortaleza')) f.push({ n: 'País fortaleza', v: 4 }); else if (has(g, c, 'expansao')) f.push({ n: 'Destino expansionista', v: -4 });
   if (s.exh > 1) f.push({ n: 'Cansaço da guerra', v: -Math.round(s.exh * 0.4) });
   const food = deficit(g, c, 1); if (food) f.push({ n: 'Falta de alimentos', v: -4 * food });
   const pol = pollution(g, c); if (pol) f.push({ n: 'Impacto da exploração', v: -pol });
@@ -83,7 +85,7 @@ export const infl = (g: Game, a: CountryId, b: CountryId) => g.s.infl[key(a, b)]
 export const votes = (g: Game, c: CountryId) => 1 + Math.round(9 * Math.sqrt(Math.min(1, g.d.gdp[c] / Math.max(1, g.d.gdp[g.d.rank[0]]))));
 export function piIncome(g: Game, c: CountryId) {
   const s = g.s.c[c];
-  return Math.max(1, 3 + Math.log2(1 + g.d.gdp[c] / 50) + ((g.d.gdp[c] * 1000) / Math.max(0.0005, popOf(g, c)) > 40000 ? 1.5 : 0) + s.budget.dip * 1.0 - 0.06 * clientsOf(g, c).length) * (s.stab < 40 ? 0.7 : 1) + (govOf(g, c) === 'dip' ? 1 : 0);
+  return Math.max(1, 3 + Math.log2(1 + g.d.gdp[c] / 50) + ((g.d.gdp[c] * 1000) / Math.max(0.0005, popOf(g, c)) > 40000 ? 1.5 : 0) + s.budget.dip * 1.0 - 0.06 * clientsOf(g, c).length) * (s.stab < 40 ? 0.7 : 1) + (govOf(g, c) === 'dip' ? 1 : 0) + (has(g, c, 'dialogo') ? 1.2 : 0);
 }
 export const inflCost = (g: Game, b: CountryId) => 3 + votes(g, b);
 export function canInfluence(g: Game, a: CountryId, b: CountryId): string | null {
@@ -173,11 +175,11 @@ export function canIntegrate(g: Game, a: CountryId, b: CountryId): string | null
   if (s.treasury < integrateCost(g, b)) return 'Tesouro insuficiente';
   return null;
 }
-export const integrateFear = (g: Game, b: CountryId) => 5 + clamp((g.d.e[b] / g.d.total) * 350, 0, 15);
+export const integrateFear = (g: Game, a: CountryId, b: CountryId) => (5 + clamp((g.d.e[b] / g.d.total) * 350, 0, 15)) * dread(g, a);
 export function integrate(g: Game, a: CountryId, b: CountryId): string | null {
   const e = canIntegrate(g, a, b); if (e) return e;
   g.s.c[a].treasury -= integrateCost(g, b); g.s.c[a].stab -= 6;
-  const big = integrateFear(g, b); absorb(g, a, b, 60); g.s.c[a].integAt = g.s.month;
+  const big = integrateFear(g, a, b); absorb(g, a, b, 60); g.s.c[a].integAt = g.s.month;
   g.s.c[a].threat = Math.min(100, g.s.c[a].threat + big);
   event(g, 'influencia', [a, b], `Integração pacífica ${de(b)} ${ao(a)}`, 70);
   return null;
@@ -213,6 +215,7 @@ export function verdict(g: Game, t: 'trade' | 'nap' | 'ally', from: CountryId, t
   f.push({ n: 'Relação', v: Math.round(r * 0.5) });
   f.push({ n: 'Sua confiança', v: Math.round((g.s.c[from].trust - 50) * 0.2) });
   const i = infl(g, from, to); if (i) f.push({ n: 'Influência', v: Math.round(i * 0.3) });
+  if (has(g, from, 'dialogo')) f.push({ n: 'Voz do mundo', v: 6 }); else if (has(g, from, 'sombra')) f.push({ n: 'Fama de espião', v: -4 });
   f.push({ n: `Perfil ${{ exp: 'expansionista', equ: 'equilibrado', eco: 'econômico', dip: 'diplomático', def: 'defensivo' }[S.profile]}`, v: INTEREST[S.profile][t] ?? 0 });
   const mine = power(g, to), his = power(g, from);
   if (t === 'trade') {

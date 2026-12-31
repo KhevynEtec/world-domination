@@ -16,6 +16,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito (0.4.8): aliados de defesa lutam nas suas guerras, com bandeira na frente e rota no mapa.
 - Províncias, em etapas: (1) feito na 0.5.0: divisas, nomes, capital e área de 9 países grandes, no mapa e na ficha, sem mudar regras; (2) feito na 0.6.0: a guerra conquista província por província, com alvo e queda da capital; (3) feito na 0.7.0: na paz, províncias divididas entre você, aliados e o país derrotado.
 - Feito (0.8.0): cerco, comando de tropas da IA, onda do avanço, trincheiras de perto e escala de domínio com reprise.
+- Feito (1.3.0): doutrinas nacionais, espionagem (com a verdade por trás do blefe) e 26 conquistas guardadas no aparelho.
 - Feito (1.2.0): otimização para aparelhos fracos; plano, metas e medições em `PERFORMANCE.md`.
 - Feito (1.1.0): ultimato antes da guerra, com apoios, blefe, recuo e tomada de partido, para o jogador e a máquina.
 - Feito (1.0.0): tempo corrido com pausa e velocidades, três dificuldades, metas possíveis para países minúsculos, disputa por parceiros, trilha e efeitos, decisões com consequência, crises mundiais, governo, golpes, cinco objetivos por país, 28 países em províncias e jazidas por província.
@@ -30,6 +31,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 | Parado (só avança o mês) | Perde para um rival entre os meses 204 e 263 (Brasil e Ucrânia, 0.4) |
 | Diplomático (1.0) | Brasil e Luxemburgo no mês 120 |
 | Militar (1.0) | Estados Unidos no mês 95; Nigéria e Turquia no 138; Brasil no 107 a 125 ou em nenhuma, conforme a partida; Paraguai, Egito, Peru, Vietnã e Argentina em nenhuma até o mês 200 |
+| Com doutrinas e espiões (1.3, 2 sementes, 150 meses) | Militar: Brasil vence nos meses 91 e 99; Turquia no 106 em 1 de 2; Nigéria em nenhuma. Ultimato: Brasil no 112 em 1 de 2. Em 180 meses a máquina age contra o jogador de 0 a 6 vezes |
 | Ultimato e guerra (1.1) | Brasil vence nos meses 78, 92 e 129 (3 de 3 sementes); só com guerra direta, 1 de 3. Nigéria e Turquia sem vitória até o mês 170 |
 
 Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depende da diplomacia; a vitória militar ou econômica com ele ainda não foi demonstrada.
@@ -42,5 +44,5 @@ Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depend
 ## A seguir
 1. Testar com pessoas em celular real (Safari e Chrome): desempenho, gestos, leitura, som.
 2. Ajustar ritmo e dificuldade com o que elas contarem.
-3. Doutrinas nacionais e, depois, espionagem.
+3. Rebeliões e grupos internos; livro de história da partida; generais; conselho mundial. A Nigéria pela força ainda não vence com robô.
 4. Cenários de época (adiado a pedido).

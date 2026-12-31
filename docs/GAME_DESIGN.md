@@ -59,6 +59,24 @@ Medido com robôs (0.4.6, uma partida por linha): conquistador cuidadoso com o B
 - **Fim:** ceder cumpre a exigência e abre trégua. Recusado, quem exigiu luta (conta como motivo) ou recua (estabilidade −6, confiança −8).
 - **Máquina:** quase todo ataque a um vizinho, jogador incluído, começa por ultimato. Coalizões e revides seguem diretos.
 
+## Doutrinas nacionais
+`src/politics/doctrines.ts`; números em `B.DOCT_*`, todos valores de jogo. Oito doutrinas em quatro pares opostos: terrestre ou naval, expansionista ou fortaleza, industrial ou mercante, Voz do mundo ou Serviço secreto.
+- **Escolha:** uma no mês 6, outra no 36 e a última no 84, por 10 de influência cada. É para sempre e fecha a oposta. Naval pede litoral.
+- **Toda doutrina tem vantagem e preço**, escritos lado a lado antes de escolher e somados nas contas que a tela já mostra (estabilidade, extrato, força).
+- **Máquina:** escolhe pelo perfil do governo, com as mesmas regras. Aparece em Sobre o país.
+
+## Espionagem
+`src/politics/spies.ts`; números em `SPY` e `B.SPY_*`. Um espião por vez, dois com Serviço secreto. Não vale contra aliados nem contra quem segue você.
+- **Descobrir intenções** (1 mês): por 12 meses mostra a verdade de um ultimato (`grit` ou blefe) e se o país tem motivo e força contra você.
+- **Sabotar obras** (2 meses): obras e entregas atrasam 5 meses, metade das peças em estoque some, estabilidade −3.
+- **Achar um motivo** (2 meses): por 18 meses, guerra sem perder estabilidade nem confiança; a ameaça sobe 5.
+- **Apoiar um golpe** (3 meses): só com estabilidade abaixo de 55; tira 14 e, abaixo de 35, o governo cai e o novo é amigo.
+- **Chance** de 10% a 90%, com as parcelas na tela: influência, estabilidade e tamanho do alvo, fronteira, doutrinas. **Pego:** 60% das falhas e 12% dos acertos. Relação −30, confiança −8, 12 meses de alerta e motivo de guerra para o alvo.
+- **Máquina:** as 30 maiores economias, poucas vezes, contra quem já não gostam. Contra o jogador só a partir do mês 24; golpe contra ele vira protesto (estabilidade −8), nunca derruba o governo na hora.
+
+## Conquistas e desafios
+`src/core/feats.ts` (condições) e `src/ui/feats.tsx` (guardadas no aparelho, valem para todas as partidas). São 26: primeiras marcas, proezas e desafios, alguns de um país só, mostrados na ficha dele antes de começar. "Sem declarar guerra" só vale em partidas criadas da 1.3.0 em diante, porque depende da contagem `did`.
+
 ## Foco nacional
 Um objetivo por vez, só do jogador (`src/politics/focus.ts`): oito metas, de 12 a 36 meses, contadas desde a escolha. Cumprir paga uma vez (receita, influência ou estabilidade); falhar ou abandonar não custa. Há 3 meses entre focos e 24 para repetir o mesmo. Medido com robôs: Estados Unidos pela economia vencem em média no mês 86 com focos e 85 sem (3 sementes); o foco orienta, não acelera a vitória.
 
@@ -143,6 +161,9 @@ O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do códi
 | Preparo das tropas | `budget.mil` | prontidão |
 | Contas em crise | `insolv` | insolvência, austeridade |
 | Ultimato | `Ult`, `ults` | crise (já é a crise mundial) |
+| Doutrina | `doct` | ideia nacional, árvore |
+| Descobrir intenções | `intel` | inteligência, reconhecimento |
+| Conquista | `feats` | troféu (e território tomado é "ganho" ou "anexação") |
 | Indenização | `reparation` | reparações |
 | Apoio mundial | `mandate` | mandato |
 | País associado | `assoc` | Estado associado, esfera, órbita |

@@ -5,6 +5,9 @@ import type { GameState } from '../core/types';
 import { DILEMMAS } from '../ai/dilemmas';
 import { NATION } from '../core/nations';
 import { FOCUS } from '../politics/focus';
+import { DOCTRINE } from '../politics/doctrines';
+import { SPY } from '../politics/spies';
+import { B } from '../core/balance';
 import { C, IDS, T, TERRITORIES, BASE_REL } from '../core/world';
 import { PROV, tidyProvinces } from '../core/provinces';
 const K = 'worlddom:'; export const SLOTS = ['1', '2', '3'];
@@ -36,6 +39,9 @@ export function validate(x: unknown): GameState {
   if (s.later && !(Array.isArray(s.later) && s.later.every((x) => typeof x?.k === 'string' && Number.isFinite(x.m)))) delete s.later;
   if (s.ults) s.ults = Array.isArray(s.ults) ? s.ults.filter((u) => C[u?.a] && C[u.b] && Array.isArray(u.sa) && Array.isArray(u.sb) && [...u.sa, ...u.sb].every((c) => C[c]) && ['prov', 'money', 'free', 'vassal'].includes(u.want) && (u.want !== 'prov' || !!PROV[u.prov!]) && Number.isFinite(u.end) && Number.isFinite(u.grit)) : [];
   if (s.missions && !obj(s.missions)) delete s.missions;
+  for (const k of ['intel', 'proof', 'did'] as const) if (s[k] && !(obj(s[k]) && Object.values(s[k]!).every(Number.isFinite))) delete s[k];
+  if (s.spies) s.spies = Array.isArray(s.spies) ? s.spies.filter((x) => C[x?.a] && C[x.b] && !!SPY[x.k] && Number.isFinite(x.end)) : [];
+  for (const id of IDS) { const c = s.c[id]; if (c.doct) { const l = Array.isArray(c.doct) ? [...new Set(c.doct)].filter((d) => DOCTRINE[d]) : []; c.doct = l.filter((d, i) => !l.slice(0, i).includes(DOCTRINE[d].vs)).slice(0, B.DOCT_AT.length); } }
   if (Array.isArray(s.offers)) s.offers = s.offers.filter((o) => o.t !== 'dilemma' || !!DILEMMAS[o.d ?? -1]);
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
   if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;

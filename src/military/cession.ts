@@ -3,6 +3,7 @@ import { type Game, event, motive, refresh } from '../core/game';
 import { B } from '../core/balance';
 import { PROV, moveProvince, provOwner, provShare } from '../core/provinces';
 import { clamp } from '../core/rng';
+import { dread } from '../politics/doctrines';
 import { ao, de, o } from '../core/text';
 import type { CountryId, War } from '../core/types';
 import { heldOf, invaded, names } from './occupation';
@@ -46,7 +47,7 @@ export function cede(g: Game, by: CountryId, foe: CountryId, pals: CountryId[], 
   for (const c in by0) {
     const back = by0[c].filter((x) => PROV[x].of === c), won = by0[c].filter((x) => PROV[x].of !== c), v = won.reduce((a, x) => a + w[x], 0);
     for (const x of by0[c]) moveProvince(s, x, c, calm ? 1 : undefined);
-    if (won.length) { s.c[c].threat = Math.min(100, s.c[c].threat + 4 + clamp((v / total) * 350, 0, 22)); event(g, 'paz', [c, foe], `Ganho ${de(c)} ${calm ? 'por ultimato sobre' : 'na paz com'} ${o(foe)}: ${names(won)}`, 70); }
+    if (won.length) { s.c[c].threat = Math.min(100, s.c[c].threat + (4 + clamp((v / total) * 350, 0, 22)) * dread(g, c)); event(g, 'paz', [c, foe], `Ganho ${de(c)} ${calm ? 'por ultimato sobre' : 'na paz com'} ${o(foe)}: ${names(won)}`, 70); }
     if (back.length) { s.c[c].stab = Math.min(100, s.c[c].stab + 5); event(g, 'paz', [c, foe], `Retorno ${ao(c)}: ${names(back)}`, 70); }
   }
   s.c[foe].exh *= 0.6; motive(g, by, foe, -25, 'Tomou províncias');

@@ -10,6 +10,7 @@ import { limitOf } from '../ai/coalition';
 import { WANT_NAME, answerSide, askBack, askCost, backers, balance, canBack, canUlt, canWant, dropUlt, giveUlt, strike, ultsOf, wantText, wantedProvs, yieldText, yieldUlt, yieldVerdict } from '../military/ultimatum';
 import { canDeclare, justification, outlook } from '../military/war';
 import { Factors, Flag, nf } from './bits';
+import { UltTruth } from './spies';
 import { store, useStore } from './store';
 
 const months = (n: number) => `${n} ${n === 1 ? 'mês' : 'meses'}`, find = (id: number) => ultsOf(store.g).find((x) => x.id === id);
@@ -48,6 +49,7 @@ export function UltCard({ u }: { u: Ult }) {
     <div className="camps"><Side c={u.a} l={u.sa} /><Side c={u.b} l={u.sb} r /></div>
     <div className="scale" role="img" aria-label={`Balança de forças: ${name(u.a)} ${nf(share * 100)}%, ${name(u.b)} ${nf(100 - share * 100)}%`}><i style={{ width: `${share * 100}%` }} /></div>
     <p className="odds"><b>{odds.label}</b> para {me === 'b' || (!me && u.sb.includes(p)) ? 'quem defende' : 'quem exige'} se houver guerra.{y && <> <b className={y.lvl === 3 ? 'good' : y.lvl === 1 ? 'bad' : ''}>{y.t}</b> (estimativa).</>}</p>
+    <UltTruth key={u.id} u={u} />
     {can.length > 0 && (me === 'a' ? u.sa : u.sb).length < B.MAX_ALLIES && <details open={asking} onToggle={(e) => setAsking(e.currentTarget.open)}><summary>Pedir apoio</summary><ul className="rows pal">{can.map(({ x, v }) => { const n = askCost(g, x), poor = g.s.c[p].pi < n; return <li key={x}><span className="who"><Flag id={x} w={24} /><span>{name(x)}<small>{v.score < 0 ? `recusaria, faltam ${-v.score} pontos: ${worst(v.factors)}` : poor ? `exige ${n} de influência` : `aceitaria, gasta ${n} de influência`}</small></span></span>{v.score >= 0 && !poor && <button className="ghost" onClick={() => run(() => askBack(store.g, u.id, p, x), `${name(x)} ficou do seu lado`)}>Pedir<span className="vh"> apoio {ao(x)}</span></button>}</li>; })}</ul></details>}
     {me === 'a' && <div className="choices">{u.ready ? <button className="choice" disabled={!!no} onClick={() => { if (run((q) => strike(store.g, q))) { store.open('mil'); store.flash(p, foe, `Guerra contra ${art(foe)}`); } }}><b>Ir à guerra</b><small>{no ?? `${u.sa.length ? `${u.sa.map(name).join(', ')} ${u.sa.length > 1 ? 'lutam' : 'luta'} com você. ` : ''}Conta como motivo: ameaça +4, sem perda de estabilidade`}</small></button> : null}
       <button className="choice" onClick={() => run((q) => dropUlt(store.g, q), 'Você retirou o ultimato')}><b>{u.ready ? 'Recuar' : 'Retirar o ultimato'}</b><small>estabilidade −6, confiança −8</small></button></div>}

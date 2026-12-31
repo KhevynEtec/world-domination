@@ -37,6 +37,7 @@ export interface CountryState {
   army: Arsenal; queue: Delivery[]; ind: number; budget: Budget;
   exh: number; threat: number; trust: number; pi: number;
   patron: CountryId | null; bond: 'assoc' | 'vassal' | null; bondSince: number;
+  doct?: Doct[]; // doutrinas, na ordem em que foram escolhidas
   growth: number; insolv: number; mandate: number; ecoMonths: number; milMonths: number; e0: number; finds?: number; integAt?: number; pressAt?: number; bidAt?: number; ultAt?: number; sideAt?: number; /* mês do último ultimato dado; da última vez em que pediram ao jogador que escolhesse um lado */ alarm?: number; hitAt?: number; /* mês em que passou a assustar o mundo; fim da última guerra em que foi atacado */ nation?: string; nationAt?: number;
 }
 export type TreatyType = 'trade' | 'nap' | 'ally' | 'truce' | 'reparation';
@@ -64,7 +65,14 @@ export interface Result { win: boolean; path: Path; who: CountryId; m: number }
 export type Diff = 'facil' | 'normal' | 'dificil';
 /** Rumo do governo do jogador, renovado a cada quatro anos. */
 export type Gov = 'eco' | 'soc' | 'def' | 'dip';
+/** Doutrinas nacionais, em pares opostos: terra/mar, expansao/fortaleza, industria/comercio, dialogo/sombra. */
+export type Doct = 'terra' | 'mar' | 'expansao' | 'fortaleza' | 'industria' | 'comercio' | 'dialogo' | 'sombra';
+/** Operações de espionagem: saber a verdade, sabotar obras e fábricas, apoiar um golpe, achar um motivo de guerra. */
+export type SpyKind = 'verdade' | 'sabotar' | 'golpe' | 'motivo';
+export interface Spy { id: number; a: CountryId; b: CountryId; k: SpyKind; end: number }
 export interface GameState {
+  spies?: Spy[]; intel?: Record<string, number>; proof?: Record<string, number>; // operações em curso; 'A>B' -> mês até o qual A conhece as intenções de B; até quando A tem motivo de guerra contra B
+  did?: Record<string, number>; // feitos do jogador contados desde o começo: guerras declaradas, ultimatos ganhos, espiões... Ausente em partidas antigas
   ults?: Ult[];
   world?: { id: string; until: number }; gov?: { k: Gov; until: number }; later?: { k: string; m: number }[]; missions?: Record<string, number>; // crise mundial; governo; consequências marcadas; objetivos do país cumpridos
   diff?: Diff;

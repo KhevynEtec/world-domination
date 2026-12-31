@@ -11,12 +11,21 @@ import { answerDilemma } from '../src/politics/internal';
 import { FOCI, canFocus, setFocus } from '../src/politics/focus';
 import { answerBid } from '../src/ai/pressure';
 import { power } from '../src/military/power';
+import { adopt, canAdopt } from '../src/politics/doctrines';
+import { canSpy, sendSpy, spyOdds } from '../src/politics/spies';
+import type { Doct } from '../src/core/types';
 export type Bot = 'none' | 'eco' | 'dip' | 'mil' | 'ult' | 'farm';
 /** Responde a um ultimato como gente: busca apoio e só entrega o que é pequeno diante de força muito maior. */
 function replyUlt(g: Game) {
   const p = g.s.player, u = ultsOf(g).find((x) => x.b === p); if (!u) return; for (const { x, v } of backers(g, u, 'b').slice(0, 2)) if (v.score >= 0) askBack(g, u.id, p, x);
   if (g.s.month >= u.end - 1 && u.want !== 'vassal' && balance(g, u).ratio > 1.5) yieldUlt(g, u);
 }
+/** Doutrinas e espiões, no gosto de cada robô. */
+function extras(g: Game, war: boolean, l: Doct[]) {
+  const p = g.s.player; if (process.env.SEM_NOVO) return; const d = l.find((x) => !canAdopt(g, p, x)); if (d) adopt(g, p, d);
+  if (war && g.s.c[p].pi > 20 && g.s.c[p].threat < 24) { const t = [...g.d.adj[p].keys()].filter((b) => g.s.c[b]?.alive && !canSpy(g, p, b, 'motivo') && spyOdds(g, p, b, 'motivo').p > 45 && forecast(g, p, b).ratio > 1.5).sort((a, b) => g.d.e[b] - g.d.e[a])[0]; if (t) sendSpy(g, p, t, 'motivo'); }
+}
+const ROAD: [Doct[], Doct[], Doct[]] = [['expansao', 'terra', 'industria', 'mar'], ['comercio', 'dialogo', 'mar', 'fortaleza'], ['dialogo', 'comercio', 'fortaleza', 'mar']];
 function common(g: Game) { replyUlt(g);
   if (!process.env.SEM_FOCO && !g.s.focus) { const l = FOCI.filter((y) => !canFocus(g, y)), f = l[Math.floor(g.s.month / 5) % l.length]; if (f) setFocus(g, f); }
   const p = g.s.player, x = g.s.c[p];
@@ -30,7 +39,7 @@ function common(g: Game) { replyUlt(g);
 export const bots: Record<Bot, (g: Game) => void> = {
   none: () => {},
   eco(g) {
-    common(g); const p = g.s.player, x = g.s.c[p];
+    common(g); extras(g, false, ROAD[1]); const p = g.s.player, x = g.s.c[p];
     for (let i = 0; i < 2; i++) {
       const c = g.d.alive.filter((o) => o !== p && dependence(g, o, p) < 0.26 && !canInvest(g, p, o) && investCost(g, p, o, g.s.invest[key(p, o)] ?? 0) < x.treasury - ledger(g, p).revenue).sort((a, b) => (dependence(g, b, p) - dependence(g, a, p)) * 3 || g.d.e[b] - g.d.e[a])[0];
       if (c) invest(g, p, c);
@@ -38,7 +47,7 @@ export const bots: Record<Bot, (g: Game) => void> = {
     const near = (o: string) => dependence(g, o, p) + (infl(g, p, o) >= 50 ? -1 : infl(g, p, o) / 200), t = g.d.alive.filter((o) => o !== p && !canInfluence(g, p, o) && infl(g, p, o) < 60 && dependence(g, o, p) > 0.09).sort((a, b) => near(b) - near(a))[0]; if (t && x.pi > 12) influence(g, p, t); // influência segura parceiros e soma dependência
   },
   dip(g) {
-    common(g); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;
+    common(g); extras(g, false, ROAD[2]); const p = g.s.player, x = g.s.c[p]; x.budget.dip = 4;
     for (let i = 0; i < 3; i++) { const t = g.d.alive.filter((o) => o !== p && g.d.e[o] * 1.2 < g.d.e[p] && !canInfluence(g, p, o) && infl(g, p, o) < 65).sort((a, b) => (infl(g, p, b) / 20 + (votes(g, b) / inflCost(g, b)) * 2 + rel(g, p, b) / 60) - (infl(g, p, a) / 20 + (votes(g, a) / inflCost(g, a)) * 2 + rel(g, p, a) / 60))[0]; if (t) influence(g, p, t); }
     const al = g.d.alive.find((o) => o !== p && !canPropose(g, 'ally', p, o) && verdict(g, 'ally', p, o).score >= 0); if (al) propose(g, 'ally', p, al);
   },
@@ -53,7 +62,7 @@ export const bots: Record<Bot, (g: Game) => void> = {
     if (!ultsOf(g).some((u) => u.a === p || u.b === p)) bots.mil(g); else { const w = warsOf(g, p); if (w.length) bots.mil(g); else common(g); }
   },
   mil(g) {
-    common(g); const p = g.s.player, x = g.s.c[p], war = warsOf(g, p); x.budget = { inv: 1, soc: 4, dip: 1, mil: war.length ? 2 : 1 };
+    common(g); extras(g, true, ROAD[0]); const p = g.s.player, x = g.s.c[p], war = warsOf(g, p); x.budget = { inv: 1, soc: 4, dip: 1, mil: war.length ? 2 : 1 };
     const L = ledger(g, p), q = (['arm', 'air', 'arm', 'nav', 'bat'] as const)[g.s.month % 5]; const n = maxBuy(g, p, q);
     const spare = Math.floor((x.treasury - L.revenue * 2) / 20); if (n && spare > 0) buy(g, p, q, Math.min(n, spare));
     for (const w of war) if (w.att === p) { if (!canTerm(g, w, p, 'annex') && !proposePeace(g, w, p, x.threat > 14 ? 'vassal' : 'annex')) continue; if (w.capit === 1) { applyTerm(g, w, p, x.threat > 14 && !canTerm(g, w, p, 'vassal') ? 'vassal' : 'annex'); continue; } if (g.s.month - w.start > 15 && w.delta < 2) { if (proposePeace(g, w, p, 'reparation')) proposePeace(g, w, p, 'white'); } }

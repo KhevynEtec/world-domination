@@ -40,7 +40,7 @@ export function newGame(player: CountryId, seed: number, diff: Diff = 'normal'):
   const c: Record<CountryId, CountryState> = {};
   const s: GameState = {
     v: SAVE_VERSION, seed, rng: seed | 0, month: 0, player, c, t: {}, rel: [...BASE_REL], motives: [], treaties: [], sanctions: {}, infl: {}, inflCd: {}, invest: {}, projects: [], prices: startPrices(),
-    wars: [], events: [], offers: [], nextId: 1, hist: [], result: null, endless: false,
+    wars: [], events: [], offers: [], nextId: 1, hist: [], result: null, endless: false, did: {},
   };
   if (diff !== 'normal') s.diff = diff;
   for (const t of TERRITORIES) s.t[t.id] = { owner: t.owner, gdp: t.gdp, integ: 100 };

@@ -5,6 +5,7 @@ import { EQS, type Eq, type EventKind, type Offer } from '../core/types';
 import { C, name } from '../core/world';
 import { progress, race } from '../core/victory';
 import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
+import { SpyDesk } from './spies';
 import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
 import { GoalPick } from './Teach';
 import { risk } from '../ai/coalition';
@@ -78,7 +79,7 @@ export function DiplomacyPanel() {
   return <>
     <dl className="stats three"><Stat k="Pontos de influência" v={`${nf(s.pi, 1)}`} sub={`+${nf(D.piIncome(g, p), 1)}/mês, máx. 40`} /><Stat k="Votos com você" v={`${nf(M.share * 100, 1)}%`} sub={`meta: ${nf(M.ref * 100, 1)}%`} /><Stat k="Confiança" v={nf(s.trust)} sub="cumpra tratados" /></dl>
     {s.patron && <p className="alert">Você é vassalo {de(s.patron)} e paga 12% da receita. {canDeclare(g, p, s.patron) ? `Para se libertar: ${canDeclare(g, p, s.patron)!.toLowerCase()}.` : <button className="link" onClick={() => { const x = s.patron!; if (store.act((y) => declareWar(y, p, x), 'Guerra de independência!')) store.open('mil'); }}>Lutar pela independência</button>} {D.canFree(g, p) ? `Sem guerra: ${D.canFree(g, p)!.toLowerCase()}.` : <button className="link" onClick={() => store.act((y) => D.buyFreedom(y, p), 'Independência conquistada')}>Negociar a independência ({cr(D.freedomCost(g, p))} Cr e 20 de influência)</button>}</p>}
-    {myUlts().map((u) => <UltCard key={u.id} u={u} />)}<WorldUlts />
+    {myUlts().map((u) => <UltCard key={u.id} u={u} />)}<WorldUlts /><SpyDesk />
     {trade.length > 0 && <><h3>Aceitariam comércio agora</h3><ul className="rows">{trade.map((x) => <Row key={x} x={x} r={`${sgn(tradeValue(g, p, x), 1)} Cr/mês`} />)}</ul></>}
     {ally.length > 0 && <><h3>Aceitariam aliança agora</h3><ul className="rows">{ally.map((x) => <Row key={x} x={x} r={`força ${nf(power(g, x))}`} />)}</ul></>}
     <h3>Bons alvos para influência</h3><ul className="rows">{inf.map((x) => <Row key={x} x={x} r={`${nf(D.infl(g, p, x))}/50 · ${D.votes(g, x)} voto${D.votes(g, x) > 1 ? 's' : ''}`} />)}</ul>

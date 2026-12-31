@@ -96,6 +96,8 @@ export const sizeOf = (g: Game, t: TerritoryId, k: 'km2' | 'pop') => cededOf(g.s
 export function event(g: Game, k: EventKind, ids: CountryId[], txt: string, w = 10) {
   g.s.events.push({ m: g.s.month, k, ids, txt, w });
 }
+/** Conta um feito do jogador, para as conquistas. */
+export function tally(g: Game, k: string) { if (g.s.did) g.s.did[k] = (g.s.did[k] ?? 0) + 1; }
 /** Motivo temporário que pesa na relação e some 1 ponto por mês. */
 export function motive(g: Game, a: CountryId, b: CountryId, v: number, why: string) {
   if (a === b || !C[a] || !C[b]) return;

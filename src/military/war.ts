@@ -1,6 +1,6 @@
 import { ao, de, list, o } from '../core/text';
 import { B, PROFILE } from '../core/balance';
-import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel, sideOf, stir, treaty, warsOf } from '../core/game';
+import { type Game, alliesOf, atWar, clientsOf, coastal, event, key, motive, rel, sideOf, stir, tally, treaty, warsOf } from '../core/game';
 import { clamp, rand } from '../core/rng';
 import { EQS, type CountryId, type Factor, type Verdict, type War } from '../core/types';
 import { C } from '../core/world';
@@ -11,6 +11,7 @@ import { occupy, siegeStep } from './occupation';
 import { type Split, allMine, badSplit, cede, claimable, cost, partners } from './cession';
 import { ledger } from '../economy/economy';
 import { attackPower, defensePower, power } from './power';
+import { dread } from '../politics/doctrines';
 
 // ---------- alcance ----------
 /** Vizinhança por terra, por mar próximo ou (com navios) mundial. Inclui territórios de associados e vassalos. */
@@ -33,6 +34,7 @@ export function justification(g: Game, a: CountryId, b: CountryId): string | nul
   if (alliesOf(g, a).some((x) => atWar(g, x, b))) return 'Defesa de aliado';
   if (claims(g, a, b)) return 'Reunificação';
   if (g.d.own[b].some((t) => PROV[t]?.of === a)) return 'Recuperar províncias';
+  if ((g.s.proof?.[key(a, b)] ?? 0) > g.s.month) return 'Provas de espionagem';
   if (rel(g, a, b) <= -45) return 'Inimizade aberta';
   return null;
 }
@@ -82,12 +84,12 @@ export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, 
   for (const x of w.defAllies) w.orders[x] = { pct: 35, stance: 'conter' };
   for (const x of partners) w.orders[x] = { pct: B.CALL_PCT, stance: 'atacar' };
   if (s.c[a].patron === b) setPatron(g, a, null, null);
-  s.wars.push(w); if (s.ults) s.ults = s.ults.filter((u) => !((u.a === a && u.b === b) || (u.a === b && u.b === a)));
+  s.wars.push(w); if (a === s.player) tally(g, 'war'); if (s.ults) s.ults = s.ults.filter((u) => !((u.a === a && u.b === b) || (u.a === b && u.b === a)));
   for (const x of [b, ...w.defAllies]) for (const y of [a, ...partners]) sever(g, y === a ? x : y, y === a ? a : x);
   motive(g, a, b, -40, 'Guerra declarada');
   if (!why) {
     s.c[a].stab = Math.max(0, s.c[a].stab - 10); s.c[a].threat = Math.min(100, s.c[a].threat + 9); s.c[a].trust = Math.max(0, s.c[a].trust - 10);
-  } else if (why === 'Inimizade aberta') s.c[a].threat = Math.min(100, s.c[a].threat + 5);
+  } else if (why === 'Inimizade aberta' || why === 'Provas de espionagem') s.c[a].threat = Math.min(100, s.c[a].threat + 5);
   event(g, 'guerra', [a, b, ...w.defAllies, ...partners], `Guerra ${de(a)}${partners.length ? ` com ${list(partners)}` : ''} contra ${o(b)} (${(why ?? 'sem motivo').toLowerCase()})${w.defAllies.length ? '. Em defesa: ' + list(w.defAllies) : ''}`, 60 + Math.min(30, g.d.e[b] / 20));
   if (defs.includes(s.player) && !help.includes(s.player)) s.offers.push({ id: s.nextId++, t: 'call', from: b, until: s.month + 2, war: w.id });
   return null;
@@ -270,7 +272,8 @@ export function applyTerm(g: Game, w: War, by: CountryId, term: Term, sp?: Split
   const s = g.s, side = sideOf(w, by)!, foe = side === 'a' ? w.def : w.att, X = s.c[by];
   const pals = partners(g, w, by), parts = term === 'cede' ? sp ?? allMine(g, w, by) : {};
   endWar(g, w);
-  const fear = (v: number) => { X.threat = Math.min(100, X.threat + v); };
+  const fear = (v: number) => { X.threat = Math.min(100, X.threat + v * dread(g, by)); };
+  if (by === s.player && term !== 'white') { tally(g, 'won'); if (g.d.e[foe] >= 3 * g.d.e[by]) tally(g, 'david'); }
   if (term === 'white') event(g, 'paz', [by, foe], `Paz sem vencedores entre ${o(by)} e ${o(foe)}`, 45);
   if (term === 'reparation') { sign(g, 'reparation', by, foe, 24); X.stab = Math.min(100, X.stab + 4); fear(4); event(g, 'paz', [by, foe], `Rendição ${de(foe)}: indenização ${ao(by)} por 24 meses`, 50); }
   if (term === 'cede') { cede(g, by, foe, pals, parts); X.stab = Math.min(100, X.stab + 4); }
@@ -296,9 +299,9 @@ export function surrender(g: Game, w: War, by: CountryId): string | null {
   applyTerm(g, w, w.att === by ? w.def : w.att, surrenderTerm(g, w, by)); return null;
 }
 export function leaveWar(g: Game, w: War, by: CountryId) {
-  if (w.att === by || w.def === by) return;
+  if (w.att === by || w.def === by) return; const other = w.attAllies.includes(by) ? w.def : w.att; // antes de sair da lista
   w.attAllies = w.attAllies.filter((x) => x !== by); w.defAllies = w.defAllies.filter((x) => x !== by); delete w.orders[by];
-  const other = w.attAllies.includes(by) ? w.def : w.att; sign(g, 'truce', by, other, 12);
+  if (!atWar(g, by, other) && !treaty(g, 'truce', by, other)) sign(g, 'truce', by, other, 12); // ainda podem lutar em outra guerra
   motive(g, by, w.def, -15, 'Abandonou a guerra');
 }
 export const profileOf = (g: Game, c: CountryId) => PROFILE[g.s.c[c].profile];

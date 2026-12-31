@@ -2,6 +2,7 @@ import { B, EQ } from '../core/balance';
 import { startLots } from '../core/start';
 import { COUNTRIES } from '../core/world';
 import type { Game } from '../core/game';
+import { assault, has } from '../politics/doctrines';
 import { type CountryId, EQS } from '../core/types';
 /** Arsenal em Cr que cada país sustentava no início: base de pessoal e estrutura. */
 const BASE: Record<CountryId, number> = Object.fromEntries(COUNTRIES.map((d) => [d.id, startLots(d).arm * EQ.arm.cost]));
@@ -22,10 +23,10 @@ export const airShield = (g: Game, a: CountryId, d: CountryId) => {
 export function attackPower(g: Game, c: CountryId, foe?: CountryId, sea = false) {
   const x = g.s.c[c].army, arm = x.arm * EQ.arm.atk;
   const sum = arm + x.air * EQ.air.atk * (foe ? airShield(g, c, foe) : 0.75) + (sea ? x.nav * EQ.nav.atk : 0);
-  return Math.min(sum, arm * 3) * ready(g, c); // sem blindados a ofensiva não anda
+  return Math.min(sum, arm * 3) * ready(g, c) * assault(g, c, sea); // sem blindados a ofensiva não anda
 }
 export function defensePower(g: Game, c: CountryId) {
   const x = g.s.c[c].army;
-  return EQS.reduce((s, q) => s + x[q] * EQ[q].def, 0) * ready(g, c);
+  return EQS.reduce((s, q) => s + x[q] * EQ[q].def, 0) * ready(g, c) * (has(g, c, 'fortaleza') ? 1.2 : 1);
 }
 export const power = (g: Game, c: CountryId) => (attackPower(g, c) + defensePower(g, c)) / 2;

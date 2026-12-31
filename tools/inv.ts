@@ -8,6 +8,9 @@ import * as D from '../src/politics/politics';
 import { answerBid } from '../src/ai/pressure';
 import { answerOffer } from '../src/ai/ai';
 import { answerDilemma } from '../src/politics/internal';
+import { DOCTRINE, DOCTRINES, adopt } from '../src/politics/doctrines';
+import { SPIES, sendSpy } from '../src/politics/spies';
+import { FEATS, reached } from '../src/core/feats';
 export const bad = new Map<string, { n: number; ex: string }>();
 export function check(g: Game, tag: string) {
   const s = g.s, hit = (k: string, x: string) => { const e = bad.get(k); if (e) e.n++; else bad.set(k, { n: 1, ex: `${tag} m${s.month}: ${x}` }); };
@@ -29,6 +32,9 @@ export function check(g: Game, tag: string) {
     if (!s.c[t.a].alive || !s.c[t.b].alive) hit('tratado com morto', t.t + t.a + t.b);
     if (atWar(g, t.a, t.b)) hit('em guerra com tratado ' + t.t, t.a + '-' + t.b);
     if ((t.t === 'trade' || t.t === 'ally' || t.t === 'nap') && (key(t.a, t.b) in s.sanctions || key(t.b, t.a) in s.sanctions)) hit('sanção com tratado ' + t.t, t.a + '-' + t.b); }
+  for (const id of IDS) { const l = s.c[id].doct ?? []; if (l.length > 3 || new Set(l).size !== l.length || l.some((x) => l.includes(DOCTRINE[x].vs))) hit('doutrinas opostas ou demais', id + l); }
+  for (const x of s.spies ?? []) if (x.end <= s.month || !s.c[x.a].alive || !s.c[x.b].alive) hit('espião esquecido', x.a + x.b);
+  if (reached(g).some((x) => !FEATS.some((f) => f.id === x))) hit('conquista desconhecida', ''); for (const f of FEATS) if (f.pct && !(f.pct(g) >= 0 && f.pct(g) <= 1)) hit('conquista fora de 0..1', f.id);
   const lead = new Set<string>();
   for (const w of s.wars) { const A = [w.att, ...w.attAllies], B = [w.def, ...w.defAllies]; for (const x of [...A, ...B]) { if (!s.c[x].alive) hit('morto em guerra', x); if (!w.orders[x]) hit('guerra sem ordem', x); }
     if (new Set([...A, ...B]).size !== A.length + B.length) hit('país repetido na guerra', [...A, '|', ...B].join()); const k = [w.att, w.def].sort().join(); if (lead.has(k)) hit('guerra duplicada', k); lead.add(k);
@@ -51,6 +57,7 @@ export function player(g: Game, r: () => number, war: number) {
   for (const w of warsOf(g, p)) { if (!S.wars.includes(w)) continue; if (w.att === p || w.def === p) { for (const t of (['annex', 'cede', 'liberate', 'vassal', 'reparation', 'white'] as const)) if (r() < 0.5 && !act(() => W.proposePeace(g, w, p, t))) break; if (S.wars.includes(w) && r() < 0.02 && (sideOf(w, p) === 'a' ? w.bar : -w.bar) < -15) act(() => W.surrender(g, w, p)); } else if (r() < 0.05) act(() => W.leaveWar(g, w, p)); }
   for (const u of U.ultsOf(g)) if (u.a === p) { for (const { x } of U.backers(g, u, 'a').slice(0, 2)) act(() => U.askBack(g, u.id, p, x)); if (u.ready) act(() => (r() < 0.6 ? U.strike(g, u) : U.dropUlt(g, u))); } else if (u.b === p) { for (const { x } of U.backers(g, u, 'b').slice(0, 2)) act(() => U.askBack(g, u.id, p, x)); if (r() < 0.15) act(() => U.yieldUlt(g, u)); }
   if (r() < 0.3) for (const x of g.d.adj[p].keys()) if (!U.canUlt(g, p, x)) { const w = (['prov', 'money', 'free', 'vassal'] as const).filter((k) => !U.canWant(g, p, x, k)), k = w[Math.floor(r() * w.length)]; if (k) act(() => U.giveUlt(g, p, x, k, k === 'prov' ? U.wantedProvs(g, p, x)[0] : undefined)); break; }
+  if (r() < 0.3) act(() => adopt(g, p, DOCTRINES[Math.floor(r() * 8)].id)); if (r() < 0.4) { const b = r() < 0.5 ? pick() : [...g.d.adj[p].keys()][0]; if (b) act(() => sendSpy(g, p, b, SPIES[Math.floor(r() * 4)])); }
   if (r() < war) for (const x of g.d.adj[p].keys()) if (!W.canDeclare(g, p, x) && W.forecast(g, p, x).ratio > 1) { act(() => W.declareWith(g, p, x, W.readyAllies(g, p, x))); break; }
 }
 export const mul = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

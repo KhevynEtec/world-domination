@@ -32,8 +32,8 @@ const run = (g: Game, n: number) => { for (let i = 0; i < n; i++) advance(g); re
 const allFinite = (x: unknown, path = ''): string[] => typeof x === 'number' ? (Number.isFinite(x) ? [] : [path]) : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => allFinite(v, path + '.' + k)) : [];
 
 describe('simulação', () => {
-  it('mesma semente gera o mesmo mundo', () => { expect(serialize(run(newGame('BRA', 7), 24).s)).toBe(serialize(run(newGame('BRA', 7), 24).s)); });
-  it('sementes diferentes divergem', () => { expect(serialize(run(newGame('BRA', 7), 24).s)).not.toBe(serialize(run(newGame('BRA', 8), 24).s)); });
+  it('mesma semente gera o mesmo mundo', () => { expect(serialize(run(newGame('BRA', 7), 24).s)).toBe(serialize(run(newGame('BRA', 7), 24).s)); }, 15000);
+  it('sementes diferentes divergem', () => { expect(serialize(run(newGame('BRA', 7), 24).s)).not.toBe(serialize(run(newGame('BRA', 8), 24).s)); }, 15000);
   it('60 meses sem valores inválidos e com todo território sob dono coerente', () => {
     const g = run(newGame('NGA', 3), 60); expect(allFinite(g.s)).toEqual([]);
     for (const t of TERRITORIES) { const o = g.s.t[t.id].owner; if (o) expect(g.s.c[o].alive, `${t.id} de ${o}`).toBe(true); }

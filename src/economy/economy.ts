@@ -7,6 +7,7 @@ import { PROV } from '../core/provinces';
 import { C } from '../core/world';
 import { depBonus, extraction } from './resources';
 import { crisisDrag, govOf } from '../politics/world';
+import { commerce, has } from '../politics/doctrines';
 import { armyCap, armyValue } from '../military/power';
 
 // ---------- recursos ----------
@@ -21,10 +22,10 @@ export function resource(g: Game, c: CountryId, i: number): number {
 export const deficit = (g: Game, c: CountryId, i: number) => Math.max(0, -resource(g, c, i));
 
 // ---------- comércio ----------
-export const slots = (g: Game, c: CountryId) => Math.min(B.SLOT_MAX, B.SLOTS + Math.floor(g.d.e[c] / B.SLOT_E));
+export const slots = (g: Game, c: CountryId) => Math.min(B.SLOT_MAX, B.SLOTS + Math.floor(g.d.e[c] / B.SLOT_E)) + (has(g, c, 'comercio') ? 2 : 0);
 export const tradeValue = (g: Game, a: CountryId, b: CountryId) => (atWar(g, a, b) ? 0 : B.TRADE * Math.sqrt(g.d.e[a] * g.d.e[b]));
 export function tradeIncome(g: Game, c: CountryId): number {
-  return g.d.trade[c].map((p) => tradeValue(g, c, p)).sort((a, b) => b - a).reduce((s, v, k) => s + v * B.TRADE_DECAY ** k, 0);
+  return g.d.trade[c].map((p) => tradeValue(g, c, p)).sort((a, b) => b - a).reduce((s, v, k) => s + v * B.TRADE_DECAY ** k, 0) * commerce(g, c);
 }
 
 // ---------- investimento externo e dependência ----------
@@ -59,7 +60,7 @@ export function dependents(g: Game, a: CountryId): CountryId[] {
 export interface Ledger { tax: number; extraction: number; trade: number; returns: number; tribute: number; admin: number; upkeep: number; invest: number; social: number; diplo: number; occupation: number; interest: number; idle: number; revenue: number; expense: number; net: number }
 export const upkeep = (g: Game, c: CountryId) => {
   const s = g.s.c[c];
-  return EQS.reduce((x, q) => x + s.army[q] * EQ[q].cost * EQ[q].keep, 0) * [0.6, 1, 1.4][s.budget.mil] * (govOf(g, c) === 'def' ? 0.8 : 1) * (warsOf(g, c).length ? 1.6 : 1);
+  return EQS.reduce((x, q) => x + s.army[q] * EQ[q].cost * EQ[q].keep, 0) * [0.6, 1, 1.4][s.budget.mil] * (govOf(g, c) === 'def' ? 0.8 : 1) * (has(g, c, 'comercio') ? 1.12 : 1) * (warsOf(g, c).length ? 1.6 : 1);
 };
 export const sanctionCount = (g: Game, c: CountryId) => Object.keys(g.s.sanctions).filter((k) => k.endsWith('>' + c));
 export function sanctionWeight(g: Game, c: CountryId): number { // 0..1: parte do mundo que sanciona
@@ -68,7 +69,7 @@ export function sanctionWeight(g: Game, c: CountryId): number { // 0..1: parte d
 const taxOf = (g: Game, c: CountryId) => {
   const s = g.s.c[c], st = s.stab;
   return (B.BASE + B.TAX * g.d.e[c] * (0.5 + (0.6 * st) / 100)) * (st < 20 ? 0.75 : st < 40 ? 0.9 : st >= 70 ? 1.05 : 1)
-    * (1 - 0.06 * deficit(g, c, 0)) * (1 - 0.25 * sanctionWeight(g, c)) * (1 - warDamage(g, c));
+    * (has(g, c, 'industria') ? 1.04 : 1) * (1 - 0.06 * deficit(g, c, 0)) * (1 - 0.25 * sanctionWeight(g, c)) * (1 - warDamage(g, c));
 };
 /** Parte da economia parada por ocupação inimiga em andamento. */
 export function warDamage(g: Game, c: CountryId) {
@@ -96,7 +97,7 @@ export function ledger(g: Game, c: CountryId): Ledger {
 }
 
 // ---------- compras ----------
-export const industry = (g: Game, c: CountryId) => B.INDUSTRY * g.d.e[c] * (1 - 0.15 * deficit(g, c, 0)) * (1 + 0.1 * clamp(resource(g, c, 3), -2, 2)) * (1 - warDamage(g, c));
+export const industry = (g: Game, c: CountryId) => B.INDUSTRY * g.d.e[c] * (1 - 0.15 * deficit(g, c, 0)) * (1 + 0.1 * clamp(resource(g, c, 3), -2, 2)) * (has(g, c, 'industria') ? 1.25 : 1) * (1 - warDamage(g, c));
 export const industryCap = (g: Game, c: CountryId) => Math.max(20, industry(g, c) * 6);
 export const unitCost = (g: Game, c: CountryId, q: Eq) => EQ[q].cost * (1 + 0.1 * deficit(g, c, 2)) * (q === 'air' || q === 'nav' ? 1 + 0.1 * deficit(g, c, 3) : 1);
 export interface Quote { n: number; cost: number; home: number; imported: number; months: number; error: string | null }
@@ -177,7 +178,7 @@ export function economyStep(g: Game) {
     for (const t of g.d.own[c]) {
       const st = g.s.t[t];
       st.gdp *= f;
-      if (st.integ < 100 && s.stab >= 35) st.integ = Math.min(100, st.integ + 2.2 * rule * (s.stab / 60) * (1 + 0.15 * s.budget.soc));
+      if (st.integ < 100 && s.stab >= 35) st.integ = Math.min(100, st.integ + 2.2 * (has(g, c, 'expansao') ? 1.3 : 1) * rule * (s.stab / 60) * (1 + 0.15 * s.budget.soc));
     }
     if (s.queue.length) {
       for (const d of s.queue) if (d.month <= g.s.month) s.army[d.eq] += d.n;

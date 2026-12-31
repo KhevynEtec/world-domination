@@ -1,8 +1,9 @@
 // Ultimato: a crise antes da guerra. Um país exige algo, o mundo escolhe lados por alguns meses, e alguém cede, recua ou luta.
 import { B, PROFILE } from '../core/balance';
-import { type Game, atWar, event, key, motive, refresh, rel, treaty, warsOf } from '../core/game';
+import { type Game, atWar, event, key, motive, refresh, rel, tally, treaty, warsOf } from '../core/game';
 import { PROV, provOwner } from '../core/provinces';
 import { clamp, rand } from '../core/rng';
+import { dread } from '../politics/doctrines';
 import { ao, de, o } from '../core/text';
 import type { CountryId, Factor, Offer, Ult, UltWant, Verdict } from '../core/types';
 import { C } from '../core/world';
@@ -124,7 +125,7 @@ export function giveUlt(g: Game, a: CountryId, b: CountryId, want: UltWant, prov
 const close = (g: Game, u: Ult) => { g.s.ults = (g.s.ults ?? []).filter((x) => x !== u); g.s.offers = g.s.offers.filter((x) => x.ult !== u.id); };
 /** O alvo aceita: a exigência vale na hora e abre trégua. */
 export function yieldUlt(g: Game, u: Ult) {
-  const s = g.s, { a, b } = u, A = s.c[a], T = s.c[b], fear = (v: number) => { A.threat = clamp(A.threat + v, 0, 100); }; close(g, u); refresh(g);
+  const s = g.s, { a, b } = u, A = s.c[a], T = s.c[b], fear = (v: number) => { A.threat = clamp(A.threat + v * (v > 0 ? dread(g, a) : 1), 0, 100); }; if (a === s.player) tally(g, 'ult'); close(g, u); refresh(g);
   event(g, 'paz', [b, a, ...u.sa, ...u.sb], `Ultimato aceito ${pela(b)}: ${u.want === 'prov' ? `${PROV[u.prov!].name} passa ${ao(a)}` : u.want === 'money' ? `indenização ${ao(a)}` : u.want === 'vassal' ? `país vira vassalo ${de(a)}` : 'países conquistados voltam a ser livres'}`, 62);
   if (u.want === 'prov' && provOwner(s, u.prov!) === b) cede(g, a, b, [], { [u.prov!]: a }, true);
   if (u.want === 'money') { if (!treaty(g, 'reparation', a, b)) sign(g, 'reparation', a, b, 24); fear(3); }

@@ -31,6 +31,9 @@ Ver `PERFORMANCE.md`. Regra de ouro: quem muda `patron` ou cria e apaga `invest`
 ## Ultimatos
 `s.ults` é opcional no salvamento. `ultStep` roda depois da pressão, fecha o que perdeu o sentido e é o único que transforma ultimato em guerra ou acordo sem o jogador. O mapa recebe `tense` e desenha o traço em `MapView.tension`.
 
+## Doutrinas, espiões e conquistas
+Campos opcionais: `c[id].doct`, `spies`, `intel` e `proof` ('A>B' até o mês N), `did` (contagem do jogador, por `tally()`). `politics/doctrines.ts` só importa `core`, porque economia e força o consultam o tempo todo: efeito novo entra ali como função (`assault`, `commerce`, `dread`) ou com `has()`. `doctrineStep` e `spyStep` rodam depois da IA. Conquistas não ficam na partida: a loja chama `earn()` após cada ação e cada mês, e grava em `worlddom:conquistas`.
+
 ## Som
 `src/ui/sound.ts` ouve a store, compara o antes e o depois e toca. Web Audio com ganho próprio, porque o iPhone ignora o volume de `<audio>`. Faixas em `public/data/audio`, baixadas só quando vão tocar; os efeitos são um arquivo só, com posições em `src/data/efeitos.json`.
 
