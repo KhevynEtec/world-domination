@@ -39,7 +39,7 @@ export function worldStep(g: Game) {
   if (s.world && s.world.until === s.month) event(g, 'economia', [p], `Fim da crise: ${CRISES.find((x) => x.id === s.world!.id)?.name.toLowerCase() ?? 'mundo'} passou`, 60);
   if (s.month >= 30 && s.month - (s.world?.until ?? 0) >= 30 && rand(s) < 0.035) {
     const l = CRISES.filter((x) => x.id !== s.world?.id), x = l[Math.floor(rand(s) * l.length)];
-    s.world = { id: x.id, until: s.month + x.months }; event(g, 'economia', [p], `${x.name}: ${x.note.charAt(0).toLowerCase() + x.note.slice(1).replace(/\.$/, '')}`, 95); if (s.c[p].alive) follow(g, x.key, 1);
+    s.world = { id: x.id, until: s.month + x.months }; event(g, 'economia', [p], `${x.name}: ${x.note.charAt(0).toLowerCase() + x.note.slice(1).replace(/\.$/, '').replace(': ', ', ')}`, 95); if (s.c[p].alive) follow(g, x.key, 1);
   }
   // golpes: governo fraco pode cair, em qualquer país
   for (const c of g.d.alive) {

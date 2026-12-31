@@ -69,5 +69,7 @@ export function* monthParts(g: Game): Generator<void, void> {
   const p = s.c[s.player];
   logMoves(s);
   s.hist.push([Math.round(g.d.e[s.player]), Math.round(p.stab), Math.round(p.treasury)]);
-  if (s.events.length > 2500) s.events.splice(0, s.events.length - 2500);
+  if (s.events.length > 2500) { // o que é do jogador fica para o livro da partida: sai primeiro o que é só do mundo
+    let n = s.events.length - 2500; s.events = s.events.filter((e) => n <= 0 || (e.w >= 10 && e.ids.includes(s.player)) || !n--); if (s.events.length > 2500) s.events.splice(0, s.events.length - 2500);
+  }
 }

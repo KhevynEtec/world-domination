@@ -38,9 +38,14 @@ export function justification(g: Game, a: CountryId, b: CountryId): string | nul
   if (rel(g, a, b) <= -45) return 'Inimizade aberta';
   return null;
 }
+/** Os dois lutam do mesmo lado em alguma guerra. */
+export const comrades = (g: Game, a: CountryId, b: CountryId) => g.s.wars.some((w) => { const x = sideOf(w, a); return !!x && x === sideOf(w, b); });
+/** x é inimigo de alguém que já está neste lado da guerra. */
+const feud = (g: Game, x: CountryId, side: CountryId[]) => side.some((y) => y !== x && atWar(g, x, y));
 export function canDeclare(g: Game, a: CountryId, b: CountryId): string | null {
   if (a === b) return 'É o seu país';
   if (atWar(g, a, b)) return 'Já em guerra';
+  if (comrades(g, a, b)) return 'Luta ao seu lado em outra guerra';
   if (treaty(g, 'truce', a, b)) return `Trégua até o fim do prazo`;
   if (treaty(g, 'nap', a, b)) return 'Há pacto de não agressão: rompa antes';
   if (treaty(g, 'ally', a, b)) return 'É seu aliado: rompa a aliança antes';
@@ -74,7 +79,7 @@ export function likelyDefenders(g: Game, a: CountryId, b: CountryId): CountryId[
 export function declareWar(g: Game, a: CountryId, b: CountryId, cause?: string, partners: CountryId[] = [], help: CountryId[] = []): string | null { // help: quem já prometeu defender o alvo
   const err = canDeclare(g, a, b); if (err) return err;
   const s = g.s, why = cause ?? justification(g, a, b), r = reach(g, a, b)!;
-  const tied = (x: CountryId) => partners.some((y) => y === x || s.c[x].patron === y || s.c[y].patron === x), defs = [...new Set([...help, ...likelyDefenders(g, a, b)])].filter((x) => !tied(x));
+  const tied = (x: CountryId) => partners.some((y) => y === x || s.c[x].patron === y || s.c[y].patron === x), defs = [...new Set([...help, ...likelyDefenders(g, a, b)])].filter((x) => !tied(x)).reduce<CountryId[]>((l, x) => (feud(g, x, [b, ...l]) ? l : [...l, x]), []);
   const w: War = {
     id: s.nextId++, att: a, def: b, attAllies: partners, defAllies: defs.filter((x) => x !== s.player || help.includes(x)), why: why ?? 'Sem motivo', start: s.month + B.WAR_WARNING, kind: r.kind,
     q: Math.exp((rand(s) - 0.5) * 0.7), bar: 0, delta: 0, orders: {}, fa: 0, fd: 0, lossA: 0, lossD: 0, mark: 0, capit: 0,
@@ -121,7 +126,7 @@ export function declareWith(g: Game, a: CountryId, b: CountryId, pals: CountryId
 /** Chama um aliado para uma guerra que já existe, no ataque ou na defesa. */
 export function callAlly(g: Game, warId: number, a: CountryId, x: CountryId): string | null {
   const w = g.s.wars.find((y) => y.id === warId); if (!w || (w.att !== a && w.def !== a)) return 'Só o líder da guerra chama aliados';
-  const att = w.att === a, foe = att ? w.def : w.att, err = sideOf(w, x) ? 'Já está nesta guerra' : canCall(g, a, x, foe, att); if (err) return err;
+  const att = w.att === a, foe = att ? w.def : w.att, err = sideOf(w, x) ? 'Já está nesta guerra' : feud(g, x, att ? [w.att, ...w.attAllies] : [w.def, ...w.defAllies]) ? 'É inimigo de quem luta ao seu lado' : canCall(g, a, x, foe, att); if (err) return err;
   for (const y of att ? [w.def, ...w.defAllies] : [w.att, ...w.attAllies]) sever(g, x, y);
   (att ? w.attAllies : w.defAllies).push(x); w.orders[x] = { pct: B.CALL_PCT, stance: att ? 'atacar' : 'conter' };
   spend(g, a, x); motive(g, x, foe, -30, 'Guerra declarada');
@@ -135,6 +140,7 @@ function sever(g: Game, joins: CountryId, foe: CountryId) {
 }
 export function joinWar(g: Game, c: CountryId, warId: number, accept: boolean) {
   const w = g.s.wars.find((x) => x.id === warId); if (!w) return;
+  if (accept && !sideOf(w, c) && feud(g, c, [w.def, ...w.defAllies])) return; // já luta contra alguém deste lado
   if (accept && !sideOf(w, c)) {
     for (const x of [w.att, ...w.attAllies]) sever(g, c, x);
     w.defAllies.push(c); w.orders[c] = { pct: 35, stance: 'conter' };

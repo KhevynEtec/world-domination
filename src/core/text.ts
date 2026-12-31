@@ -10,6 +10,8 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const o = (id: CountryId) => { const k = kind(id); return (k ? k + ' ' : '') + name(id); };
 export const O = (id: CountryId) => cap(o(id));
 export const de = (id: CountryId) => { const k = kind(id); return (k ? 'd' + k : 'de') + ' ' + name(id); };
+/** 'pelo Brasil', 'por Portugal'. */
+export const por = (id: CountryId) => { const k = kind(id); return (k ? 'pel' + k : 'por') + ' ' + name(id); };
 export const em = (id: CountryId) => { const k = kind(id); return (k ? 'n' + k : 'em') + ' ' + name(id); };
 export const ao = (id: CountryId) => { const k = kind(id); return (k === '' ? 'a' : k === 'o' ? 'ao' : k === 'os' ? 'aos' : k === 'a' ? 'à' : 'às') + ' ' + name(id); };
 export const plural = (id: CountryId) => { const k = kind(id); return k === 'os' || k === 'as'; };

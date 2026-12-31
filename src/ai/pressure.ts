@@ -3,7 +3,7 @@
 import { B, DIFF } from '../core/balance';
 import { type Game, atWar, event, motive, refresh, rel, sanctioned, stir, treaty, warsOf } from '../core/game';
 import { rand } from '../core/rng';
-import { ao, de, o } from '../core/text';
+import { ao, de, o, por, plural } from '../core/text';
 import type { CountryId, Offer } from '../core/types';
 import { C } from '../core/world';
 import { progress } from '../core/victory';
@@ -22,17 +22,17 @@ function bidStep(g: Game) {
   const b = exposed(g).sort((x, y) => g.d.e[y] - g.d.e[x] || (x < y ? -1 : 1))[0]; if (!b) return;
   const c = g.d.rank.slice(0, 15).filter((x) => x !== p && x !== b && s.c[x].patron !== p && !s.c[x].insolv && !treaty(g, 'ally', p, x) && rel(g, p, x) < 45 && rel(g, x, b) > -10 && !sanctioned(g, x, b) && !atWar(g, x, b)).sort((x, y) => rel(g, p, x) - rel(g, p, y) || (x < y ? -1 : 1))[0]; if (!c) return;
   P.bidAt = s.month; s.offers.push({ id: s.nextId++, t: 'bid', from: c, on: b, until: s.month + 2, n: bidCost(g, b) });
-  event(g, 'economia', [c, b, p], `Disputa ${de(c)} com ${o(p)} por ${o(b)}`, 55);
+  event(g, 'economia', [c, b, p], `Disputa ${de(c)} com ${o(p)} ${por(b)}`, 55);
 }
 /** Cobrir garante o parceiro por alguns anos; ceder (ou calar) faz perder um nível de investimento ou o acordo. */
 export function answerBid(g: Game, x: Offer, pay: boolean): string | null {
   const s = g.s, p = s.player, P = s.c[p], b = x.on!, n = x.n ?? 0, k = p + '>' + b;
   if (pay && P.treasury < n) return `Exige ${n} Cr no tesouro`;
   s.offers = s.offers.filter((y) => y.id !== x.id); if (!s.c[b]?.alive) return null;
-  if (pay) { P.treasury -= n; s.c[b].treasury += n; (s.quiet ??= {})['bid>' + b] = s.month + B.BID_AGAIN; motive(g, p, b, 8, 'Oferta coberta'); event(g, 'economia', [p, b, x.from], `Oferta coberta: ${o(b)} fica com ${o(p)}`, 30); return null; }
+  if (pay) { P.treasury -= n; s.c[b].treasury += n; (s.quiet ??= {})['bid>' + b] = s.month + B.BID_AGAIN; motive(g, p, b, 8, 'Oferta coberta'); event(g, 'economia', [p, b, x.from], `Oferta coberta: ${o(b)} ${plural(b) ? 'ficam' : 'fica'} com ${o(p)}`, 30); return null; }
   if (s.invest[k]) { if (--s.invest[k] <= 0) delete s.invest[k]; const q = x.from + '>' + b; s.invest[q] = Math.min(3, (s.invest[q] ?? 0) + 1); stir(); }
   else if (treaty(g, 'trade', p, b)) { drop(g, 'trade', p, b); if (!treaty(g, 'trade', x.from, b) && g.d.trade[x.from].length < slots(g, x.from)) sign(g, 'trade', x.from, b); }
-  (s.quiet ??= {})['bid>' + b] = s.month + 12; event(g, 'economia', [x.from, b, p], `Parceiro disputado: ${o(b)} se aproxima ${de(x.from)}`, 50); return null;
+  (s.quiet ??= {})['bid>' + b] = s.month + 12; event(g, 'economia', [x.from, b, p], `Parceiro disputado: ${o(b)} ${plural(b) ? 'se aproximam' : 'se aproxima'} ${de(x.from)}`, 50); return null;
 }
 
 export const REFUSED = 'Exigência recusada';

@@ -15,13 +15,14 @@ import { autosave, loadSlot, parse } from '../save/save';
 import type { Path } from '../core/types';
 import { incomes, startTeach, teachMonth } from './guide';
 import type { Mode } from '../map/model';
+import { bind } from './book';
 import { earn } from './feats';
 import { quality } from '../map/quality';
 import { type Prefs, prefs, savePrefs } from './prefs';
 
 /** O que mudou no mês, para o resumo e o relatório. */
 export interface Recap { cash: number; fronts: { id: number; foe: CountryId; from: number; to: number }[] }
-export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | 'doct' | 'grp' | 'feats' | null;
+export type Panel = 'dom' | 'res' | 'eco' | 'mil' | 'dip' | 'hist' | 'win' | 'menu' | 'country' | 'list' | 'report' | 'lens' | 'fate' | 'nations' | 'focus' | 'set' | 'doct' | 'grp' | 'feats' | 'book' | 'shelf' | null;
 export interface UI { medal: string | null; phase: 'start' | 'play'; panel: Panel; size: 0 | 1 | 2; dep: Dep | null; act: string | null; recap: Recap | null; after: Outcome[]; warned: number; flash: { a: CountryId; b: CountryId; txt: string; n: number } | null; sel: CountryId | null; prov: string | null; mode: Mode; toast: { txt: string; bad: boolean; n: number } | null; ambiguous: string[] | null; busy: boolean; seenResult: boolean; fresh?: boolean; replay: number | null; run: boolean }
 class Store {
   g: Game = newGame('BRA', 1); // antes de começar: a fotografia inicial, só para consulta
@@ -37,7 +38,7 @@ class Store {
   /** Executa uma ordem do jogador. A regra devolve null ou o motivo da recusa. */
   act(f: (g: Game) => string | null | void, ok?: string) { this.finish(); const m = mark(this.g), n = this.g.s.teach === 1 ? incomes(this.g) : 0, e = f(this.g); this.g.d = derive(this.g.s); const end = outcomes(this.g, m); if (e) this.toast(e, true); else if (end.length) this.ended(end); else if (ok) this.toast(ok); if (this.g.s.teach === 1 && incomes(this.g) > n) { this.g.s.teach = 2; Object.assign(this.ui, { panel: null, sel: null, act: null }); focusMap(this.g.s.player); } if (!e) this.medals(); this.emit(true); return !e; }
   /** Avisa e guarda conquistas novas. */
-  private medals() { const l = earn(this.g); if (l.length) this.ui.medal = `${l.length > 1 ? 'Conquistas' : 'Conquista'}: ${l.join(', ')}`; }
+  private medals() { if (this.g.s.result?.m === this.g.s.month || !this.g.s.c[this.g.s.player].alive) bind(this.g, 6); const l = earn(this.g); if (l.length) this.ui.medal = `${l.length > 1 ? 'Conquistas' : 'Conquista'}: ${l.join(', ')}`; }
   /** Recomeça os três passos, a pedido. */
   teach() { startTeach(this.g); this.open(null, null); }
   endTeach() { delete this.g.s.teach; try { localStorage.setItem(TAUGHT, '1'); } catch { /* sem armazenamento */ } this.emit(); }
@@ -91,13 +92,13 @@ class Store {
   }
   private away = false;
   private home() { if (this.away) { this.away = false; focusMap(this.g.s.player); } }
-  open(panel: Panel, sel?: CountryId | null) { this.finish(); if (!panel) this.home(); else this.away = false; if (panel === 'feats') this.ui.medal = null; Object.assign(this.ui, { panel, size: 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
+  open(panel: Panel, sel?: CountryId | null) { this.finish(); if (!panel) this.home(); else this.away = false; if (panel === 'feats') this.ui.medal = null; Object.assign(this.ui, { panel, size: panel === 'book' ? 2 : 1, act: null, prov: null, ambiguous: null, ...(sel !== undefined ? { sel } : {}) }); this.emit(); }
   select(id: CountryId | null, act: string | null = null, prov: string | null = null) { this.finish(); if (!id) this.home(); else this.away = false; this.ui.sel = id; this.ui.prov = prov; this.ui.ambiguous = null; this.ui.panel = id ? 'country' : null; this.ui.act = act; this.ui.size = act || (id && id === this.g.s.player) || (id && enemiesOf(this.g, this.g.s.player).has(id)) ? 1 : 0; this.emit(); }
   start(id: CountryId) { this.job = null; this.ui.medal = null; this.g = newGame(id, (Date.now() % 1e9) | 0, prefs.diff); if (!taught()) startTeach(this.g); Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: false, mode: 'politico', run: false }); this.part = 0; this.saved = 0; this.emit(true); }
   private adopt(s: Game['s']) { this.job = null; this.g = { s, d: derive(s) }; Object.assign(this.ui, { phase: 'play', panel: null, sel: null, recap: null, after: [], warned: -1, busy: false, seenResult: s.endless, run: false }); this.part = 0; this.saved = s.month; this.emit(true); }
   load(slot: string) { try { this.adopt(loadSlot(slot)); this.toast('Partida carregada'); } catch (e) { this.toast((e as Error).message, true); } }
   importText(txt: string) { try { this.adopt(parse(txt)); this.toast('Partida importada'); return true; } catch (e) { this.toast(e instanceof SyntaxError ? 'Texto inválido' : (e as Error).message, true); return false; } }
-  quit() { this.job = null; Object.assign(this.ui, { medal: null, phase: 'start', run: false, panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
+  quit() { this.finish(); if (this.ui.phase === 'play') bind(this.g); this.job = null; Object.assign(this.ui, { medal: null, phase: 'start', run: false, panel: null, sel: null, prov: null, busy: false, recap: null, after: [], warned: -1, flash: null, toast: null, mode: 'politico', dep: null }); this.g = newGame('BRA', 1); this.emit(true); }
   // ---------- o mês em fatias ----------
   private job: Generator<void, void> | null = null; private done: (e?: unknown) => void = () => {}; private late = false; private lateMap = false;
   /** Conclui agora o mês em andamento. Toda ação do jogador passa por aqui, para nunca mexer num mês pela metade. */

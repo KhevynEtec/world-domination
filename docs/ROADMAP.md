@@ -16,6 +16,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Feito (0.4.8): aliados de defesa lutam nas suas guerras, com bandeira na frente e rota no mapa.
 - Províncias, em etapas: (1) feito na 0.5.0: divisas, nomes, capital e área de 9 países grandes, no mapa e na ficha, sem mudar regras; (2) feito na 0.6.0: a guerra conquista província por província, com alvo e queda da capital; (3) feito na 0.7.0: na paz, províncias divididas entre você, aliados e o país derrotado.
 - Feito (0.8.0): cerco, comando de tropas da IA, onda do avanço, trincheiras de perto e escala de domínio com reprise.
+- Feito (1.5.0): livro da partida, com capítulos, mapas, viradas e epílogo, e estante no aparelho; não se ataca mais quem luta ao seu lado em outra guerra.
 - Feito (1.4.0): grupos internos com cobranças e promessas; rebeliões que crescem no mapa, no lugar das revoltas instantâneas; espiões armam rebeldes.
 - Feito (1.3.0): doutrinas nacionais, espionagem (com a verdade por trás do blefe) e 26 conquistas guardadas no aparelho.
 - Feito (1.2.0): otimização para aparelhos fracos; plano, metas e medições em `PERFORMANCE.md`.
@@ -46,5 +47,5 @@ Poucas sementes por caso, e robôs não jogam como pessoas. País pequeno depend
 ## A seguir
 1. Testar com pessoas em celular real (Safari e Chrome): desempenho, gestos, leitura, som.
 2. Ajustar ritmo e dificuldade com o que elas contarem.
-3. Livro de história da partida; generais; conselho mundial. A Nigéria pela força ainda não vence com robô.
+3. Generais; conselho mundial. A Nigéria pela força ainda não vence com robô.
 4. Cenários de época (adiado a pedido).

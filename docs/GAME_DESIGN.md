@@ -190,5 +190,8 @@ O jogador lê sempre a mesma palavra para a mesma coisa. Nomes internos do códi
 
 Letras: só `--f1` a `--f6` em `style.css` (detalhe, apoio, texto, destaque, título, abertura). O teste de navegador recusa tamanho avulso.
 
+## Livro da partida
+A partir do 6º mês, o jogo conta a história do jogador em capítulos de 14 a 36 meses, de preferência sem cortar uma guerra ao meio. Cada capítulo tem título pelo fato mais marcante, texto, mapa (seu, novo no capítulo, quem segue você) e três números. No fim: até quatro viradas e um epílogo com a colocação, o maior rival e o companheiro mais antigo. Abre pela tela final e pelo menu, e pode ser copiado em texto. O livro vai para a Estante quando a partida acaba, ou ao sair dela depois de 2 anos; a Estante guarda os 12 mais recentes. O livro só conta o que foi registrado: não inventa causa nem personagem.
+
 ## Mapa e aparência
 O mapa abre em Político: cada país com sua cor, o jogador em dourado e o inimigo listrado. Território que muda de dono é coberto pela cor nova a partir da divisa. O nome se estica sobre tudo o que o país tem. O visual imita um atlas do começo do século XX.

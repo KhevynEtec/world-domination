@@ -1,7 +1,7 @@
 // Doutrinas nacionais: escolhas para sempre. Cada uma dá uma vantagem, cobra um preço e fecha a porta da oposta.
 import { B } from '../core/balance';
 import { type Game, coastal, event } from '../core/game';
-import { ao } from '../core/text';
+import { de } from '../core/text';
 import { IX } from '../core/world';
 import type { CountryId, Doct, Path, Profile } from '../core/types';
 
@@ -35,7 +35,7 @@ export function canAdopt(g: Game, c: CountryId, d: Doct): string | null {
 export function adopt(g: Game, c: CountryId, d: Doct): string | null {
   const no = canAdopt(g, c, d); if (no) return no;
   const s = g.s.c[c]; s.pi -= B.DOCT_PI; (s.doct ??= []).push(d);
-  if (c === g.s.player || g.d.rank.indexOf(c) < 12) event(g, 'politica', [c], `Nova doutrina ${ao(c)}: ${DOCTRINE[d].name}`, c === g.s.player ? 50 : 28);
+  if (c === g.s.player || g.d.rank.indexOf(c) < 12) event(g, 'politica', [c], `Nova doutrina ${de(c)}: ${DOCTRINE[d].name}`, c === g.s.player ? 50 : 28);
   return null;
 }
 /** Multiplicador do medo que uma conquista de `c` causa. */

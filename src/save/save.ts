@@ -75,4 +75,6 @@ export function metas(): Meta[] {
 export const latestAuto = () => metas().filter((m) => m.slot.startsWith('auto')).sort((a, b) => b.at - a.at)[0];
 export function loadSlot(slot: string): GameState { const v = localStorage.getItem(K + slot); if (!v) throw new Error('Posição vazia'); return parse(v.slice(v.indexOf('\n') + 1)); }
 export function removeSlot(slot: string) { try { localStorage.removeItem(K + slot); } catch { /* nada a fazer */ } }
+/** Guarda um texto que pode não caber: devolve se deu certo. */
+export const keep = (k: string, v: string) => { try { localStorage.setItem(K + k, v); return true; } catch { return false; } };
 export const flag = (k: string, v?: string) => { try { if (v !== undefined) localStorage.setItem(K + k, v); return localStorage.getItem(K + k); } catch { return null; } };
