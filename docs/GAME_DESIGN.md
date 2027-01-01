@@ -1,6 +1,61 @@
 # Regras do jogo
 Os números vivem em `src/core/balance.ts`; aqui ficam as ideias.
 
+## Conceito
+Você governa um país de verdade e tenta levá-lo ao topo do mundo, com as notícias, os números e os vizinhos que ele tem. **Cada decisão mostra antes o que custa e depois o que causou.** O mapa é o jogo; painel é só ferramenta.
+
+- **Gênero:** grande estratégia em mapa, em português, feita para o celular em pé.
+- **O que o separa dos outros:** 199 países jogáveis, recusa sempre explicada, guerra sem recrutar gente, sessão que cabe em cinco minutos.
+- **Sensação procurada:** um líder diante de um atlas, tomando decisões difíceis com informação boa.
+- **Objetivo principal:** uma das três vitórias. **Secundários:** objetivos do país, foco, doutrinas, nações formáveis, domínio, conquistas e um livro que valha a pena ler.
+
+### O ciclo
+```mermaid
+flowchart LR
+  V[Ver o mapa e a sugestão] --> D[Decidir: comércio, obra, força, acordo]
+  D --> T[O mês passa]
+  T --> R[Resumo: o que entrou e o que aconteceu]
+  R --> V
+  R -->|decisão com prazo| X[Proposta, ultimato, guerra, votação]
+  X --> T
+```
+| Escala | O que prende |
+|---|---|
+| Um mês (segundos) | saldo, entrega, resposta de um país |
+| Um ano | foco, doutrina, obra, guerra |
+| Uma partida (100 a 200 meses) | vitória, objetivos, nação, livro |
+| Várias partidas | 33 conquistas, estante, países e caminhos novos |
+
+### Progressão
+Meses 0 a 6: aprender e assinar os primeiros acordos. Do 6 ao 24: primeira doutrina, conselho, cobranças dos grupos; o mundo ainda poupa o jogador. Do 24 ao 84: exigências, espiões, ultimatos, disputa por parceiros. A partir do 84: reta final, com coalizões, e do 160 em diante os rivais aceleram.
+
+### Recompensas
+Dinheiro, influência e estabilidade por objetivos e foco; território e bandeira por conquista; nome novo por fundar nação; medalhas que ficam no aparelho; o livro no fim. Nenhuma recompensa aleatória, paga ou por entrar todo dia.
+
+## Controles
+| Ação | Toque | Mouse | Teclado |
+|---|---|---|---|
+| Mover o mapa | arrastar | arrastar | setas, com o mapa em foco |
+| Aproximar | pinça, dois toques, botões | roda, dois cliques | `+` e `-` |
+| Escolher país | tocar | clicar | Enter no centro, ou busca por nome |
+| Passar o mês | botão Avançar | idem | Tab e Enter |
+| Pausar e acelerar (tempo corrido) | botões | idem | Espaço, 1 a 4 |
+| Voltar | seta ou gesto do aparelho | seta, voltar do navegador | idem |
+
+## O que aparece na tela
+| Lugar | Conteúdo |
+|---|---|
+| Alto | país e data, dinheiro, estabilidade, influência, quanto falta para vencer |
+| Logo abaixo | guerras, propostas com prazo e a sugestão do momento |
+| Direita | camadas do mapa, aproximar, voltar para casa |
+| Embaixo | Militar, Economia, Recursos, Diplomacia e Avançar |
+| Acima dos botões | resumo do mês |
+| Painel | ficha do país ou do assunto, em três alturas |
+| Menu | vitória, domínio, nações, foco nacional, governo e povo, doutrinas, conquistas, livro, histórico, primeiros passos, ajustes, partidas salvas |
+
+## Retorno ao jogador
+Toda ordem tem três respostas: o botão reage, um aviso curto diz o que houve e o mapa ou o número muda. Recusa mostra o motivo antes do toque. Guerra, conquista e capital tomada ganham faixa grande. Movimento em [ANIMACOES.md](ANIMACOES.md); som em [AUDIO.md](AUDIO.md).
+
 ## Partida
 Mundo de janeiro de 2026, 199 países jogáveis, um mês por turno ou em tempo corrido. Ninguém começa em guerra: conflitos reais viram relações muito baixas. Há carência de 18 meses antes de um vizinho atacar o jogador.
 
@@ -19,7 +74,7 @@ As metas militar e econômica crescem com o tamanho inicial do país (`ecoGoal`,
 
 ## Acontecimentos
 `src/ai/dilemmas.ts` (catálogo) e `src/politics/world.ts` (quando surgem).
-- **Decisões:** 31, com 2 a 4 saídas e efeito exato à vista. As que combinam com o momento (guerra, dívida, instabilidade, liderança) vêm primeiro. Algumas trazem consequência meses depois, e a tela avisa.
+- **Decisões:** 32, com 2 a 4 saídas e efeito exato à vista. As que combinam com o momento (guerra, dívida, instabilidade, liderança) vêm primeiro. Algumas trazem consequência meses depois, e a tela avisa.
 - **Governo:** a cada 4 anos o jogador escolhe um rumo: receita +5%, estabilidade +5, manutenção das forças −20% ou +1 de influência por mês.
 - **Crise mundial:** recessão, choque do petróleo, seca ou onda de inovação, com anos de intervalo. A recessão pesa mais sobre quem está perto de dominar.
 - **Golpe:** com estabilidade abaixo de 30, um país da máquina pode trocar de governo e de perfil; o jogador, abaixo de 15.
@@ -97,7 +152,7 @@ Medido com robôs (0.4.6, uma partida por linha): conquistador cuidadoso com o B
 - **Em casa:** só para o jogador, depois de uma greve geral com estabilidade abaixo de 45. Se vencer, o governo cai, mas a partida continua.
 
 ## Conquistas e desafios
-`src/core/feats.ts` (condições) e `src/ui/feats.tsx` (guardadas no aparelho, valem para todas as partidas). São 29: primeiras marcas, proezas e desafios, alguns de um país só, mostrados na ficha dele antes de começar. "Sem declarar guerra" só vale em partidas criadas da 1.3.0 em diante, porque depende da contagem `did`.
+`src/core/feats.ts` (condições) e `src/ui/feats.tsx` (guardadas no aparelho, valem para todas as partidas). São 33: primeiras marcas, proezas e desafios, alguns de um país só, mostrados na ficha dele antes de começar. "Sem declarar guerra" só vale em partidas criadas da 1.3.0 em diante, porque depende da contagem `did`.
 
 ## Foco nacional
 Um objetivo por vez, só do jogador (`src/politics/focus.ts`): oito metas, de 12 a 36 meses, contadas desde a escolha. Cumprir paga uma vez (receita, influência ou estabilidade); falhar ou abandonar não custa. Há 3 meses entre focos e 24 para repetir o mesmo. Medido com robôs: Estados Unidos pela economia vencem em média no mês 86 com focos e 85 sem (3 sementes); o foco orienta, não acelera a vitória.
