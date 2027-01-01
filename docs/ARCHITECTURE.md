@@ -71,3 +71,6 @@ A onda do avanço (`wave`, `drawWave`) é desenhada numa tela à parte, de até 
 - `src/map/names.ts`: eixo e curva do nome de cada país, a partir de pontos dentro do território; recalculado só quando a posse muda.
 - Conquista: `MapView.setModel` compara a posse nova com a anterior e abre uma onda por novo dono (`PoliticalLayer.flood`). Durante a onda o mapa mostra o dono antigo; `truth` guarda o real. `jump()` troca de partida sem animar.
 - Cores: `:root` é o papel; `.top, .nav, .strip…` redefinem os mesmos nomes para madeira e latão. Componente novo usa os nomes, nunca a cor direta.
+
+## Publicação
+`.github/workflows/pages.yml` testa, compila e publica no GitHub Pages a cada envio para `main`. Enquanto o Pages estiver desligado no repositório, ele não faz nada.
