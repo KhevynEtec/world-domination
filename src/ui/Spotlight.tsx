@@ -20,7 +20,7 @@ const shown = (e: Element) => { const r = e.getBoundingClientRect(); return r.wi
 const find = (at: string[]) => { for (const q of at) { const l = [...document.querySelectorAll(`.app ${q}`)].filter(shown); if (l.length) return l; } return []; };
 /** Traz o alvo para a parte visível do painel dele, sem rolar a página. */
 function reveal(el: Element) {
-  const s = el.closest('.sheetb,.strip'); if (!s) return; const a = el.getBoundingClientRect(), b = s.getBoundingClientRect(), behavior = calm() ? 'auto' : 'smooth';
+  const s = el.closest('.sheetb,.strip,section.start'); if (!s) return; const a = el.getBoundingClientRect(), b = s.getBoundingClientRect(), behavior = calm() ? 'auto' : 'smooth';
   const dy = a.top < b.top + 8 || a.height > b.height ? a.top - b.top - 12 : Math.max(0, a.bottom - b.bottom + 12), dx = a.left < b.left ? a.left - b.left - 12 : Math.max(0, a.right - b.right + 12);
   if (Math.abs(dy) > 1 || Math.abs(dx) > 1) s.scrollBy({ top: dy, left: dx, behavior });
 }

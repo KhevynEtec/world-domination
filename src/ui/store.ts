@@ -49,6 +49,8 @@ class Store {
   private medals() { if (this.g.s.result?.m === this.g.s.month || !this.g.s.c[this.g.s.player].alive) bind(this.g, 6); const l = earn(this.g); if (l.length) this.ui.medal = `${l.length > 1 ? 'Conquistas' : 'Conquista'}: ${l.join(', ')}`; }
   /** Recomeça o tutorial, a pedido. */
   teach() { startTeach(this.g); this.open(null, null); }
+  /** Na tela inicial: liga o tutorial outra vez, desde a escolha do país. */
+  learn() { try { localStorage.removeItem(TAUGHT); } catch { /* sem armazenamento */ } this.open(null, null); }
   teachTo(n: number) { this.g.s.teach = n; this.emit(); }
   endTeach() { delete this.g.s.teach; try { localStorage.setItem(TAUGHT, '1'); } catch { /* sem armazenamento */ } this.emit(); }
   setGoal(p: Path) { this.finish(); this.g.s.goal = p; if (this.g.s.teach) { this.endTeach(); this.ui.fresh = true; this.flash(this.g.s.player, this.g.s.player, 'Primeiros passos concluídos!'); } this.emit(true); }
@@ -172,7 +174,9 @@ class Store {
 }
 const SLICE = 9; // ms de conta por quadro: sobra tempo para o mapa e os toques
 export const MONTH_MS = 8000; // um mês em velocidade 1x
-const TAUGHT = 'wd-ensino', taught = () => { try { return !!localStorage.getItem(TAUGHT); } catch { return false; } };
+const TAUGHT = 'wd-ensino2'; // trocar o nome mostra o tutorial de novo a todos
+/** Já concluiu ou pulou o tutorial neste aparelho? */
+export const taught = () => { try { return !!localStorage.getItem(TAUGHT); } catch { return false; } };
 /** Pede ao mapa que enquadre um país; quem tem o mapa é a tela. */
 const focusMap = (id: CountryId) => setTimeout(() => window.dispatchEvent(new CustomEvent('wd-focus', { detail: id })), 60);
 export const URGENT = new Set(['demand', 'call', 'white', 'reparation', 'vassal', 'dilemma', 'bid', 'side', 'ask']);

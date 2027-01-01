@@ -35,7 +35,7 @@ import { GroupChip, GroupsPanel } from './groups';
 import { DoctrineChip, DoctrinePanel } from './doctrines';
 import { EndFeats, FeatsPanel, earned } from './feats';
 import { Tutor } from './Tutor';
-import { type Panel, fronts, monthEvents, score, store, useStore } from './store';
+import { type Panel, fronts, monthEvents, score, store, taught, useStore } from './store';
 
 const wide = () => matchMedia('(min-width: 900px), (orientation: landscape) and (max-height: 520px)').matches;
 let map: MapView | null = null;
@@ -105,7 +105,7 @@ function Start() {
   return <section className="start" aria-label="Início" ref={leaving}><h1>World Domination</h1><p>Escolha um dos {IDS.length} países e leve-o ao topo do mundo pela força, pelo comércio ou pela diplomacia.</p>
     {auto && <button className="primary big" onClick={() => store.load(auto.slot)}><Flag id={auto.player} w={28} /> Continuar: {name(auto.player)}, {dateOf(auto.month)}</button>}
     <h2>Sugestões para começar</h2><ul className="sugg">{SUGGESTED.map((id) => <li key={id}><button onClick={() => pick(id)}><Flag id={id} w={40} /><span>{C[id].name}</span><Stars n={difficulty(g, id).lvl} /></button></li>)}</ul>
-    <div className="row"><button className="ghost" onClick={() => store.open('list')}><Icon n="list" s={18} /> Todos os países</button><button className="ghost" onClick={() => store.open('feats')}><Icon n="medal" s={18} /> Conquistas ({earned()})</button><button className="ghost" onClick={() => store.open('shelf')}><Icon n="book" s={18} /> Estante ({shelf().length})</button><button className="ghost" onClick={() => store.open('menu')}>Partidas e dados</button><button className="ghost" onClick={() => store.open('set')}>Ajustes</button></div>
+    <div className="row">{taught() && <button className="ghost" onClick={() => store.learn()}><Icon n="next" s={18} /> Jogar com tutorial</button>}<button className="ghost" onClick={() => store.open('list')}><Icon n="list" s={18} /> Todos os países</button><button className="ghost" onClick={() => store.open('feats')}><Icon n="medal" s={18} /> Conquistas ({earned()})</button><button className="ghost" onClick={() => store.open('shelf')}><Icon n="book" s={18} /> Estante ({shelf().length})</button><button className="ghost" onClick={() => store.open('menu')}>Partidas e dados</button><button className="ghost" onClick={() => store.open('set')}>Ajustes</button></div>
   </section>;
 }
 
@@ -169,7 +169,7 @@ export function App() {
   return <div className={'app ' + ui.phase + (p || (ui.phase === 'start' && ui.sel) ? ' haspanel' : '') + (ui.phase === 'play' && prefs.clock === 'corrido' ? ' live' : '')}>
     <MapHost onState={setSt} /><GlobeHost map={st.p >= 1 ? map : null} />
     {st.p < 1 && <div className="load" role="status">{st.err ? <p>Não foi possível abrir o mapa. {st.err}. Recarregue a página.</p> : <><p>Abrindo o mapa</p><div className="bar amb"><i style={{ transform: `scaleX(${st.p})` }} /></div></>}</div>}
-    {ui.phase === 'start' ? <Start /> : <>
+    {ui.phase === 'start' ? <><Start />{st.p >= 1 && <Tutor />}</> : <>
       <Top />
       <div className="tools" role="group" aria-label="Controles do mapa"><button className="icon" aria-label="Aproximar" onClick={() => map?.cam.glideZoom(1.7)}><Icon n="plus" /></button><button className="icon" aria-label="Afastar" onClick={() => map?.cam.glideZoom(1 / 1.7)}><Icon n="minus" /></button><button className="icon" aria-label="Centralizar no meu país" onClick={() => map?.focusOwner([g.s.player], pad())}><Icon n="home" /></button><button className="icon" aria-label="Buscar país na lista" onClick={() => store.open('list')}><Icon n="list" /></button><button className="icon" aria-label={`Modo do mapa: ${MODES.find((m) => m[0] === ui.mode)?.[1] ?? 'Votos'}`} onClick={() => store.open(p === 'lens' ? null : 'lens')}><Icon n="layers" /></button></div>
       <Strip />

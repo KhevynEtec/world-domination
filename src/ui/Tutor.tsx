@@ -7,7 +7,7 @@ import { STEPS, type Step, firstIncome, settle, stepAt } from './guide';
 import { type Lesson, learned, lessonFor } from './lessons';
 import { prefs } from './prefs';
 import { type Side, Spotlight } from './Spotlight';
-import { store, useStore } from './store';
+import { store, taught, useStore } from './store';
 
 export const GOALS: [Path, string, string, string][] = [
   ['economica', 'eco', 'Comércio', 'Faça países dependerem de você. O mais simples.'],
@@ -61,8 +61,17 @@ function FirstTime() {
     <footer>{i > 0 && <button className="link" onClick={() => setI(i - 1)}>Voltar</button>}<button className="link" onClick={() => { store.pref({ tips: false }); end(); store.toast('Dicas desligadas. Para religar: Ajustes'); }}>Desligar dicas</button><button className="primary" onClick={() => (more ? setI(i + 1) : end())}>{more ? 'Avançar' : 'Entendi'}</button></footer>
   </Spotlight>;
 }
+/** Antes da partida: escolher um país e começar. Não prende: a tela inteira continua respondendo. */
+function Arrival() {
+  const { ui } = useStore(); if (taught() || (ui.panel && ui.panel !== 'country')) return null; const c = ui.sel;
+  return <Spotlight id={c ? 'governar' : 'escolher'} at={[c ? '.startbar .primary' : '.sugg']} mode="livre" soft clear={c ? '.sheet' : 'section.start'} prefer={['acima', 'direita', 'esquerda']} label="Tutorial: antes de começar">
+    <div role="status"><h2>{c ? 'Comece a partida' : 'Primeiro, escolha um país'}</h2><p>{c ? 'Gostou? Toque em Governar. Lá dentro eu mostro cada passo. Para trocar, feche no X.' : 'Toque em uma sugestão. Quanto menos bolinhas cheias, mais fácil.'}</p></div>
+    <footer><button className="link" onClick={() => store.endTeach()}>Pular tutorial</button></footer>
+  </Spotlight>;
+}
 export function Tutor() {
-  const { g, ui } = useStore(), wait = ui.after.length > 0 || ui.busy || !!ui.ambiguous || (!!g.s.result && !ui.seenResult) || !g.s.c[g.s.player].alive;
+  const { g, ui } = useStore(); if (ui.phase === 'start') return <Arrival />;
+  const wait = ui.after.length > 0 || ui.busy || !!ui.ambiguous || (!!g.s.result && !ui.seenResult) || !g.s.c[g.s.player].alive;
   if (wait) return null;
   if (g.s.teach) return (g.s.teach === 5 && ui.run) || ui.panel === 'fate' ? null : <Opening />;
   return ui.flash ? null : <FirstTime />;
