@@ -3,6 +3,14 @@ import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import P from '../data/projection.json';
 export const WORLD = { w: P.width, h: P.height };
+/** De quanto em quanto o mapa se repete. Na vertical, uma faixa de oceano separa o Ártico do Cabo Horn. */
+export const TILE = { w: WORLD.w, h: WORLD.h + 300 };
+/** Ponto equivalente a `p` mais perto de `ref`, dando a volta no mundo se for mais curto. */
+export const nearby = (p: readonly number[], ref: readonly number[]): Pt => [p[0] + TILE.w * Math.round((ref[0] - p[0]) / TILE.w), p[1]];
+/** Cópias do mundo que tocam a janela [x0, y0, x1, y1], com `more` de sobra para os lados. */
+export function copies(x0: number, y0: number, x1: number, y1: number, more = 0): Pt[] {
+  const o: Pt[] = []; for (let j = Math.floor(y0 / TILE.h); j * TILE.h < y1; j++) for (let i = Math.floor((x0 - more) / TILE.w); i * TILE.w < x1 + more; i++) o.push([i * TILE.w, j * TILE.h]); return o;
+}
 type Obj = GeometryCollection;
 type Pt = [number, number];
 export interface Lod { topo: Topology; obj: Obj; paths: Record<string, Path2D> }
@@ -52,12 +60,23 @@ export function hitProvince(geo: Geo, t: string, x: number, y: number): string |
 export type Line = Pt[];
 /** Linhas entre territórios que satisfazem o filtro. No litoral, a === b. */
 export function lines(l: Lod, filter: (a: string, b: string, coast: boolean) => boolean): Line[] {
-  return mesh(l.topo, l.obj as never, (a, b) => filter(String((a as { id: string }).id), String((b as { id: string }).id), a === b)).coordinates as Line[];
+  return uncut(mesh(l.topo, l.obj as never, (a, b) => filter(String((a as { id: string }).id), String((b as { id: string }).id), a === b)).coordinates as Line[]);
+}
+const CUT = ((180 - P.lon0) / 360) * P.width, onCut = (c: Pt) => Math.abs(c[0] - CUT) < 0.3;
+/** Os dados de origem partem a Rússia e Fiji no meridiano 180. Esse corte não é litoral: some do traço. */
+function uncut(ls: Line[]): Line[] {
+  const out: Line[] = []; for (const l of ls) { let run: Line = []; if (!l.some((c, i) => i && onCut(c) && onCut(l[i - 1]))) { out.push(l); continue; } l.forEach((c, i) => { if (i && onCut(c) && onCut(l[i - 1])) { if (run.length > 1) out.push(run); run = []; } run.push(c); }); if (run.length > 1) out.push(run); } return out;
 }
 export const toPath = (ls: Line[]) => { const p = new Path2D(); for (const l of ls) l.forEach((c, i) => (i ? p.lineTo(c[0], c[1]) : p.moveTo(c[0], c[1]))); return p; };
 
 const probe = document.createElement('canvas').getContext('2d')!;
 export const inside = (p: Path2D, x: number, y: number) => probe.isPointInPath(p, x, y);
+/** Toque em qualquer cópia do mundo: devolve também o ponto já no mapa original. */
+export function hitAround(geo: Geo, x: number, y: number, radius: number): { ids: string[]; x: number; y: number } {
+  const mod = (v: number, m: number) => v - m * Math.floor(v / m), X = mod(x, TILE.w), Y = mod(y, TILE.h);
+  for (const dx of [0, TILE.w, -TILE.w]) { if ((dx > 0 && X > radius) || (dx < 0 && X < TILE.w - radius)) continue; const ids = hit(geo, X + dx, Y, radius); if (ids.length) return { ids, x: X + dx, y: Y }; }
+  return { ids: [], x: X, y: Y };
+}
 /** Território sob o ponto; se nenhum, os mais próximos dentro do raio (para países pequenos). */
 export function hit(geo: Geo, x: number, y: number, radius: number): string[] {
   const l = geo.lod[1] ?? geo.lod[0], exact: string[] = [], near: [string, number][] = [];

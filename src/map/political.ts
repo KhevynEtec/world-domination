@@ -1,6 +1,6 @@
 // Camada estática em Canvas 2D: cores, fronteiras com halo, ocupação, frentes com bandeiras e rótulos.
 // É desenhada quando a câmera assenta ou o estado muda; entre isso, o Phaser só move a textura.
-import { type Geo, type Line, hitProvince, inside, lines, toPath } from './geometry';
+import { type Geo, type Line, hitProvince, inside, lines, nearby, toPath } from './geometry';
 import { arcs, type Arc } from './names';
 import { quality } from './quality';
 import { COLORS, type MapModel, type MapWar } from './model';
@@ -77,7 +77,7 @@ export class PoliticalLayer {
         const all = long[0]; for (const k of [0.5, 0.18, 0.82]) an.push(all[Math.floor((all.length - 1) * k)]);
         this.anchors[w.id] = an;
       } else { // desembarque: ponto do litoral mais próximo da capital inimiga
-        const c = m.cap[foe] ?? m.label[foe]; let best = this.geo.outline[home][0], bd = 1e9;
+        const c = nearby(m.cap[foe] ?? m.label[foe], this.geo.main[home]); let best = this.geo.outline[home][0], bd = 1e9;
         const mb = this.geo.main[home];
         for (const p of this.geo.outline[home]) { if (p[0] < mb[0] - 1 || p[0] > mb[2] + 1) continue; const d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < bd) { bd = d; best = p; } }
         this.anchors[w.id] = [best];
@@ -91,7 +91,7 @@ export class PoliticalLayer {
   private paintOf(m: MapModel, winner: string, loser: string) { const rel = m.rel[winner] ?? 'neutral'; return { hatch: rel === 'enemy', col: rel === 'neutral' ? (m.rel[loser] === 'neutral' ? '#C9574A' : COLORS.enemy) : COLORS[rel] }; }
   /** Prepara a onda de uma guerra: por províncias (as que mudaram, a partir das que ficaram) ou por avanço, nos países sem divisão. */
   wave(m: MapModel, w: MapWar, ids: string[] | null, base: string[], from: number, to: number): Wave | null {
-    const loser = to + from >= 0 ? w.d : w.a, winner = loser === w.d ? w.a : w.d, P = this.geo.prov, L = 0, lod = this.geo.lod[this.geo.lod[1] ? 1 : 0], look = this.paintOf(m, winner, loser), foe = m.cap[winner] ?? m.label[winner];
+    const loser = to + from >= 0 ? w.d : w.a, winner = loser === w.d ? w.a : w.d, P = this.geo.prov, L = 0, lod = this.geo.lod[this.geo.lod[1] ? 1 : 0], look = this.paintOf(m, winner, loser), foe = nearby(m.cap[winner] ?? m.label[winner], m.cap[loser] ?? m.label[loser]);
     const natl = () => this.edges(m, L, (a, b, c) => !c && ((a === w.a && b === w.d) || (a === w.d && b === w.a)));
     if (ids && P) {
       const I = new Set(ids), B = new Set(base); let ls = lines(P.lod, (a, b, c) => !c && ((I.has(a) && B.has(b)) || (I.has(b) && B.has(a)))); if (!ls.length && !base.length && w.land) ls = natl();
@@ -111,7 +111,7 @@ export class PoliticalLayer {
     for (const t of terr) { country.addPath(lod.paths[t]); grow(this.geo.main[t], this.geo.outline[t]); } for (const q of P ? provs : []) { country.addPath(P!.lod.paths[q]); grow(P!.geo.bbox[q], P!.geo.outline[q]); } if (!out.length) return null;
     const T = new Set(terr), Q = new Set(provs), mine = (t: string) => m.owner[t] === to && !T.has(t);
     let ls = lines(L0, (a, b, c) => !c && ((T.has(a) && mine(b)) || (T.has(b) && mine(a)))); if (P && Q.size) { ls = ls.concat(lines(P.lod, (a, b, c) => !c && Q.has(a) !== Q.has(b) && (m.ceded[Q.has(a) ? b : a] ?? m.owner[m.prov[Q.has(a) ? b : a].of]) === to)); if (!ls.length) { const of = new Set(provs.map((q) => m.prov[q].of)); ls = lines(L0, (a, b, c) => !c && ((of.has(a) && mine(b)) || (of.has(b) && mine(a)))); } }
-    const from = m.cap[to] ?? m.label[to] ?? out[0], pt = out.reduce((a, b) => (Math.hypot(b[0] - from[0], b[1] - from[1]) < Math.hypot(a[0] - from[0], a[1] - from[1]) ? b : a)), all = ls.length ? ls.flat() : [pt], src = all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 40)) === 0);
+    const from = nearby(m.cap[to] ?? m.label[to] ?? out[0], out[0]), pt = out.reduce((a, b) => (Math.hypot(b[0] - from[0], b[1] - from[1]) < Math.hypot(a[0] - from[0], a[1] - from[1]) ? b : a)), all = ls.length ? ls.flat() : [pt], src = all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 40)) === 0);
     let R = 3; for (const p of out) { if (p[0] < box[0] || p[0] > box[2] || p[1] < box[1] || p[1] > box[3]) continue; let d = 1e9; for (const q of src) d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); R = Math.max(R, d); }
     const f = m.fill[to]; return { country, clip: null, line: ls.length ? toPath(ls) : null, pt, r0: 0, r1: R * 1.05, col: f && f[1] > 0.1 ? f[0] : COLORS[m.rel[to] ?? 'neutral'], hatch: m.rel[to] === 'enemy', box };
   }
@@ -134,14 +134,15 @@ export class PoliticalLayer {
     ctx.fillStyle = 'rgba(4,8,14,.85)'; ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
     ctx.drawImage(this.flags.img, (i % 16) * 96, Math.floor(i / 16) * 72, 96, 72, x - w / 2, y - h / 2, w, h);
   }
+  /** Desenha uma cópia do mundo por cima do que já está na tela: quem chama limpa antes. */
   draw(ctx: CanvasRenderingContext2D, v: View) {
     const m = this.cache.model; if (!m) return;
     const L = v.css > 1.6 && this.geo.lod[1] ? 1 : 0, lod = this.geo.lod[L], S = v.scale, px = S / v.css; // px: pixels físicos por px CSS
     const world = () => ctx.setTransform(S, 0, 0, S, -v.x0 * S, -v.y0 * S), screen = () => ctx.setTransform(1, 0, 0, 1, 0, 0);
     const vx1 = v.x0 + v.w / S, vy1 = v.y0 + v.h / S, u = px / S; // u: 1 px CSS em unidades de mundo
     const vis = (id: string) => { const b = this.geo.bbox[id]; return b[2] > v.x0 && b[0] < vx1 && b[3] > v.y0 && b[1] < vy1; };
-    screen(); ctx.clearRect(0, 0, v.w, v.h); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; world();
-    const ids = this.geo.ids.filter(vis);
+    const ids = this.geo.ids.filter(vis); if (!ids.length) return;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; world();
     const cut = this.cutOf(m), P = this.geo.prov, gone = P ? Object.keys(m.ceded).filter((q) => ids.includes(m.prov[q].of)) : [];
     /** Pinta territórios e províncias cedidas, cada um com a regra do seu dono. */
     const paint = (f: (owner: string, path: Path2D) => void) => {

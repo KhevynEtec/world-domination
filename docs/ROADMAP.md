@@ -17,6 +17,7 @@ Recursos naturais (exploração, prospecção, preços, camada no mapa), painel 
 - Províncias, em etapas: (1) feito na 0.5.0: divisas, nomes, capital e área de 9 países grandes, no mapa e na ficha, sem mudar regras; (2) feito na 0.6.0: a guerra conquista província por província, com alvo e queda da capital; (3) feito na 0.7.0: na paz, províncias divididas entre você, aliados e o país derrotado.
 - Feito (0.8.0): cerco, comando de tropas da IA, onda do avanço, trincheiras de perto e escala de domínio com reprise.
 - Feito (1.6.0): generais com nome, retrato, característica, fama e ambição, para o jogador e os rivais.
+- Feito (1.9.0): mapa contínuo, sem borda, na horizontal e na vertical; rotas de guerra pelo lado mais curto do mundo.
 - Feito (1.8.1): o tutorial começa na tela inicial, na escolha do país.
 - Feito (1.8.0): sistema de movimento, volta entre telas (também pelo botão do aparelho), Spotlight, tutorial guiado de nove passos e dicas de primeira vez.
 - Feito (1.7.1): brechas fechadas (espião em aliado, romper e refazer, foco cumprido na hora, fuga pelo conselho) e robô que as procura.

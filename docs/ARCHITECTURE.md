@@ -20,6 +20,8 @@ Recursos, economia, relações, influência, guerras, estabilidade, política in
 ## Mapa
 Phaser compõe três camadas: relevo (imagem), política (Canvas 2D em textura) e efeitos (rotas, aviões, fumaça). A camada política cobre 1,3 vez a tela e só é redesenhada quando a câmera para ou o estado muda; durante o gesto, a textura é apenas movida e escalada. Acima de 1,6x usa a topologia detalhada, carregada depois da mundial. Câmera e gestos são próprios; a entrada do Phaser fica desligada.
 
+O mapa não tem borda: repete a cada `TILE` (4096 por 2352, com 300 de oceano entre o sul e o Ártico). A câmera anda sem limite e `copies()` diz quais cópias do mundo aparecem; elas usam as mesmas texturas. De longe, a camada política guarda o mundo inteiro e arrastar não redesenha; de perto, é redesenhada pouco antes de faltar, com a sobra virada para o lado do movimento. Distância entre dois pontos passa por `nearby()`, que escolhe o lado mais curto; foco e toque já tratam das cópias (`cam.copy`, `hitAround`).
+
 As barras sobre o mapa usam `--glass` (opacidade 0,996). Com barra totalmente opaca, o Chromium cortava a borda errada do canvas.
 
 ## Tempo corrido
