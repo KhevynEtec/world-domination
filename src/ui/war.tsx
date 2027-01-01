@@ -17,6 +17,7 @@ import { SplitPick, useSplit } from './split';
 import { type Split, badSplit } from '../military/cession';
 import { names } from '../military/occupation';
 import { DepRow } from './ResourcesPanel';
+import { leaving } from './motion';
 import { store, useStore } from './store';
 
 const signPeace = (id: number, t: Term, sp?: Split) => store.act((x) => proposePeace(x, x.s.wars.find((y) => y.id === id)!, x.s.player, t, sp));
@@ -76,7 +77,7 @@ export function EndCard() {
   const { ui } = useStore(), x = ui.after[0], h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, [x]);
   if (!x || ui.panel) return null; const e = END[x.kind];
-  return <section className={'after' + (e.good === false ? ' lost' : e.good ? ' won' : '')} aria-labelledby="fim-guerra"><header><Flag id={x.foe} w={44} /><h2 id="fim-guerra" tabIndex={-1} ref={h}>{e.t(x.foe)}</h2></header><p>{x.moved.length ? <Moved x={x} /> : e.d(x.foe)}</p><Shift a={x.from} b={x.to} />
+  return <section ref={leaving} className={'after' + (e.good === false ? ' lost' : e.good ? ' won' : '')} aria-labelledby="fim-guerra"><header><Flag id={x.foe} w={44} /><h2 id="fim-guerra" tabIndex={-1} ref={h}>{e.t(x.foe)}</h2></header><p>{x.moved.length ? <Moved x={x} /> : e.d(x.foe)}</p><Shift a={x.from} b={x.to} />
     <div className="row">{x.kind === 'lostVassal' && <button className="ghost" onClick={() => store.closeAfter('dip')}>Ver como se libertar</button>}<button className="primary" onClick={() => store.closeAfter()}>Continuar</button></div></section>;
 }
 

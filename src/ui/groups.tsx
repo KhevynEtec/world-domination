@@ -57,6 +57,6 @@ export function RebelNote({ id }: { id: CountryId }) {
 /** No alto do mapa: a rebelião mais forte, ou o grupo à beira da crise. */
 export function GroupChip() {
   const { g } = useStore(), r = rebelsOf(g, g.s.player).sort((a, b) => b.v - a.v), low = g.s.grp && GROUPS.filter((x) => mood(g, x.id) < B.GRP_MAD).sort((a, b) => mood(g, a.id) - mood(g, b.id))[0], go = () => store.open('grp');
-  if (r.length) return <button className="chipb foe" onClick={go}><Icon n="fist" s={18} />Rebelião: {home(r[0]) ? 'seu país' : place(r[0].t)} {nf(r[0].v)}%{r.length > 1 && ` e mais ${r.length - 1}`}</button>;
-  return low ? <button className="chipb" onClick={go}><Icon n="people" s={18} />{up(low.name)}: {feel(low.id, mood(g, low.id)).toLowerCase()}</button> : null;
+  if (r.length) return <button data-g="povo" className="chipb foe" onClick={go}><Icon n="fist" s={18} />Rebelião: {home(r[0]) ? 'seu país' : place(r[0].t)} {nf(r[0].v)}%{r.length > 1 && ` e mais ${r.length - 1}`}</button>;
+  return low ? <button data-g="povo" className="chipb" onClick={go}><Icon n="people" s={18} />{up(low.name)}: {feel(low.id, mood(g, low.id)).toLowerCase()}</button> : null;
 }

@@ -1,4 +1,4 @@
-// Orientação do jogador: qual o próximo passo mais útil e os três passos do começo. Só lê as regras; quem abre telas é a interface.
+// Orientação do jogador: qual o próximo passo mais útil e o passo do tutorial. Só lê as regras; quem abre telas é a interface.
 import { DEP } from '../core/deposits';
 import { B } from '../core/balance';
 import { type Game, key, rel } from '../core/game';
@@ -66,15 +66,32 @@ export function advice(g: Game): Hint {
   return { txt: `Vitória ${w[0]}: ${nf(w[1] * 100)}%`, icon: 'win', go: { panel: 'win' } };
 }
 
-// ---------- três passos ----------
-export const STEPS = 3;
+// ---------- primeira renda ----------
 /** Primeira renda possível: comércio e, se ninguém aceitar, uma jazida. */
 export function firstIncome(g: Game): { kind: 'trade'; c: CountryId; v: number } | { kind: 'site'; n: string; v: number } | null {
   const t = bestTrade(g); if (t) return { kind: 'trade', c: t, v: tradeValue(g, g.s.player, t) };
   const x = bestSite(g); return x ? { kind: 'site', n: DEP[x.d].name.toLowerCase(), v: R.perLevel(g, x) } : null;
 }
-/** Cresce quando o jogador cria uma fonte de renda: é o que conclui o primeiro passo. */
+/** Cresce quando o jogador cria uma fonte de renda. */
 export const incomes = (g: Game) => { const p = g.s.player; let n = g.d.trade[p].length + g.s.projects.filter((x) => x.c === p).length; for (const k in g.s.invest) if (k.startsWith(p + '>')) n += g.s.invest[k]; return n; };
-export function startTeach(g: Game) { g.s.teach = firstIncome(g) ? 1 : 2; }
-/** Quem passou o mês já sabe o segundo passo; quem ignora o terceiro não é cobrado de novo. */
-export function teachMonth(g: Game) { if (g.s.teach === 3) delete g.s.teach; else if (g.s.teach) g.s.teach = 3; }
+/** A dica do alto da tela durante o tutorial: a primeira renda. */
+export const teachHint = (g: Game): Hint | null => { const f = firstIncome(g); return !f ? null : f.kind === 'trade' ? { txt: `Feche comércio: ${name(f.c)}, ${sgn(f.v, 1)}/mês`, icon: 'dip', go: { country: f.c, act: 'trade' } } : { txt: `Explore ${f.n}: ${sgn(f.v, 1)}/mês`, icon: 'res', go: { panel: 'res' } }; };
+
+// ---------- tutorial: em que passo o jogador está ----------
+/** Passos da abertura, na ordem. `g.s.teach` guarda o número do passo (a partir de 1). */
+export const STEPS = ['pais', 'numeros', 'dica', 'acordo', 'mes', 'resumo', 'fechar', 'paineis', 'caminho'] as const;
+export type Step = (typeof STEPS)[number];
+export const stepAt = (n: number): Step => STEPS[n - 1];
+export function startTeach(g: Game) { g.s.teach = 1; }
+/** Passar o mês cumpre o passo do mês, mesmo para quem se adiantou. */
+export function teachMonth(g: Game) { if (g.s.teach && g.s.teach <= 5) g.s.teach = 6; }
+/** O passo certo para o que está na tela. Fechou a ficha no meio? Volta à dica. O que pedir já foi feito? Segue. */
+export function settle(g: Game, v: { panel: string | null; recap: boolean }): number {
+  let n = g.s.teach!;
+  if (n === 4 && !v.panel) n = 3;
+  if (n === 3 && v.panel) n = 4;
+  if (n === 3 && !firstIncome(g)) n = 5; // ninguém aceita nada hoje: não trava
+  if (n === 6) { if (v.panel === 'report') n = 7; else if (!v.panel && !v.recap) n = 8; }
+  if (n === 7 && !v.panel) n = 8;
+  return n;
+}

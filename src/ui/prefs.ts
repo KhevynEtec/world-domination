@@ -6,10 +6,10 @@ export type Speed = (typeof SPEEDS)[number];
 export interface Prefs {
   gfx: 'auto' | 'alta' | 'leve';
   clock: 'turno' | 'corrido'; speed: Speed; diff: 'facil' | 'normal' | 'dificil';
-  pPanel: boolean; pOffer: boolean; pWar: boolean; keys: boolean; // o que pausa o tempo corrido, e os atalhos de uma tecla
+  pPanel: boolean; pOffer: boolean; pWar: boolean; keys: boolean; tips: boolean; // o que pausa o tempo corrido, e os atalhos de uma tecla; dicas na primeira vez
   music: number; sfx: number; mute: boolean; // volumes de 0 a 10
 }
-const DEF: Prefs = { gfx: 'auto', clock: 'turno', speed: 1, diff: 'normal', pPanel: true, pOffer: false, pWar: true, keys: true, music: 5, sfx: 7, mute: false };
+const DEF: Prefs = { gfx: 'auto', clock: 'turno', speed: 1, diff: 'normal', pPanel: true, pOffer: false, pWar: true, keys: true, tips: true, music: 5, sfx: 7, mute: false };
 const read = (): Prefs => {
   try {
     const x = JSON.parse(flag('prefs') ?? '{}') as Partial<Prefs>, o = { ...DEF } as Record<string, unknown>;

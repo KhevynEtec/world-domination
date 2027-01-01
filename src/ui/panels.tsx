@@ -8,7 +8,7 @@ import { progress, race } from '../core/victory';
 import { buy, dependence, industry, industryCap, investReturn, ledger, maxBuy, portfolio, portfolioCap, quote, resource, slots, tradeValue, unitCost } from '../economy/economy';
 import { SpyDesk } from './spies';
 import { armyCap, armyValue, attackPower, defensePower, power } from '../military/power';
-import { GoalPick } from './Teach';
+import { GoalPick } from './Tutor';
 import { risk } from '../ai/coalition';
 import { CoalitionNote } from './coalition';
 import { answerBid, answerDemand } from '../ai/pressure';
@@ -23,7 +23,7 @@ import { answerOffer } from '../ai/ai';
 import { DILEMMAS, type Effect } from '../ai/dilemmas';
 import { SLOTS, metas, removeSlot, saveSlot, serialize } from '../save/save';
 import type { Mode } from '../map/model';
-import { Bar, Flag, Icon, Stat, Steps, Who, cr, nf, sgn } from './bits';
+import { Bar, Flag, Icon, Stat, Steps, Who, cr, nf, sgn, useKept } from './bits';
 import { FateButton, WarCard } from './war';
 import { EQ_ICON } from './icons';
 import { SideCard, UltCard, WorldUlts, myUlts } from './ultimatum';
@@ -51,7 +51,7 @@ export function EconomyPanel() {
 
 // ---------- militar ----------
 export function MilitaryPanel() {
-  const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useState<'war' | 'buy' | 'force' | 'gen'>(store.ui.act === 'force' ? 'force' : store.ui.act === 'gen' ? 'gen' : wars.length ? 'war' : 'buy'), t = tab === 'war' && !wars.length ? 'buy' : tab;
+  const { g } = useStore(), p = g.s.player, s = g.s.c[p], wars = warsOf(g, p), [tab, setTab] = useKept<'war' | 'buy' | 'force' | 'gen'>('mil', store.ui.act === 'force' ? 'force' : store.ui.act === 'gen' ? 'gen' : wars.length ? 'war' : 'buy', store.ui.dir < 0 && !store.ui.act), t = tab === 'war' && !wars.length ? 'buy' : tab;
   return <>
     <div className="tabs stick" role="tablist">{([['war', wars.length ? `Frentes (${wars.length})` : 'Frentes'], ['buy', 'Comprar'], ['force', 'Forças'], ['gen', 'Generais']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={t === k} disabled={k === 'war' && !wars.length} onClick={() => setTab(k)}>{n}</button>)}</div>
     {t === 'war' && wars.map((w) => <WarCard key={w.id} w={w} />)}
@@ -112,7 +112,7 @@ export function VictoryPanel() {
 const KN: Record<EventKind, string> = { guerra: 'Guerra', paz: 'Paz', tratado: 'Tratado', economia: 'Economia', politica: 'Política', influencia: 'Influência', militar: 'Militar', sistema: 'Mundo' };
 const EventRow = ({ e }: { e: { k: EventKind; ids: string[]; txt: string; m: number } }) => { const { g } = store, t = e.ids.find((i) => i !== g.s.player) ?? e.ids[0]; return <li className={'ev ' + e.k}><button className="rowbtn" onClick={() => store.select(t)}><Flag id={e.ids[0]} w={28} /><span>{e.txt}<small>{KN[e.k]} · {dateOf(e.m)}</small></span></button></li>; };
 export function HistoryPanel() {
-  const { g } = useStore(), [who, setWho] = useState<'eu' | 'perto' | 'mundo'>('eu'), [kind, setKind] = useState<EventKind | ''>(''), [n, setN] = useState(30), p = g.s.player;
+  const { g, ui } = useStore(), [who, setWho] = useKept<'eu' | 'perto' | 'mundo'>('hist', 'eu', ui.dir < 0), [kind, setKind] = useState<EventKind | ''>(''), [n, setN] = useState(30), p = g.s.player;
   const list = [...g.s.events].reverse().filter((e) => (!kind || e.k === kind) && (who === 'mundo' || (who === 'eu' ? e.ids.includes(p) : score(g, e) >= 40)));
   const H = g.s.hist.slice(-120), mx = Math.max(1, ...H.map((h) => h[0])), mn = Math.min(...H.map((h) => h[0]), mx);
   return <>
@@ -154,7 +154,7 @@ export function LensPanel() { const { ui } = useStore(); return <div className="
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ALIAS: Record<string, string> = { USA: 'eua estados unidos america', GBR: 'inglaterra gra bretanha uk', NLD: 'holanda', CZE: 'republica tcheca', MMR: 'birmania', KOR: 'coreia', PRK: 'coreia', ARE: 'emirados dubai', CIV: 'marfim', SWZ: 'suazilandia', TLS: 'timor', BLR: 'bielorrussia', RUS: 'russia', COD: 'republica democratica do congo zaire', CHN: 'china' };
 export function CountryList({ onPick }: { onPick: (id: string) => void }) {
-  const { g, ui } = useStore(), [q, setQ] = useState(''), [sort, setSort] = useState<'nome' | 'eco' | 'rel'>('nome'), [cont, setCont] = useState(''), p = g.s.player, playing = ui.phase === 'play';
+  const { g, ui } = useStore(), b = ui.dir < 0, [q, setQ] = useKept('busca', '', b), [sort, setSort] = useKept<'nome' | 'eco' | 'rel'>('ordem', 'nome', b), [cont, setCont] = useKept('cont', '', b), p = g.s.player, playing = ui.phase === 'play';
   const ids = g.d.alive.filter((id) => (!q || norm(name(id) + ' ' + C[id].name + ' ' + (ALIAS[id] ?? '') + ' ' + C[id].capital).includes(norm(q.trim()))) && (!cont || (cont === 'Am' ? C[id].cont.includes('America') : C[id].cont === cont)))
     .sort((a, b) => (sort === 'eco' ? g.d.e[b] - g.d.e[a] : sort === 'rel' ? rel(g, p, b) - rel(g, p, a) : name(a).localeCompare(name(b), 'pt-BR')));
   return <><label className="field search"><span className="vh">Buscar país</span><input id="busca-pais" type="search" placeholder="Buscar país ou capital" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" enterKeyHint="search" /></label>

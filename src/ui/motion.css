@@ -1,0 +1,71 @@
+/* Movimento da interface. Tudo usa opacidade e deslocamento, que o aparelho desenha sem refazer a página.
+   Entrada desacelera; saída é mais curta. Movimento reduzido e gráficos Leve desligam tudo em style.css. */
+:root { --t1:.12s; --t2s:.2s; --t3:.3s; --ease:cubic-bezier(.2,.8,.2,1); --hov:rgba(125,80,11,.13) }
+.top,.nav,.strip,.tools,.recap,.clock { --hov:rgba(230,180,80,.14) }
+
+/* ---------- entradas ---------- */
+@keyframes rise { from { opacity:0; transform:translateY(28px) } }
+@keyframes aside { from { opacity:0; transform:translateX(28px) } }
+@keyframes drop { from { opacity:0; transform:translateY(-100%) } }
+@keyframes lift { from { opacity:0; transform:translateY(100%) } }
+@keyframes port { from { opacity:0; transform:translateX(-100%) } }
+@keyframes pop { from { opacity:0; scale:.95 } }
+@keyframes fade { from { opacity:0 } }
+@keyframes fwd { from { opacity:0; transform:translateX(18px) } }
+@keyframes bwd { from { opacity:0; transform:translateX(-18px) } }
+@keyframes grow { from { transform:scaleX(0) } }
+.sheet { animation:rise var(--t3) var(--ease) } .sheetb { animation:fade var(--t2s) ease-out } .sheetb.fwd { animation:fwd .24s var(--ease) } .sheetb.bwd { animation:bwd .24s var(--ease) }
+.start:not(.app),.startbar { animation:rise .42s var(--ease) }
+.top { animation:drop .42s var(--ease) } .nav,.clock { animation:lift .42s var(--ease) } .tools,.strip { animation:fade .5s .15s ease-out backwards }
+.recap { animation:in var(--t3) var(--ease) } .after { animation:pop var(--t3) var(--ease) }
+.modal { animation:fade .25s ease-out } .modal > div { animation:pop .36s var(--ease) } .which { animation:pop .22s var(--ease) }
+.actbody,.dock { animation:in .22s var(--ease) }
+.bar i { animation:grow .5s var(--ease) } .bar i,.scale i,.tb i { transition:transform .5s var(--ease),width .5s var(--ease) } .load .bar i { animation:none; transition-duration:.15s }
+/* listas curtas chegam em sequência; o atraso total fica abaixo de 1/5 de segundo */
+.offer,.sugg li,.goals li,.choices > *,.missions li { animation:in .26s var(--ease) backwards } :is(.offer,.sugg li,.goals li,.choices > *,.missions li):nth-child(2) { animation-delay:.04s } :is(.offer,.sugg li,.goals li,.choices > *,.missions li):nth-child(3) { animation-delay:.08s } :is(.offer,.sugg li,.goals li,.choices > *,.missions li):nth-child(n+4) { animation-delay:.12s }
+@media (min-width:900px), (orientation:landscape) and (max-height:520px) { .sheet { animation-name:aside } .start:not(.app) { animation-name:port } .nav { animation-name:port } .clock { animation-name:in } }
+
+/* ---------- saídas: cópias inertes ---------- */
+.ghosts { position:fixed; inset:0; z-index:40; overflow:hidden; pointer-events:none } .ghosts > * { position:absolute }
+@keyframes g-fade { to { opacity:0 } } @keyframes g-down { to { opacity:0; transform:translateY(26px) } } @keyframes g-up { to { opacity:0; transform:translateY(-14px) } } @keyframes g-shrink { to { opacity:0; scale:.97 } } @keyframes g-side { to { opacity:0; transform:translateX(26px) } } @keyframes g-port { to { opacity:0; transform:translateX(-40px) } }
+.gh,.gh * { animation:none!important; transition:none!important } .ghosts > .gh { animation:g-fade .13s ease-in both!important }
+.ghosts > .gh:is(.sheet,.start,.startbar,.recap) { animation:g-down .17s ease-in both!important } .ghosts > .gh:is(.after,.which,.modal) { animation:g-shrink .17s ease-in both!important }
+.ghosts > .gh.toast,.ghosts > .gh.top { animation:g-up .18s ease-in both!important } .ghosts > .gh.sheetb { animation-duration:.09s!important }
+@media (min-width:900px), (orientation:landscape) and (max-height:520px) { .ghosts > .gh.sheet { animation-name:g-side!important } .ghosts > .gh:is(.start,.nav) { animation-name:g-port!important } }
+
+/* ---------- botões: pressionam na hora, soltam com calma ---------- */
+button,summary { transition:scale .22s var(--ease),background-color var(--t2s),border-color var(--t2s),color var(--t2s),box-shadow var(--t2s),filter var(--t2s) }
+button:active:not(:disabled) { scale:.96; transition-duration:0s } :is(.rowbtn,.acthead,.front,.fallen,.recap,.primary.big,.conlink,.tome,.lenses button,.choice):active:not(:disabled) { scale:.985 }
+@media (hover:hover) {
+  :is(.icon,.ghost,.rowbtn,.acthead,.link,.top button,.nav button:not(.next),.tabs button,.seg button,.seg3 button,.kinds button,.ops button,.stepctl button,.quick button,.shop button,.deps button,.market button,.lenses button,.sugg button,.goals button,.lands button,.choice,.hint,.front,.conlink,.tome,.which button,.clock button,.slot button):hover:not(:disabled):not([aria-pressed=true]) { background-color:var(--hov) }
+  :is(.chipb,.recap,.quick button,.shop button,.deps button,.sugg button,.goals button):hover:not(:disabled) { border-color:var(--amb) } :is(.primary,.nav .next,.chipb.hot):hover:not(:disabled) { filter:brightness(1.12) }
+}
+/* o que está escolhido: o traço de latão cresce do meio */
+.nav button:not(.next)::before,.tabs button::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--amb); transform:scaleX(0); transition:transform .26s var(--ease) } .nav button::before { top:0 } .tabs button { position:relative } .tabs button::after { bottom:0 }
+.nav button[aria-pressed=true]::before,.tabs [aria-selected=true]::after { transform:none }
+@media (min-width:900px), (orientation:landscape) and (max-height:520px) { .nav button:not(.next)::before { right:auto; top:0; bottom:0; width:3px; height:auto; transform:scaleY(0) } .nav button[aria-pressed=true]::before { transform:none } }
+.goback { margin-left:-.6rem } .goback + .flag { margin-left:-.3rem }
+
+/* ---------- respostas ---------- */
+.stamp { border:2px solid #e6b450; border-radius:4px; animation:stamp .5s ease-out both } @keyframes stamp { from { opacity:.95 } to { opacity:0; scale:1.07 1.28 } }
+.delta { translate:-100% 0; padding:.05rem .45rem; border-radius:3px; background:rgba(36,24,17,.95); font:650 var(--f2)/1.4 'Source Sans 3 Variable','Source Sans 3',system-ui,sans-serif; font-variant-numeric:tabular-nums; animation:delta 1.25s ease-out both } .delta.up { color:#86cdb6 } .delta.down { color:#f59a82 }
+@keyframes delta { 0% { opacity:0; transform:translateY(-6px) } 15%,65% { opacity:1; transform:translateY(4px) } 100% { opacity:0; transform:translateY(12px) } }
+.toast { display:flex; align-items:center; gap:.55rem; animation:toast .26s var(--ease) } .toast svg { flex:none; color:#e6b450 } .toast.badt svg { color:inherit } @keyframes toast { from { opacity:0; transform:translateY(-14px) } }
+.toast:not(.badt) path { stroke-dasharray:24; animation:draw .35s .1s ease-out backwards } @keyframes draw { from { stroke-dashoffset:24 } } .toast.badt { animation:toast .2s var(--ease),shake .26s .12s ease-out } @keyframes shake { 25% { transform:translateX(-5px) } 55% { transform:translateX(4px) } 80% { transform:translateX(-2px) } }
+/* conquista nova: entra maior e recebe um reflexo, uma vez */
+.medal .chipb { position:relative; overflow:hidden; animation:medal .5s var(--ease) } .medal .chipb::after { content:''; position:absolute; inset:0; background:linear-gradient(105deg,transparent 35%,rgba(255,240,200,.65) 50%,transparent 65%); transform:translateX(100%); animation:glint .9s .35s ease-in-out backwards } @keyframes medal { from { opacity:0; scale:1.25 } } @keyframes glint { from { transform:translateX(-100%) } }
+.badge { animation:pop .3s var(--ease) }
+
+/* ---------- Spotlight ---------- */
+.spot { position:absolute; inset:0; z-index:16; pointer-events:none; animation:fade .25s ease-out }
+.hole,.wall { position:absolute; left:0; top:0 } .hole { border-radius:6px; box-shadow:0 0 0 200vmax rgba(14,8,3,.68) } .spot.soft .hole { box-shadow:0 0 0 200vmax rgba(14,8,3,.34) }
+.hole i { position:absolute; inset:0; border:2px solid #f2c564; border-radius:6px } .hole i::after { content:''; position:absolute; inset:-2px; border:2px solid #f2c564; border-radius:8px; opacity:0; animation:pulse 1.4s ease-out 3 } @keyframes pulse { from { opacity:.9 } to { opacity:0; scale:1.08 1.2 } } .spot.none .hole i { display:none }
+.spot.fazer .wall,.spot.ver .wall { pointer-events:auto } .spot.fazer .wall:nth-of-type(6) { pointer-events:none } .spot.livre .wall { display:none }
+.glide .hole { transition:transform .32s var(--ease),width .32s var(--ease),height .32s var(--ease) } .glide .guide { transition:transform .32s var(--ease) }
+.guide { position:absolute; left:0; top:0; width:min(350px,calc(100vw - 20px)); max-height:calc(100dvh - 20px); overflow:auto; padding:.85rem 1rem .5rem; background:var(--pan); color:var(--tx); border:1px solid var(--bd); pointer-events:auto }
+.gin { display:grid; gap:.5rem; animation:fade .24s ease-out } .guide h2 { font-size:var(--f4); margin:0 } .guide p { margin:.3rem 0 0; line-height:1.38 } .guide .whyb { margin:0; animation:in .2s var(--ease) }
+.gdo { display:flex; align-items:center; gap:.4rem; font-weight:700; color:var(--amb) }
+.guide footer { display:flex; flex-wrap:wrap; align-items:center; gap:0 .2rem; margin-left:-.5rem } .guide .link { padding:0 .5rem } .guide footer .primary { margin-left:auto }
+.gprog { display:flex; gap:4px } .gprog i { flex:1; height:4px; background:var(--trk) } .gprog .on { background:var(--amb) } .gprog .now { transform-origin:left; animation:grow .4s .1s var(--ease) backwards }
+@media (orientation:landscape) and (max-height:520px) { .guide:has(.goals) { width:min(600px,calc(100vw - 100px)) } .guide { padding-block:.6rem .2rem } }
+@media (max-height:600px) and (orientation:portrait) { .guide { padding:.6rem .9rem .2rem } .gin { gap:.3rem } .guide p { margin-top:.2rem; line-height:1.3 } }

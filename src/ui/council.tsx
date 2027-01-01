@@ -80,9 +80,9 @@ export function CouncilLink() {
 }
 export function CouncilChip() {
   const { g } = useStore(), m = motion(g), r = myOrders(g).length, go = () => store.open('council');
-  if (r) return <button className="chipb hot" onClick={go}><Icon n="council" s={18} />Ordem do conselho: decida</button>;
+  if (r) return <button data-g="conselho" className="chipb hot" onClick={go}><Icon n="council" s={18} />Ordem do conselho: decida</button>;
   if (!m || m.mine !== undefined) return null; const me = m.a === g.s.player;
-  return <button className={'chipb' + (me ? ' foe' : '')} onClick={go}><Icon n="council" s={18} />{me && m.k !== 'apoio' ? 'Votação contra você' : `Votação: ${KIND_NAME[m.k].toLowerCase()}`}</button>;
+  return <button data-g="conselho" className={'chipb' + (me ? ' foe' : '')} onClick={go}><Icon n="council" s={18} />{me && m.k !== 'apoio' ? 'Votação contra você' : `Votação: ${KIND_NAME[m.k].toLowerCase()}`}</button>;
 }
 /** No relatório, só quando a votação envolve o jogador. */
 export function CouncilNote() { const { g } = useStore(), m = motion(g), p = g.s.player; return m && (m.a === p || m.b === p) && m.by !== p ? <CouncilLink /> : null; }

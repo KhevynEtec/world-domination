@@ -21,7 +21,7 @@ export function GlobeHost({ map }: { map: MapView | null }) {
     return () => { dead = true; globe.current = null; x?.destroy(); map.sleep(false); setOn(false); };
   }, [live, map]);
   const place = (x: Globe) => { // o que sobra da tela entre o menu e a ficha
-    let l = 0, r = innerWidth, b = innerHeight; for (const q of document.querySelectorAll('section.start, .sheet')) { const k = q.getBoundingClientRect(); if (k.width > innerWidth * 0.8) b = Math.min(b, k.top); else if (k.left < 10) l = Math.max(l, k.right); else r = Math.min(r, k.left); }
+    let l = 0, r = innerWidth, b = innerHeight; for (const q of document.querySelectorAll<HTMLElement>('.app section.start, .app .sheet')) { const k = new DOMRect(q.offsetLeft, q.offsetTop, q.offsetWidth, q.offsetHeight); if (k.width > innerWidth * 0.8) b = Math.min(b, k.top); else if (k.left < 10) l = Math.max(l, k.right); else r = Math.min(r, k.left); }
     x.place({ x: l, y: 0, w: Math.max(120, r - l), h: Math.max(120, b) }, roomy() && store.ui.sel ? -54 : 0);
   };
   useEffect(() => { const x = globe.current; if (!x || !start) return; place(x); x.select(ui.sel, ui.sel ? g.d.own[ui.sel] : []); }, [on, ui.sel, start]);

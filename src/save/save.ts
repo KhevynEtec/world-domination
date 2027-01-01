@@ -57,7 +57,7 @@ export function validate(x: unknown): GameState {
   }
   if (s.gens) s.gens = Array.isArray(s.gens) ? s.gens.filter((x) => typeof x?.n === 'string' && !!TRAIT[x.tr] && [x.id, x.xp, x.win, x.at].every(Number.isFinite) && (x.foe === undefined || !!C[x.foe])).slice(-40) : [];
   if (![undefined, 'facil', 'dificil'].includes(s.diff)) delete s.diff;
-  if (![undefined, 1, 2, 3].includes(s.teach)) delete s.teach;
+  if (s.teach !== undefined && !(Number.isInteger(s.teach) && s.teach! >= 1 && s.teach! <= 9)) delete s.teach;
   if (bad) throw new Error('Partida danificada');
   return s;
 }

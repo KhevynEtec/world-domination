@@ -110,7 +110,7 @@ export interface GameState {
   focus?: { id: string; at: number; base: number }; focusWait?: number; focusDone?: Record<string, number>; // foco nacional: em curso, mês do próximo, último cumprimento
   quiet?: Record<string, number>; // 'tipo>AAA' -> mês até o qual AAA não repete a proposta
   moves?: [month: number, what: string, who: CountryId | null][]; // cada mudança de dono (território ou província) ou de patrono ('@AAA')
-  goal?: Path; teach?: number; // caminho que orienta as sugestões; passo do ensino em curso (1 a 3)
+  goal?: Path; teach?: number; // caminho que orienta as sugestões; passo do tutorial em curso (1 a 9)
 }
 export interface Factor { n: string; v: number }
 export interface Verdict { score: number; factors: Factor[] }

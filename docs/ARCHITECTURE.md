@@ -52,6 +52,12 @@ Duas posições automáticas alternam na mesma partida. Começar outra guarda a 
 ## Interface
 Painel em três alturas (`ui.size`: espiada, média, cheia). `next()` só abre o relatório quando há guerra, paz, dilema ou chamado; o resto fica no resumo (`ui.recap`).
 
+- **Movimento** (`ui/motion.ts`, `ui/motion.css`): toda duração, curva e animação mora ali. A tela nova entra e responde na hora; quem sai vira uma cópia inerte em `.ghosts` (`ref={leaving}` no elemento). Só opacidade e deslocamento. Nada se move com movimento reduzido ou gráficos Leve (`calm()`).
+- **Respostas:** `store.act` já chama `confirmed()` (anel no botão) ou `denied()` (balanço). `Num` desliza números; `Bar` desliza barras.
+- **Caminho entre telas** (`store.ts`): `open` e `select` empilham, `nav` e `tap` começam de novo, `back` devolve painel, aba e rolagem. `useKept` guarda o estado de uma tela para a volta. `ui/back.ts` liga o botão voltar do aparelho.
+- **Spotlight** (`ui/Spotlight.tsx`): recebe seletores e modo (`fazer`, `ver`, `livre`), segue o alvo quadro a quadro e posiciona a caixa. Não conhece o tutorial.
+- **Tutorial:** `settle()` em `ui/guide.ts` decide o passo pelo que está na tela; `ui/Tutor.tsx` tem os textos da abertura; `ui/lessons.ts`, as dicas de primeira vez. Para ensinar algo novo, acrescente uma lição com um `data-g` no alvo.
+
 ## Verificação
 `npx vite-node tools/invariants.ts 0 2 p` joga ao acaso por 200 meses e acusa estado impossível (modos: `n` só IA, `p` aleatório, `b` conquistador).
 

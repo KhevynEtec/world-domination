@@ -20,7 +20,7 @@ import { de } from '../src/core/text';
 import { canForm, form } from '../src/politics/nations';
 import { answerBid, answerDemand, exposed } from '../src/ai/pressure';
 import { progress } from '../src/core/victory';
-import { advice, firstIncome, goalHint, incomes, startTeach, teachMonth } from '../src/ui/guide';
+import { STEPS, advice, firstIncome, goalHint, incomes, settle, startTeach, teachMonth } from '../src/ui/guide';
 import { FOCI, FOCUS, canFocus, done, dropFocus, setFocus } from '../src/politics/focus';
 import { focusGo } from '../src/ui/guide';
 import { attacked, opens, risk } from '../src/ai/coalition';
@@ -153,7 +153,13 @@ describe('nações e pressão', () => {
 
 describe('ensino e caminho', () => {
   it('países variados recebem um primeiro passo que pode mesmo ser feito', () => { const none: string[] = []; for (const c of ['BRA', 'USA', 'VAT', 'PRK', 'TUV', 'UKR', 'NRU', 'LUX', 'AFG']) { const g = newGame(c, 1), f = firstIncome(g); if (!f) { none.push(c); continue; } expect(f.v, c).toBeGreaterThan(0); if (f.kind === 'trade') { const n = incomes(g); expect(D.propose(g, 'trade', c, f.c), c).toBeNull(); g.d = derive(g.s); expect(incomes(g), c).toBe(n + 1); } } expect(none).toEqual([]); });
-  it('passos avançam com o mês, terminam se ignorados e sobrevivem ao salvamento', () => { const g = newGame('BRA', 1); startTeach(g); expect(g.s.teach).toBe(1); expect(parse(serialize(g.s)).teach).toBe(1); g.s.teach = 2; teachMonth(g); expect(g.s.teach).toBe(3); teachMonth(g); expect(g.s.teach).toBeUndefined(); g.s.teach = 1; teachMonth(g); expect(g.s.teach).toBe(3); });
+  it('o passo do tutorial segue o que está na tela e sobrevive ao salvamento', () => {
+    const g = newGame('BRA', 1), at = (n: number, panel: string | null, recap = false) => { g.s.teach = n; return settle(g, { panel, recap }); };
+    startTeach(g); expect(g.s.teach).toBe(1); expect(parse(serialize(g.s)).teach).toBe(1); g.s.teach = 99; expect(parse(serialize(g.s)).teach).toBeUndefined();
+    expect(at(1, null)).toBe(1); expect(at(3, null)).toBe(3); expect(at(3, 'country')).toBe(4); expect(at(4, null)).toBe(3); // fechou a ficha: volta à sugestão
+    expect(at(6, null, true)).toBe(6); expect(at(6, 'report', true)).toBe(7); expect(at(7, 'report')).toBe(7); expect(at(7, null)).toBe(8); expect(at(6, null)).toBe(8); // recarregou sem resumo: não trava
+    for (const [a, b] of [[2, 6], [5, 6], [8, 8]]) { g.s.teach = a; teachMonth(g); expect(g.s.teach).toBe(b); } expect(STEPS.length).toBe(9);
+  });
   it('cada caminho gera uma sugestão executável e não muda a simulação', () => {
     for (const c of ['BRA', 'LUX', 'NGA']) { const g = newGame(c, 1); g.s.c[c].treasury = 5000; for (const p of ['economica', 'diplomatica', 'militar'] as const) expect(goalHint(g, p), c + p).not.toBeNull(); }
     const a = newGame('BRA', 3), b = newGame('BRA', 3); b.s.goal = 'militar'; b.s.teach = 1; run(a, 5); run(b, 5); delete b.s.goal; delete b.s.teach; expect(serialize(b.s)).toBe(serialize(a.s)); expect(advice(a).txt.length).toBeGreaterThan(5);

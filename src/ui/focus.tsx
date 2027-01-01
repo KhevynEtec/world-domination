@@ -37,5 +37,5 @@ export function FocusPanel({ go }: { go: (x: Go) => void }) {
 export function FocusChip() {
   const { g } = useStore(), x = g.s.focus, f = x && FOCUS[x.id];
   if (!f && (waiting(g) || g.s.month < 1 || !FOCI.some((y) => !canFocus(g, y)))) return null;
-  return <button className={'chipb' + (f ? '' : ' glow')} onClick={() => store.open('focus')}><Icon n="home" s={18} />Foco{f ? <> {nf(done(g) / f.need * 100)}%<span className="vh">: {f.name}, {count(f, done(g))}</span></> : <span className="vh"> nacional: escolha um</span>}</button>;
+  return <button data-g="foco" className={'chipb' + (f ? '' : ' glow')} onClick={() => store.open('focus')}><Icon n="home" s={18} />Foco{f ? <> {nf(done(g) / f.need * 100)}%<span className="vh">: {f.name}, {count(f, done(g))}</span></> : <span className="vh"> nacional: escolha um</span>}</button>;
 }

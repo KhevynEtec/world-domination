@@ -38,7 +38,11 @@ Impostos, comércio, retorno de investimentos e tributos pagam administração, 
 Não há recrutamento. Compram-se blindados, aviação, baterias e marinha, com prazo de entrega. Além da capacidade industrial, o que falta é importado com acréscimo. A guerra tem um avanço de -100 a 100, força alocada, postura, cansaço e aliados chamados. Termina por acordo (paz branca, indenização, vassalagem, anexação) ou rendição. O inimigo se rende com 100% de ocupação, ou com 60% se sua exaustão passar de 75; então o vencedor escolhe o destino do país vendo saldo, estabilidade e ameaça de antes e depois. Adiar mantém a guerra. Conquistar gera ameaça; ameaça alta forma coalizões.
 
 ## Primeiros passos
-Três passos na própria partida (`src/ui/guide.ts`, `src/ui/Teach.tsx`): criar uma renda (o melhor acordo que aceitam hoje), passar o mês e escolher o caminho (comércio, diplomacia ou força). O motivo fica atrás de "Por quê?" e dá para pular. Quem conclui ou pula não vê de novo; volta pelo menu. O caminho (`goal`) não muda regra nenhuma: orienta a sugestão no alto da tela e se troca em Vitória.
+Nove passos na própria partida: seu país, os quatro números, a sugestão, o primeiro acordo (ou jazida, se ninguém aceita comércio), passar o mês, o resumo, fechar o relatório, os quatro painéis e o caminho de vitória. A tela escurece e só o que se pede responde. Passo de ação só avança com a ação; "Voltar" revê, "Pular tutorial" encerra. Se o jogador fecha a tela no meio, o passo volta junto. O motivo fica atrás de "Por quê?". Quem conclui ou pula não vê de novo; volta pelo menu.
+
+Depois, cada assunto se explica na primeira vez que aparece (painéis, guerra, proposta, votação, foco, estabilidade baixa). Essas dicas não prendem: tocar em qualquer lugar fecha a dica e o toque vale. No mapa, uma por mês. Desligar e rever ficam em Ajustes.
+
+ O caminho (`goal`) não muda regra nenhuma: orienta a sugestão no alto da tela e se troca em Vitória.
 
 ## Coalizões
 `src/ai/coalition.ts` guarda as condições do ataque, usadas tanto pela IA quanto pela tela.

@@ -18,7 +18,7 @@ import { CoalitionNote } from './coalition';
 import { AllyPick } from './allies';
 import { ProvinceList, ProvinceNote } from './provinces';
 import { WarCard } from './war';
-import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd } from './bits';
+import { Bar, Factors, Icon, Stat, cr, nf, people, sgn, usd, useKept } from './bits';
 import { DoctrineNote } from './doctrines';
 import { RivalNote } from './generals';
 import { RebelNote } from './groups';
@@ -72,7 +72,7 @@ const ActionBody = ({ a }: { a: Action }) => <>{!a.err && a.extra}{a.info && <p>
 const QUICK = [['trade', 'Comércio', 'eco'], ['inf', 'Influência', 'dip'], ['inv', 'Investir', 'plus'], ['war', 'Guerra', 'mil']] as const;
 const QSHORT = (t: string) => t.replace(/ \(.*/, '').replace('Vantagem esmagadora', 'Esmagadora');
 export function CountryPanel({ id }: { id: CountryId }) {
-  const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useState<'act' | 'info'>('act'), [solo, setSolo] = useState<CountryId[]>([]), [hard, setHard] = useState(false);
+  const { g, ui } = useStore(), p = g.s.player, open = ui.act, setOpen = (k: string | null) => store.set({ act: k, size: k ? Math.max(1, store.ui.size) as 1 | 2 : store.ui.size }), [tab, setTab] = useKept<'act' | 'info'>('ficha' + id, 'act', ui.dir < 0), [solo, setSolo] = useState<CountryId[]>([]), [hard, setHard] = useState(false);
   const c = g.s.c[id];
   if (!c.alive) { const own = g.s.t[id]?.owner; return <p>{name(id)} perdeu a independência{own ? `. O território é controlado por ${name(own)}.` : '.'}</p>; }
   if (id === p) return <><ProvinceNote id={id} /><p className="lead">{PROFILE[c.profile].desc}</p>{nationsBy(p).length > 0 && <button className="hint" onClick={() => store.open('nations')}><Icon n="win" s={18} /><span>Formar nações: {nationsBy(p).map((q) => q.name).join(', ')}</span></button>}<DoctrineNote id={id} /><button className="hint" onClick={() => store.open('doct')}><Icon n="fork" s={18} /><span>Doutrinas do seu país</span></button><button className="hint" onClick={() => store.open('grp')}><Icon n="people" s={18} /><span>Governo e povo: o que cada grupo pensa</span></button><Profile id={id} g={g} /><h3>Por que a estabilidade caminha para {nf(D.stabilityTarget(g, id))}</h3><Factors f={D.stabilityFactors(g, id)} />{c.threat > 1 && <><h3>Ameaça {nf(c.threat)}</h3><p>Conquistas assustam o mundo. A ameaça cai sozinha com a paz.</p><CoalitionNote r={risk(g, p)} /></>}</>;

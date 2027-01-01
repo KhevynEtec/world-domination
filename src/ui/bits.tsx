@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import flagIx from '../data/flags.json';
 import type { Factor } from '../core/types';
 import { flagOf, name } from '../core/world';
 import { nf, sgn } from './format';
+import { calm, floated } from './motion';
 export { nf, sgn };
 const FIX = flagIx as Record<string, number>, ROWS = Math.ceil(Object.keys(FIX).length / 16);
 export function Flag({ id, w = 32 }: { id: string; w?: number }) {
@@ -23,7 +24,24 @@ export const cr = (v: number) => (v < 0 ? '−' : '') + (Math.abs(v) >= 1e6 ? nf
 export const usd = (bi: number) => (bi >= 1000 ? 'US$ ' + nf(bi / 1000, 2) + ' tri' : bi >= 1 ? 'US$ ' + nf(bi, bi < 10 ? 1 : 0) + ' bi' : 'US$ ' + nf(bi * 1000) + ' mi');
 export const people = (mi: number) => (mi >= 1000 ? nf(mi / 1000, 2) + ' bi' : mi >= 1 ? nf(mi, mi < 10 ? 1 : 0) + ' mi' : nf(mi * 1000, mi < 0.01 ? 1 : 0) + ' mil');
 export const Stat = ({ k, v, sub, tone }: { k: string; v: ReactNode; sub?: ReactNode; tone?: 'good' | 'bad' }) => <div className="stat"><dt>{k}</dt><dd className={tone}>{v}{sub && <small>{sub}</small>}</dd></div>;
-export const Bar = ({ v, label, tone = 'amb' }: { v: number; label: string; tone?: string }) => <div className={'bar ' + tone} role="img" aria-label={`${label}: ${Math.round(v * 100)}%`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></div>;
+export const Bar = ({ v, label, tone = 'amb' }: { v: number; label: string; tone?: string }) => <div className={'bar ' + tone} role="img" aria-label={`${label}: ${Math.round(v * 100)}%`}><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, v || 0))})` }} /></div>;
+/** Número que desliza até o valor novo. `rise` mostra a diferença subindo; fora isso, só uma piscada de cor. */
+export function Num({ v, f, rise }: { v: number; f: (n: number) => string; rise?: boolean }) {
+  const el = useRef<HTMLSpanElement>(null), at = useRef(v);
+  useLayoutEffect(() => {
+    const e = el.current!, a = at.current; if (a === v || calm() || f(a) === f(v)) { at.current = v; return; }
+    let id = 0; const t0 = performance.now(), go = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 480)); at.current = k < 1 ? a + (v - a) * (1 - (1 - k) ** 3) : v; e.textContent = f(at.current); if (k < 1) id = requestAnimationFrame(go); };
+    go(t0); e.animate([{ color: v > a ? 'var(--teal)' : 'var(--red)' }, {}], { duration: 900, easing: 'ease-in' }); if (rise && Math.abs(v - a) >= 1) floated(e, sgn(v - a), v > a);
+    return () => { cancelAnimationFrame(id); e.textContent = f(v); };
+  }, [v]);
+  return <span ref={el}>{f(v)}</span>;
+}
+/** Estado de uma tela (aba, busca) que sobrevive a ir e voltar. */
+const kept = new Map<string, unknown>();
+export function useKept<T>(k: string, init: T, back: boolean) {
+  const [x, set] = useState<T>(() => { if (back && kept.has(k)) return kept.get(k) as T; kept.delete(k); return init; });
+  return [x, (n: T) => { kept.set(k, n); if (kept.size > 40) kept.delete(kept.keys().next().value!); set(n); }] as const;
+}
 export const Factors = ({ f, total }: { f: Factor[]; total?: number }) => <ul className="factors">{f.filter((x) => x.v).map((x, i) => <li key={i}><span>{x.n}</span><b className={x.v > 0 ? 'good' : 'bad'}>{sgn(x.v)}</b></li>)}{total !== undefined && <li className="sum"><span>Total</span><b>{sgn(total)}</b></li>}</ul>;
 export function Steps({ label, v, max, set, desc, names }: { label: string; v: number; max: number; set: (n: number) => void; desc: ReactNode; names?: string[] }) {
   return <div className="steps"><div><b>{label}</b><small>{desc}</small></div><div className="stepctl" role="group" aria-label={label}><button onClick={() => set(v - 1)} disabled={v <= 0} aria-label={`Diminuir ${label}`}><Icon n="minus" s={18} /></button><output aria-live="polite">{names ? names[v] : `${v}/${max}`}</output><button onClick={() => set(v + 1)} disabled={v >= max} aria-label={`Aumentar ${label}`}><Icon n="plus" s={18} /></button></div></div>;
